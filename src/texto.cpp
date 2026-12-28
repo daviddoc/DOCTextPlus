@@ -1,0 +1,151 @@
+#include "texto.h"
+
+#include <QFile>
+
+#include <array>
+
+namespace {
+
+bool esDiacritico(QChar c)
+{
+    switch (c.unicode()) {
+    case 0x5e: case 0x60: case 0xa8: case 0xaf: case 0xb4: case 0xb7: case 0xb8:
+        return true;
+    default:
+        return c.category() == QChar::Mark_NonSpacing || (c.unicode() >= 0x2b0 && c.unicode() <= 0x2ff);
+    }
+}
+
+QString reducir(QChar c)
+{
+    QString salida;
+    const QString partes = QString(c).normalized(QString::NormalizationForm_D);
+    for (QChar p : partes)
+        if (!esDiacritico(p))
+            salida += p;
+    return salida.toLower();
+}
+
+// Las letras latinas (casi todo el texto) van por tabla. 0: se quita.
+constexpr int Tope = 0x250;
+const std::array<char16_t, Tope> &tabla()
+{
+    static const std::array<char16_t, Tope> t = [] {
+        std::array<char16_t, Tope> r{};
+        for (int i = 0; i < Tope; ++i) {
+            const QString s = reducir(QChar(char16_t(i)));
+            r[size_t(i)] = s.isEmpty() ? u'\0' : s.at(0).unicode();
+        }
+        return r;
+    }();
+    return t;
+}
+
+int palabra(QStringView q, const QString &t)
+{
+    int mejor = -1;
+    for (qsizetype i = t.indexOf(q[0]); i >= 0; i = t.indexOf(q[0], i + 1)) {
+        int puntos = 100 + int(10 - qMin<qsizetype>(10, i / 2));
+        qsizetype anterior = -1, pos = i;
+        bool entera = true;
+        for (qsizetype k = 0; k < q.size(); ++k) {
+            if (k > 0) {
+                pos = t.indexOf(q[k], anterior + 1);
+                if (pos < 0) {
+                    entera = false;
+                    break;
+                }
+                puntos += pos == anterior + 1 ? 12 : -int(qMin<qsizetype>(6, pos - anterior - 1));
+            }
+            if (pos == 0 || !t[pos - 1].isLetterOrNumber())
+                puntos += 9;
+            anterior = pos;
+        }
+        if (!entera)
+            break; // desde más adelante tampoco cabe
+        if (anterior - i == q.size() - 1)
+            puntos += 25;
+        mejor = qMax(mejor, qMax(0, puntos));
+    }
+    return mejor;
+}
+
+} // namespace
+
+QString sinTildes(const QString &texto)
+{
+    const auto &t = tabla();
+    QString salida;
+    salida.reserve(texto.size());
+    for (qsizetype i = 0; i < texto.size(); ++i) {
+        const QChar c = texto[i];
+        if (c.unicode() < Tope) {
+            if (c.unicode() == 0)
+                salida += c;
+            else if (const char16_t r = t[c.unicode()])
+                salida += QChar(r);
+        } else if (c.isHighSurrogate() && i + 1 < texto.size()) {
+            salida += texto.mid(i, 2).toLower();
+            ++i;
+        } else if (!esDiacritico(c)) {
+            if (c.decompositionTag() == QChar::Canonical)
+                salida += reducir(c);
+            else
+                salida += c.toLower();
+        }
+    }
+    return salida;
+}
+
+QString nombreDeNota(const QString &ruta)
+{
+    QString n = ruta.mid(ruta.lastIndexOf(QLatin1Char('/')) + 1);
+    if (n.endsWith(QLatin1String(".markdown"), Qt::CaseInsensitive))
+        n.chop(9);
+    else if (n.endsWith(QLatin1String(".md"), Qt::CaseInsensitive))
+        n.chop(3);
+    return n;
+}
+
+QString carpetaDe(const QString &ruta)
+{
+    const auto i = ruta.lastIndexOf(QLatin1Char('/'));
+    return i < 0 ? QString() : ruta.left(i);
+}
+
+bool esMarkdown(const QString &ruta)
+{
+    return ruta.endsWith(QLatin1String(".md"), Qt::CaseInsensitive)
+        || ruta.endsWith(QLatin1String(".markdown"), Qt::CaseInsensitive);
+}
+
+QString leerTexto(const QString &archivo, bool *bien)
+{
+    QFile f(archivo);
+    const bool abierto = f.open(QIODevice::ReadOnly);
+    if (bien)
+        *bien = abierto;
+    if (!abierto)
+        return {};
+    QString s = QString::fromUtf8(f.readAll());
+    if (s.startsWith(QChar(0xfeff)))
+        s.remove(0, 1);
+    if (s.contains(QLatin1Char('\r'))) {
+        s.replace(QLatin1String("\r\n"), QLatin1String("\n"));
+        s.replace(QLatin1Char('\r'), QLatin1Char('\n'));
+    }
+    return s;
+}
+
+int parecido(const QString &consulta, const QString &texto)
+{
+    int total = 0;
+    const auto palabras = QStringView(consulta).split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    for (QStringView p : palabras) {
+        const int n = palabra(p, texto);
+        if (n < 0)
+            return -1;
+        total += n;
+    }
+    return total;
+}

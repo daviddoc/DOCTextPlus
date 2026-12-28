@@ -1,0 +1,96 @@
+import QtQuick
+import QtQuick.Controls.Basic
+
+// Lista de notas, resultados, etiquetas o encabezados.
+ListView {
+    id: lista
+
+    property int notaActual: -1
+    property bool conCursor: false
+    signal elegida(string tipo, string titulo, int nota, int linea)
+
+    function elegirActual() {
+        if (currentItem)
+            currentItem.elegir()
+    }
+
+    clip: true
+    reuseItems: true
+    boundsBehavior: Flickable.StopAtBounds
+    highlightMoveDuration: 0
+    ScrollBar.vertical: ScrollBar {}
+
+    delegate: Rectangle {
+        id: fila
+
+        required property int index
+        required property string titulo
+        required property string detalle
+        required property string tipo
+        required property int nota
+        required property int linea
+        required property int sangria
+
+        readonly property bool pulsable: tipo !== "seccion" && tipo !== "aviso" && tipo !== "rota"
+        readonly property bool dosLineas: tipo === "nota" && detalle !== ""
+
+        function elegir() {
+            if (pulsable)
+                lista.elegida(tipo, titulo, nota, linea)
+        }
+
+        width: lista.width
+        height: tipo === "linea" ? 34 : tipo === "seccion" ? 38 : dosLineas ? 50 : 40
+        color: raton.pressed && pulsable ? "#2c323a"
+             : (lista.conCursor && ListView.isCurrentItem) ? "#24303a"
+             : (tipo === "nota" && nota === lista.notaActual) ? "#22282f"
+             : raton.containsMouse && pulsable ? "#23272e" : "transparent"
+
+        Text {
+            id: texto
+            x: 14 + Math.min(fila.sangria, 5) * 14
+            y: fila.dosLineas ? 7 : (fila.height - height) / 2
+            width: fila.width - x - 14 - (cuenta.visible ? cuenta.width + 8 : 0)
+            text: fila.titulo
+            textFormat: fila.tipo === "linea" ? Text.StyledText : Text.PlainText
+            elide: Text.ElideRight
+            maximumLineCount: 1
+            font.pixelSize: fila.tipo === "linea" ? 13 : fila.tipo === "seccion" || fila.tipo === "aviso" ? 13 : 15
+            font.bold: fila.tipo === "seccion"
+            font.strikeout: fila.tipo === "rota"
+            color: fila.tipo === "linea" ? "#aab0b8"
+                 : fila.tipo === "seccion" || fila.tipo === "aviso" || fila.tipo === "rota" ? "#8b929b"
+                 : fila.tipo === "etiqueta" ? "#8fd6a4" : "#e6e8eb"
+        }
+        Text {
+            visible: fila.dosLineas
+            x: texto.x
+            anchors.top: texto.bottom
+            anchors.topMargin: 1
+            width: texto.width
+            text: fila.detalle
+            textFormat: Text.PlainText
+            elide: Text.ElideMiddle
+            font.pixelSize: 12
+            color: "#8b929b"
+        }
+        Text {
+            id: cuenta
+            visible: !fila.dosLineas && fila.detalle !== ""
+            anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+            text: fila.detalle
+            textFormat: Text.PlainText
+            font.pixelSize: 12
+            color: "#8b929b"
+        }
+        MouseArea {
+            id: raton
+            anchors.fill: parent
+            hoverEnabled: true
+            onClicked: {
+                lista.currentIndex = fila.index
+                fila.elegir()
+            }
+        }
+    }
+}

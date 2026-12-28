@@ -7,15 +7,15 @@ on:
       plataforma:
         description: Qué compilar
         type: choice
-        options: [las dos, linux, android]
-        default: las dos
+        options: [todas, linux, windows, android]
+        default: todas
 
 permissions:
   contents: read
 
 jobs:
   linux:
-    if: inputs.plataforma != 'android'
+    if: inputs.plataforma == 'todas' || inputs.plataforma == 'linux'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -42,8 +42,43 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  windows:
+    if: inputs.plataforma == 'todas' || inputs.plataforma == 'windows'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      QT_VERSION: 6.12.1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Qt para Windows
+        run: |
+          pipx install "aqtinstall==3.3.0"
+          aqt install-qt windows desktop "$QT_VERSION" win64_msvc2022_64 -O C:/Qt --archives qtbase qtdeclarative qtsvg
+      - name: Compilar
+        run: |
+          cmake -S . -B build -A x64 -DCMAKE_PREFIX_PATH="C:/Qt/$QT_VERSION/msvc2022_64"
+          cmake --build build --config Release
+      # Carpeta portable: el programa, las bibliotecas de Qt y las de Visual C++.
+      - name: Preparar
+        run: |
+          mkdir -p dist/DOCTextPlus
+          cp "$(find build -name doctextplus.exe | head -1)" dist/DOCTextPlus/DOCTextPlus.exe
+          "C:/Qt/$QT_VERSION/msvc2022_64/bin/windeployqt.exe" --release --no-translations --no-opengl-sw --no-compiler-runtime --qmldir qml dist/DOCTextPlus/DOCTextPlus.exe
+          for f in msvcp140 msvcp140_1 msvcp140_2 vcruntime140 vcruntime140_1; do cp "/c/Windows/System32/$f.dll" dist/DOCTextPlus/; done
+          cp scripts/medir-memoria.ps1 scripts/medir-memoria.bat dist/DOCTextPlus/
+          du -sh dist/DOCTextPlus
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DOCTextPlus-windows
+          path: dist
+          if-no-files-found: error
+          retention-days: 14
+
   android:
-    if: inputs.plataforma != 'linux'
+    if: inputs.plataforma == 'todas' || inputs.plataforma == 'android'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:

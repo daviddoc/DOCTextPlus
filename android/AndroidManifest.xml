@@ -4,7 +4,7 @@
     android:installLocation="auto"
     android:versionCode="-- %%INSERT_VERSION_CODE%% --"
     android:versionName="-- %%INSERT_VERSION_NAME%% --">
-    <!-- %%INSERT_PERMISSIONS -->
+    <!-- Sin permisos: el prototipo no usa la red ni los archivos del móvil. -->
     <!-- %%INSERT_FEATURES -->
     <supports-screens
         android:anyDensity="true"

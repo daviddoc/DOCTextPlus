@@ -13,6 +13,8 @@ Resaltador::Resaltador(QTextDocument *documento, int tamanoBase)
     , m_reNegrita(QStringLiteral(R"((\*\*|__)(?=\S)(.+?)(?<=\S)\1)"))
     , m_reCursiva(QStringLiteral(
           R"((?<![*\w])\*(?![*\s])[^*]+(?<![*\s])\*(?!\*)|(?<![_\w])_(?![_\s])[^_]+(?<![_\s])_(?![_\w]))"))
+    , m_reEnlace(QStringLiteral(R"(!?\[\[[^\]\n]+\]\])"))
+    , m_reEtiqueta(QStringLiteral(R"((?<![\p{L}\p{N}_#/&\\])#(?=[^#]*[^#0-9\s])[^\s\x{2000}-\x{206F}'!"#$%&()*+,.:;<=>?@^`{|}~\[\]\\]+)"))
 {
     m_simbolo.setForeground(QColor(0x7a, 0x80, 0x88));
     m_negrita.setFontWeight(QFont::Bold);
@@ -21,6 +23,8 @@ Resaltador::Resaltador(QTextDocument *documento, int tamanoBase)
     m_codigo.setForeground(QColor(0xe5, 0xc0, 0x7b));
     m_lista.setForeground(QColor(0x38, 0xbd, 0xf8));
     m_lista.setFontWeight(QFont::Bold);
+    m_enlace.setForeground(QColor(0x38, 0xbd, 0xf8));
+    m_etiqueta.setForeground(QColor(0x8f, 0xd6, 0xa4));
 }
 
 void Resaltador::mezclar(int inicio, int longitud, const QTextCharFormat &formato)
@@ -34,6 +38,14 @@ void Resaltador::mezclar(int inicio, int longitud, const QTextCharFormat &format
 
 void Resaltador::highlightBlock(const QString &texto)
 {
+    // Propiedades (YAML) del principio de la nota.
+    const bool raya = texto == QLatin1String("---");
+    if ((raya && currentBlock().blockNumber() == 0) || previousBlockState() == EnPropiedades) {
+        setFormat(0, int(texto.size()), m_simbolo);
+        setCurrentBlockState(raya && previousBlockState() == EnPropiedades ? Normal : EnPropiedades);
+        return;
+    }
+
     const bool valla = m_reValla.match(texto).hasMatch();
     if (previousBlockState() == EnBloqueDeCodigo) {
         setFormat(0, int(texto.size()), m_codigo);
@@ -78,6 +90,20 @@ void Resaltador::enLinea(const QString &texto)
         mezclar(inicio, largo, m_codigo);
         mezclar(inicio, 1, m_simbolo);
         mezclar(inicio + largo - 1, 1, m_simbolo);
+        libre.replace(inicio, largo, QString(largo, QLatin1Char('x')));
+    }
+    for (auto it = m_reEnlace.globalMatch(libre); it.hasNext();) {
+        const auto c = it.next();
+        const int inicio = int(c.capturedStart());
+        const int largo = int(c.capturedLength());
+        mezclar(inicio, largo, m_enlace);
+        libre.replace(inicio, largo, QString(largo, QLatin1Char('x')));
+    }
+    for (auto it = m_reEtiqueta.globalMatch(libre); it.hasNext();) {
+        const auto c = it.next();
+        const int inicio = int(c.capturedStart());
+        const int largo = int(c.capturedLength());
+        mezclar(inicio, largo, m_etiqueta);
         libre.replace(inicio, largo, QString(largo, QLatin1Char('x')));
     }
     const auto marcar = [&](const QRegularExpression &re, const QTextCharFormat &formato, int simbolos) {
