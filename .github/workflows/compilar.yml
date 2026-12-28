@@ -71,6 +71,20 @@ jobs:
           for f in msvcp140 msvcp140_1 msvcp140_2 vcruntime140 vcruntime140_1; do cp "/c/Windows/System32/$f.dll" dist/DOCTextPlus/; done
           cp scripts/medir-memoria.ps1 scripts/medir-memoria.bat dist/DOCTextPlus/
           du -sh dist/DOCTextPlus
+      # Arranca sin el Qt de la máquina en el PATH: si falta alguna biblioteca, falla aquí.
+      - name: Probar que arranca y se puede medir
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+          $env:QT_FORCE_STDERR_LOGGING = '1'
+          $p = Start-Process dist\DOCTextPlus\DOCTextPlus.exe -ArgumentList "$PWD\ejemplo" -PassThru -RedirectStandardError salida.txt
+          Start-Sleep -Seconds 15
+          Get-Content salida.txt
+          if ($p.HasExited) { throw "Se ha cerrado al arrancar (codigo $($p.ExitCode))" }
+          $p.Refresh(); "Ventana: $($p.MainWindowTitle)"
+          powershell -NoProfile -ExecutionPolicy Bypass -File dist\DOCTextPlus\medir-memoria.ps1 -Espera 0
+          if ($LASTEXITCODE) { throw 'El medidor ha fallado' }
+          Stop-Process $p
       - uses: actions/upload-artifact@v4
         with:
           name: DOCTextPlus-windows
