@@ -28,7 +28,7 @@ A mano, en Actions → «Compilar» → Run workflow.
 
 - **Linux:** usa el Qt 6 del sistema (Plasma 6 ya lo trae).
 - **Windows:** carpeta portable, sin instalar nada.
-- **Android:** sale sin firmar. La clave de firma no está en el repositorio ni en GitHub.
+- **Android:** firmada con una clave pública de pruebas (ver `firma-pruebas`).
 
 Identificador en Android: `es.doc.doctextplus` (convive con DOCText).
 

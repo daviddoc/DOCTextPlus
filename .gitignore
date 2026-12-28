@@ -2,9 +2,10 @@ build/
 dist/
 *.apk
 *.aab
-# Claves de firma: nunca en el repositorio
+# Claves de firma: nunca en el repositorio (salvo la pública de pruebas)
 *.jks
 *.keystore
 *.p12
 *.pem
+!firma-pruebas/pruebas.p12
 CMakeLists.txt.user
