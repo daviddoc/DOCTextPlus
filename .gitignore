@@ -1,0 +1,10 @@
+build/
+dist/
+*.apk
+*.aab
+# Claves de firma: nunca en el repositorio
+*.jks
+*.keystore
+*.p12
+*.pem
+CMakeLists.txt.user
