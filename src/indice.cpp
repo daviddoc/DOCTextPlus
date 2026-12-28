@@ -2,6 +2,7 @@
 #include "texto.h"
 
 #include <QCollator>
+#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QLocale>
@@ -10,6 +11,7 @@
 #include <QUrl>
 
 #include <algorithm>
+#include <filesystem>
 
 namespace {
 
@@ -44,23 +46,6 @@ void enBlanco(QString &s, qsizetype desde, qsizetype largo)
     for (qsizetype i = desde; i < desde + largo; ++i)
         if (s[i] != QLatin1Char('\n'))
             s[i] = QLatin1Char(' ');
-}
-
-// Tapa el código y las propiedades, sin mover nada de sitio.
-QString sinCodigo(const QString &texto)
-{
-    const Reglas &r = reglas();
-    QString s = texto;
-    if (const auto m = r.yaml.match(s); m.hasMatch())
-        enBlanco(s, 0, m.capturedLength());
-    for (const RE *re : {&r.bloque, &r.codigo}) {
-        const QString copia = s;
-        for (auto it = re->globalMatch(copia); it.hasNext();) {
-            const auto m = it.next();
-            enBlanco(s, m.capturedStart(), m.capturedLength());
-        }
-    }
-    return s;
 }
 
 QStringList etiquetasYaml(const QString &texto)
@@ -176,9 +161,33 @@ void analizar(const QString &texto, Nota &nota, QStringList &etiquetas)
     }
 }
 
-void listar(const QString &carpeta, const QString &prefijo, QStringList &salida, const std::atomic_bool &cancelar)
+struct Archivo {
+    QString ruta;
+    qint64 fecha = 0;
+    qint64 tamano = 0;
+};
+
+// Qt no avisa si una carpeta no se deja leer: parece vacía. Aquí se comprueba.
+bool seDejaLeer(const QString &carpeta)
 {
+    if (carpeta.startsWith(QLatin1Char(':')))
+        return true;
+#ifdef Q_OS_WIN
+    if (carpeta.size() > 240)
+        return true; // rutas largas: Qt las lee, la biblioteca estándar no
+#endif
+    std::error_code error;
+    std::filesystem::directory_iterator it(QFileInfo(carpeta).filesystemFilePath(), error);
+    return !error;
+}
+
+void listar(const QString &carpeta, const QString &prefijo, QList<Archivo> &salida, QStringList &carpetas,
+            QStringList &ilegibles, const std::atomic_bool &cancelar)
+{
+    carpetas += carpeta;
     const auto entradas = QDir(carpeta).entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
+    if (entradas.isEmpty() && !seDejaLeer(carpeta))
+        ilegibles += prefijo;
     for (const QFileInfo &e : entradas) {
         if (cancelar)
             return;
@@ -187,17 +196,11 @@ void listar(const QString &carpeta, const QString &prefijo, QStringList &salida,
             continue; // .doctext, .obsidian, .git…
         if (e.isDir()) {
             if (nombre != QLatin1String("node_modules") && !e.isSymLink())
-                listar(e.filePath(), prefijo + nombre + QLatin1Char('/'), salida, cancelar);
+                listar(e.filePath(), prefijo + nombre + QLatin1Char('/'), salida, carpetas, ilegibles, cancelar);
         } else if (esMarkdown(nombre)) {
-            salida += prefijo + nombre;
+            salida.append({prefijo + nombre, e.lastModified().toMSecsSinceEpoch(), e.size()});
         }
     }
-}
-
-QString sinExtension(const QString &ruta)
-{
-    const auto barra = ruta.lastIndexOf(QLatin1Char('/'));
-    return sinTildes(ruta.left(barra + 1) + nombreDeNota(ruta));
 }
 
 LineaEncontrada fragmento(const QString &linea, int numero, QList<std::pair<int, int>> marcas)
@@ -224,7 +227,24 @@ LineaEncontrada fragmento(const QString &linea, int numero, QList<std::pair<int,
 
 } // namespace
 
-std::shared_ptr<const Indice> Indice::construir(const QString &raiz, const std::atomic_bool &cancelar, const Avance &avance)
+QString sinCodigo(const QString &texto)
+{
+    const Reglas &r = reglas();
+    QString s = texto;
+    if (const auto m = r.yaml.match(s); m.hasMatch())
+        enBlanco(s, 0, m.capturedLength());
+    for (const RE *re : {&r.bloque, &r.codigo}) {
+        const QString copia = s;
+        for (auto it = re->globalMatch(copia); it.hasNext();) {
+            const auto m = it.next();
+            enBlanco(s, m.capturedStart(), m.capturedLength());
+        }
+    }
+    return s;
+}
+
+std::shared_ptr<const Indice> Indice::construir(const QString &raiz, const std::atomic_bool &cancelar,
+                                                const Avance &avance, std::shared_ptr<const Indice> anterior)
 {
     const QFileInfo info(raiz);
     if (!info.isDir() || !info.isReadable())
@@ -232,58 +252,120 @@ std::shared_ptr<const Indice> Indice::construir(const QString &raiz, const std::
 
     auto indice = std::make_shared<Indice>();
     indice->raiz = raiz;
-    QStringList rutas;
-    listar(raiz, QString(), rutas, cancelar);
+    QList<Archivo> archivos;
+    listar(raiz, QString(), archivos, indice->carpetas, indice->ilegibles, cancelar);
 
     QCollator orden{QLocale(QLocale::Spanish)};
     orden.setNumericMode(true);
     orden.setCaseSensitivity(Qt::CaseInsensitive);
-    std::sort(rutas.begin(), rutas.end(), [&](const QString &a, const QString &b) {
-        const int c = orden.compare(a, b);
-        return c ? c < 0 : a < b;
+    std::sort(archivos.begin(), archivos.end(), [&](const Archivo &a, const Archivo &b) {
+        const int c = orden.compare(a.ruta, b.ruta);
+        return c ? c < 0 : a.ruta < b.ruta;
     });
 
-    QHash<QString, int> numeroDeEtiqueta;
-    indice->notas.reserve(rutas.size());
-    for (qsizetype i = 0; i < rutas.size(); ++i) {
+    indice->notas.reserve(archivos.size());
+    for (qsizetype i = 0; i < archivos.size(); ++i) {
         if (cancelar)
             return nullptr;
-        Nota nota;
-        nota.ruta = rutas[i];
-        bool bien = false;
-        const QString texto = leerTexto(raiz + QLatin1Char('/') + nota.ruta, &bien);
-        if (bien) {
+        const Archivo &a = archivos[i];
+        const int previa = anterior ? anterior->numeroDe(a.ruta) : -1;
+        if (previa >= 0 && anterior->notas[previa].fecha == a.fecha && anterior->notas[previa].tamano == a.tamano) {
+            Nota nota = anterior->notas[previa];
             QStringList etiquetas;
-            analizar(texto, nota, etiquetas);
-            for (const QString &t : std::as_const(etiquetas)) {
-                const QString clave = t.toLower();
-                auto it = numeroDeEtiqueta.constFind(clave);
-                if (it == numeroDeEtiqueta.cend()) {
-                    it = numeroDeEtiqueta.insert(clave, int(indice->etiquetas.size()));
-                    indice->etiquetas.append({t, clave, 0});
-                }
-                if (!nota.etiquetas.contains(*it))
-                    nota.etiquetas.append(*it);
-            }
+            for (int e : std::as_const(nota.etiquetas))
+                etiquetas += anterior->etiquetas[e].texto;
+            indice->anadir(std::move(nota), etiquetas);
         } else {
-            ++indice->ilegibles;
+            indice->leer(a.ruta, a.fecha, a.tamano);
         }
+        if (avance && (i % 50 == 0 || i + 1 == archivos.size()))
+            avance(int(i + 1), int(archivos.size()));
+    }
+    indice->terminar();
+    return indice;
+}
+
+std::shared_ptr<const Indice> Indice::releer(const std::shared_ptr<const Indice> &anterior, const QStringList &rutas)
+{
+    auto indice = std::make_shared<Indice>();
+    indice->raiz = anterior->raiz;
+    indice->carpetas = anterior->carpetas;
+    indice->ilegibles = anterior->ilegibles;
+    indice->notas.reserve(anterior->notas.size());
+    for (const Nota &n : anterior->notas) {
+        if (rutas.contains(n.ruta)) {
+            const QFileInfo info(anterior->raiz + QLatin1Char('/') + n.ruta);
+            indice->ilegibles.removeAll(n.ruta);
+            indice->leer(n.ruta, info.lastModified().toMSecsSinceEpoch(), info.size());
+        } else {
+            QStringList etiquetas;
+            for (int e : n.etiquetas)
+                etiquetas += anterior->etiquetas[e].texto;
+            indice->anadir(n, etiquetas);
+        }
+    }
+    indice->terminar();
+    return indice;
+}
+
+void Indice::leer(const QString &ruta, qint64 fecha, qint64 tamano)
+{
+    Nota nota;
+    nota.ruta = ruta;
+    bool bien = false;
+    const QString texto = leerTexto(raiz + QLatin1Char('/') + ruta, &bien);
+    QStringList escritas;
+    if (bien) {
+        nota.fecha = fecha;
+        nota.tamano = tamano;
+        analizar(texto, nota, escritas);
         nota.enlaces.squeeze();
         nota.encabezados.squeeze();
-        nota.etiquetas.squeeze();
-        indice->notas.append(std::move(nota));
-        if (avance && (i % 50 == 0 || i + 1 == rutas.size()))
-            avance(int(i + 1), int(rutas.size()));
+    } else {
+        nota.fecha = -1; // se volverá a intentar
+        ilegibles += ruta;
     }
+    anadir(std::move(nota), escritas);
+}
 
-    indice->prepararNombres();
-    for (int i = 0; i < indice->notas.size(); ++i) {
-        for (int e = 0; e < indice->notas[i].enlaces.size(); ++e) {
-            Enlace &enlace = indice->notas[i].enlaces[e];
-            enlace.destino = indice->resolver(enlace.texto, i);
+void Indice::anadir(Nota nota, const QStringList &escritas)
+{
+    nota.etiquetas.clear();
+    nota.entrantes.clear();
+    for (const QString &t : escritas) {
+        const QString clave = t.toLower();
+        auto it = m_numeroEtiqueta.constFind(clave);
+        if (it == m_numeroEtiqueta.cend()) {
+            it = m_numeroEtiqueta.insert(clave, int(etiquetas.size()));
+            etiquetas.append({t, clave, 0});
+        }
+        if (!nota.etiquetas.contains(*it))
+            nota.etiquetas.append(*it);
+    }
+    nota.etiquetas.squeeze();
+    m_numero.insert(nota.ruta, int(notas.size()));
+    notas.append(std::move(nota));
+}
+
+QStringList Indice::rutas() const
+{
+    QStringList r;
+    r.reserve(notas.size());
+    for (const Nota &n : notas)
+        r += n.ruta;
+    return r;
+}
+
+void Indice::terminar()
+{
+    m_nombres = Nombres(rutas());
+    for (int i = 0; i < notas.size(); ++i) {
+        for (int e = 0; e < notas[i].enlaces.size(); ++e) {
+            Enlace &enlace = notas[i].enlaces[e];
+            enlace.destino = resolver(enlace.texto, i);
             if (enlace.destino < 0 || enlace.destino == i)
                 continue;
-            auto &entrantes = indice->notas[enlace.destino].entrantes;
+            auto &entrantes = notas[enlace.destino].entrantes;
             const bool ya = std::any_of(entrantes.cbegin(), entrantes.cend(), [&](const Entrante &x) {
                 return x.origen == i && x.linea == enlace.linea;
             });
@@ -291,48 +373,11 @@ std::shared_ptr<const Indice> Indice::construir(const QString &raiz, const std::
                 entrantes.append({i, enlace.linea});
         }
     }
-    return indice;
-}
-
-void Indice::prepararNombres()
-{
-    for (int i = 0; i < notas.size(); ++i) {
-        const QString &ruta = notas[i].ruta;
-        m_porRuta.insert(sinExtension(ruta), i);
-        const QString nombre = sinTildes(nombreDeNota(ruta));
-        const auto ya = m_porNombre.constFind(nombre);
-        // Si hay varias con el mismo nombre, gana la menos anidada (como Obsidian).
-        if (ya == m_porNombre.cend()
-            || ruta.count(QLatin1Char('/')) < notas[*ya].ruta.count(QLatin1Char('/')))
-            m_porNombre.insert(nombre, i);
-    }
-}
-
-int Indice::resolverNota(const QString &destino, const QString &carpeta) const
-{
-    const QString limpio = destino.trimmed();
-    const QString clave = sinExtension(limpio);
-    if (clave.isEmpty())
-        return -1;
-    if (const auto it = m_porRuta.constFind(clave); it != m_porRuta.cend())
-        return *it;
-    if (!carpeta.isEmpty()) {
-        const auto it = m_porRuta.constFind(sinExtension(carpeta + QLatin1Char('/') + limpio));
-        if (it != m_porRuta.cend())
-            return *it;
-    }
-    return m_porNombre.value(clave.mid(clave.lastIndexOf(QLatin1Char('/')) + 1), -1);
 }
 
 int Indice::resolver(const QString &destino, int desde) const
 {
-    const QString carpeta = desde >= 0 ? carpetaDe(notas[desde].ruta) : QString();
-    const QString d = destino.trimmed();
-    // El nombre de una nota puede llevar «#» («#-ABIERTO·cur.md»): gana el más largo que exista.
-    int n = resolverNota(d, carpeta);
-    for (auto i = d.lastIndexOf(QLatin1Char('#')); n < 0 && i > 0; i = d.lastIndexOf(QLatin1Char('#'), i - 1))
-        n = resolverNota(d.left(i), carpeta);
-    return n;
+    return m_nombres.buscar(destino, desde >= 0 ? carpetaDe(notas[desde].ruta) : QString()).nota;
 }
 
 QList<Etiqueta> Indice::resumenEtiquetas() const

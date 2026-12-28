@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nombres.h"
+
 #include <QHash>
 #include <QList>
 #include <QString>
@@ -35,6 +37,8 @@ struct Nota {
     QList<Encabezado> encabezados;
     QList<int> etiquetas; // posiciones en Indice::etiquetas
     QList<Entrante> entrantes;
+    qint64 fecha = 0; // del archivo cuando se leyó, para saber si ha cambiado
+    qint64 tamano = 0;
 };
 
 struct Etiqueta {
@@ -56,14 +60,21 @@ struct Resultado {
     QList<LineaEncontrada> lineas;
 };
 
+// Tapa el código y las propiedades con espacios, sin mover nada de sitio.
+QString sinCodigo(const QString &texto);
+
 class Indice
 {
 public:
     using Avance = std::function<void(int hechas, int total)>;
 
-    // Lee la bóveda. Devuelve nullptr si se cancela o la carpeta no se puede leer.
+    // Lee la bóveda. Con «anterior» solo relee lo que ha cambiado de fecha o tamaño. Devuelve nullptr si se cancela o la carpeta no se puede leer.
     static std::shared_ptr<const Indice> construir(const QString &raiz, const std::atomic_bool &cancelar,
-                                                   const Avance &avance = {});
+                                                   const Avance &avance = {},
+                                                   std::shared_ptr<const Indice> anterior = nullptr);
+
+    // El mismo índice con unas notas vueltas a leer (tras guardarlas).
+    static std::shared_ptr<const Indice> releer(const std::shared_ptr<const Indice> &anterior, const QStringList &rutas);
 
     // Palabras (todas), "frase exacta", #etiqueta y ruta:carpeta. Sin tildes ni mayúsculas.
     // «cambiadas»: notas editadas en esta sesión, que no están en el disco.
@@ -79,12 +90,18 @@ public:
     QString raiz;
     QList<Nota> notas; // ordenadas por ruta
     QList<Etiqueta> etiquetas;
-    int ilegibles = 0;
+    QStringList carpetas;  // todas, para vigilar los cambios
+    QStringList ilegibles; // notas y carpetas que no se han podido leer
+
+    int numeroDe(const QString &ruta) const { return m_numero.value(ruta, -1); }
+    QStringList rutas() const;
 
 private:
-    int resolverNota(const QString &destino, const QString &carpeta) const;
-    void prepararNombres();
+    void anadir(Nota nota, const QStringList &etiquetasEscritas);
+    void leer(const QString &ruta, qint64 fecha, qint64 tamano);
+    void terminar(); // nombres, destinos y entrantes
 
-    QHash<QString, int> m_porRuta;
-    QHash<QString, int> m_porNombre;
+    Nombres m_nombres;
+    QHash<QString, int> m_numero;
+    QHash<QString, int> m_numeroEtiqueta;
 };

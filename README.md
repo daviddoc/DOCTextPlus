@@ -1,23 +1,31 @@
 # DOCTextPlus
 
-Prototipo nativo de [DOCText](https://github.com/daviddoc/DOCText) en C++ y Qt 6, para decidir si merece la pena reescribirlo.
+Versión nativa de [DOCText](https://github.com/daviddoc/DOCText) en C++ y Qt 6, para que gaste mucha menos memoria. En desarrollo: todavía no sustituye a DOCText.
 
-Sigue adelante solo si se cumplen las dos condiciones:
+El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux con la bóveda cargada, y escribir con comodidad en el móvil. Los 120 MB siguen siendo el tope.
 
-- Menos de **120 MB** de memoria en Linux con la bóveda cargada.
-- Escribir y seleccionar texto en el móvil resulta cómodo.
+## Etapas
 
-## Fases
+1. **Guardar sin riesgo** (en pruebas).
+2. **Uso diario en escritorio**: pestañas, paneles, árbol de carpetas, lectura, buscar y reemplazar, atajos.
+3. **Escribir**: tablas, listas, snippets, personas, etiquetas y autocompletado, con la carpeta `.doctext`.
+4. **Agenda y Procesos.**
+5. **Android completo.** De momento abre una bóveda inventada (carpeta `ejemplo`) y no guarda.
+6. **El resto**: PDF, audio, exportar, tarjetas, temas y actualizaciones.
 
-1. **Escribir** (hecha, a falta de confirmar un arreglo en el móvil).
-2. **La bóveda** (en curso): abrirla en solo lectura, con índice, lista, búsqueda y apertura rápida. Las notas se pueden editar, pero los cambios no se guardan.
-3. **Todo junto**: últimas medidas y decisión.
+## Cómo cuida las notas
 
-En Android se abre una bóveda inventada que va dentro del programa (carpeta `ejemplo`).
+- Cada bóveda se abre en **solo lectura** hasta que se da permiso.
+- Antes de escribir comprueba que el archivo sigue como lo leyó. Si ha cambiado fuera, no escribe: enseña las diferencias y pregunta.
+- Escribe una copia temporal y sustituye el archivo de una vez. Un corte no deja notas a medias.
+- Si la nota no ha cambiado, no la toca.
+- Lo que no podría devolver igual (no está en UTF-8, o mezcla saltos de línea de Windows y de Linux) se abre en solo lectura.
+- Las versiones anteriores y lo que quede sin guardar van a los datos del programa, en el equipo, nunca a la bóveda.
 
 ## Usar
 
 - `./doctextplus [carpeta]`, o elegir la carpeta al abrir. Recuerda la última.
+- **Ctrl+S**: guardar. **Ctrl+N**: nota nueva. **F2**: renombrar o mover.
 - **Ctrl+O**: abrir una nota escribiendo unas letras.
 - **Ctrl+Mayús+F**: buscar en todas. Vale `"frase exacta"`, `#etiqueta` y `ruta:carpeta`.
 - **Ctrl+clic** en un enlace `[[ ]]`: abrir esa nota.
@@ -45,4 +53,4 @@ En Windows, `medir-memoria.bat` o `medir-memoria.bat DOCText`. Ahí se mide el �
 
 ## Pruebas
 
-`cmake -DPRUEBAS=ON` compila `volcar`, que escribe en JSON lo que el índice entiende de una bóveda. Sirve para compararlo con el índice de DOCText.
+`cmake -DPRUEBAS=ON` y `ctest`. `etapa1` prueba la lectura, el guardado, el historial y los enlaces; `sesion`, el editor entero con cambios desde fuera, conflictos y errores. `volcar` escribe en JSON lo que entiende el índice, para compararlo con DOCText.

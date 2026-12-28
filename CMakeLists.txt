@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DOCTextPlus VERSION 0.0.2 LANGUAGES CXX)
+project(DOCTextPlus VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,10 +15,22 @@ qt_add_executable(doctextplus
     src/main.cpp
     src/boveda.cpp
     src/boveda.h
+    src/diferencias.cpp
+    src/diferencias.h
+    src/disco.cpp
+    src/disco.h
+    src/editor.cpp
+    src/editor.h
+    src/enlaces.cpp
+    src/enlaces.h
+    src/historial.cpp
+    src/historial.h
     src/indice.cpp
     src/indice.h
     src/lista.cpp
     src/lista.h
+    src/nombres.cpp
+    src/nombres.h
     src/texto.cpp
     src/texto.h
     src/resaltador.cpp
@@ -35,7 +47,9 @@ qt_add_resources(doctextplus recursos
     FILES
         qml/Boton.qml
         qml/Campo.qml
+        qml/Dialogo.qml
         qml/Elegir.qml
+        qml/Interruptor.qml
         qml/Filas.qml
         qml/Main.qml
         qml/Panel.qml
@@ -49,12 +63,24 @@ if(WIN32)
     set_target_properties(doctextplus PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
 
-# Programa de pruebas: escribe en JSON lo que entiende el índice (ver pruebas/).
+# Pruebas (ver pruebas/): «volcar» escribe en JSON lo que entiende el índice; las demás se pasan con ctest.
 option(PRUEBAS "Compilar las pruebas" OFF)
 if(PRUEBAS)
-    qt_add_executable(volcar pruebas/volcar.cpp src/indice.cpp src/texto.cpp)
-    target_include_directories(volcar PRIVATE src)
-    target_link_libraries(volcar PRIVATE Qt6::Core)
+    enable_testing()
+    set(NUCLEO src/disco.cpp src/enlaces.cpp src/historial.cpp src/indice.cpp src/nombres.cpp src/texto.cpp)
+    foreach(p volcar etapa1)
+        qt_add_executable(${p} pruebas/${p}.cpp ${NUCLEO})
+        target_include_directories(${p} PRIVATE src)
+        target_link_libraries(${p} PRIVATE Qt6::Core)
+    endforeach()
+    add_test(NAME etapa1 COMMAND etapa1)
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    qt_add_executable(sesion pruebas/sesion.cpp ${NUCLEO}
+        src/boveda.cpp src/boveda.h src/diferencias.cpp src/editor.cpp src/editor.h src/lista.cpp src/lista.h)
+    target_include_directories(sesion PRIVATE src)
+    target_link_libraries(sesion PRIVATE Qt6::Quick Qt6::Test)
+    add_test(NAME sesion COMMAND sesion)
+    set_tests_properties(sesion PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()
 
 if(ANDROID)
@@ -63,7 +89,7 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "es.doc.doctextplus"
         QT_ANDROID_APP_NAME "DOCText Plus"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
-        QT_ANDROID_VERSION_CODE 2
+        QT_ANDROID_VERSION_CODE 3
         # 34, como DOCText: la barra de estado no tapa la app.
         QT_ANDROID_TARGET_SDK_VERSION 34
         QT_ANDROID_COMPILE_SDK_VERSION 36

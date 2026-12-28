@@ -24,6 +24,9 @@ QHash<int, QByteArray> Lista::roleNames() const
 
 void Lista::poner(QList<Fila> filas)
 {
+    if (filas == m_filas)
+        return; // nada nuevo: la lista no salta
+    emit antes();
     beginResetModel();
     m_filas = std::move(filas);
     m_filas.squeeze();

@@ -11,7 +11,6 @@ Rectangle {
     property int pestana: 0
     signal abrirNota(int nota, int linea)
     signal cambiarBoveda()
-    signal antesDeBuscar()
 
     function irABuscar(texto: string) {
         pestana = 1
@@ -25,7 +24,6 @@ Rectangle {
     }
 
     function lanzar() {
-        antesDeBuscar()
         boveda.buscar(buscador.text)
     }
 
@@ -145,6 +143,7 @@ Rectangle {
             }
             Boton {
                 id: cambiar
+                enabled: panel.boveda.estado === "lista"
                 anchors.right: parent.right
                 visible: Qt.platform.os !== "android"
                 width: visible ? implicitWidth : 0

@@ -20,6 +20,17 @@ ListView {
     highlightMoveDuration: 0
     ScrollBar.vertical: ScrollBar {}
 
+    // Si la lista cambia sola (al guardar, al llegar algo de OneDrive…), se queda por donde iba.
+    property real previo: 0
+    Connections {
+        target: lista.model
+        function onAntes() { lista.previo = lista.contentY }
+        function onCambio() {
+            lista.forceLayout()
+            lista.contentY = Math.max(lista.originY, Math.min(lista.previo, lista.originY + lista.contentHeight - lista.height))
+        }
+    }
+
     delegate: Rectangle {
         id: fila
 

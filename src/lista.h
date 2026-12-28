@@ -10,6 +10,12 @@ struct Fila {
     int nota = -1;
     int linea = -1;
     int sangria = 0;
+
+    bool operator==(const Fila &o) const
+    {
+        return nota == o.nota && linea == o.linea && sangria == o.sangria && tipo == o.tipo
+            && titulo == o.titulo && detalle == o.detalle;
+    }
 };
 
 class Lista : public QAbstractListModel
@@ -29,6 +35,7 @@ public:
     void poner(QList<Fila> filas);
 
 signals:
+    void antes(); // justo antes de cambiar: la vista apunta por dónde iba
     void cambio();
 
 private:
