@@ -55,7 +55,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Qt para Windows
         run: |
-          pipx install "aqtinstall==3.3.0"
+          # La 3.3.0 no encuentra Qt 6.11 o posterior en Windows; esta revisión, sí.
+          pipx install "git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4"
           aqt install-qt windows desktop "$QT_VERSION" win64_msvc2022_64 -O C:/Qt --archives qtbase qtdeclarative qtsvg
       - name: Compilar
         run: |
