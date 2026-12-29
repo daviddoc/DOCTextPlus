@@ -34,6 +34,7 @@ jobs:
         run: |
           mkdir -p dist/DOCTextPlus
           cp -r build/doctextplus scripts/medir-memoria.sh LICENCIAS.md licencias dist/DOCTextPlus/
+          cp recursos/app/icono-256.png dist/DOCTextPlus/doctextplus.png
           tar -C dist -czf DOCTextPlus-linux.tar.gz DOCTextPlus
       - uses: actions/upload-artifact@v4
         with:

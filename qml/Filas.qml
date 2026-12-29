@@ -8,6 +8,7 @@ ListaBuscada {
     property int notaActual: -1
     signal elegida(string tipo, string titulo, int nota, int linea, bool otra)
     signal editar(string tipo, int linea, string titulo) // un snippet, una persona o una etiqueta
+    signal menuPedido(string tipo, int linea) // botón derecho o pulsación larga
     property bool conEtiquetas: false // se pueden renombrar
 
     elegible: i => model.elegible(i)
@@ -103,7 +104,16 @@ ListaBuscada {
             id: raton
             anchors.fill: parent
             hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onPressAndHold: { lista.marcada = fila.index; lista.menuPedido(fila.tipo, fila.linea) }
             onClicked: e => {
+                if (e.button === Qt.RightButton) {
+                    if (fila.pulsable) {
+                        lista.marcada = fila.index
+                        lista.menuPedido(fila.tipo, fila.linea)
+                    }
+                    return
+                }
                 if (fila.pulsable)
                     lista.marcada = fila.index
                 fila.elegir((e.modifiers & Qt.ControlModifier) !== 0)

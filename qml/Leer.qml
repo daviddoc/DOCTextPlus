@@ -336,10 +336,11 @@ FocusScope {
                     boundsBehavior: Flickable.StopAtBounds
                     clip: true
                     ScrollBar.horizontal: BarraLado { id: barraLado; visible: fila.ultima && carril.contentWidth > carril.width; onPositionChanged: if (pressed) lista.correr(fila.tabla, carril.contentX) }
-                    WheelHandler {
-                        acceptedModifiers: Qt.ShiftModifier
-                        enabled: carril.interactive
-                        onWheel: e => lista.correr(fila.tabla, Math.max(0, Math.min(carril.contentX - (e.angleDelta.y || e.angleDelta.x), carril.contentWidth - carril.width)))
+                    function rodarDeLado(cuanto: real): bool {
+                        if (!interactive)
+                            return false
+                        lista.correr(fila.tabla, Math.max(0, Math.min(carril.contentX - cuanto, carril.contentWidth - carril.width)))
+                        return true
                     }
                     onContentXChanged: if (moving) lista.correr(fila.tabla, contentX)
                     Binding {

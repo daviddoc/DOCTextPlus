@@ -1,10 +1,13 @@
 #include "ayudas.h"
 #include "boveda.h"
+#include "descanso.h"
+#include "emojis.h"
 #include "externos.h"
 #include "hallador.h"
 #include "lectura.h"
 #include "numeros.h"
 #include "preferencias.h"
+#include "rueda.h"
 #include "selector.h"
 #include "sesion.h"
 #include "teclas.h"
@@ -12,6 +15,7 @@
 
 #include <QFontDatabase>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QUrl>
@@ -19,10 +23,17 @@
 
 int main(int argc, char *argv[])
 {
+    Descanso::preparar();
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("DOCTextPlus"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("DOCText Plus"));
     QGuiApplication::setDesktopFileName(QStringLiteral("es.doc.doctextplus"));
+
+#if defined(Q_OS_UNIX) && !defined(Q_OS_ANDROID)
+    QIcon icono(QStringLiteral(":/recursos/app/icono-48.png"));
+    icono.addFile(QStringLiteral(":/recursos/app/icono-128.png"));
+    QGuiApplication::setWindowIcon(icono);
+#endif
 
     QGuiApplication::setApplicationVersion(QStringLiteral(VERSION_APP));
     for (const char *f : {"", "-Bold", "-Oblique", "-BoldOblique"})
@@ -36,6 +47,7 @@ int main(int argc, char *argv[])
     Teclas teclas;
     Preferencias prefs;
     qmlRegisterType<Ayudas>("DOCText", 1, 0, "Ayudas");
+    qmlRegisterType<Emojis>("DOCText", 1, 0, "ListaEmojis");
     qmlRegisterType<Hallador>("DOCText", 1, 0, "Hallador");
     qmlRegisterType<Lectura>("DOCText", 1, 0, "Lectura");
     qmlRegisterType<Numeros>("DOCText", 1, 0, "Numeros");
@@ -51,6 +63,11 @@ int main(int argc, char *argv[])
     motor.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
     if (motor.rootObjects().isEmpty())
         return 1;
+
+    if (auto *v = qobject_cast<QQuickWindow *>(motor.rootObjects().constFirst())) {
+        new Rueda(v);
+        new Descanso(&motor, v);
+    }
 
     // DOCText Plus [carpeta]
     boveda.abrirInicial(QGuiApplication::arguments().value(1));

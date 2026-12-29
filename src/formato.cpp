@@ -46,6 +46,10 @@ void Ayudas::insertar(const QString &texto, int atras)
         return;
     QGuiApplication::inputMethod()->commit();
     tras();
+    if (!m_otros.isEmpty() && !m_turnando) {
+        porCursor([&] { insertar(texto, atras); });
+        return;
+    }
     poner(desdeSel(), hastaSel(), texto, atras);
 }
 
@@ -55,6 +59,16 @@ void Ayudas::deshacer(bool rehacer)
         return;
     QGuiApplication::inputMethod()->commit();
     cerrarSugerencias();
+    if (!m_otros.isEmpty()) { // cada cursor sigue en su sitio
+        QTextCursor mio(principal());
+        mio.setPosition(cursor());
+        if (m_nota->deshacer(rehacer) >= 0)
+            elegir(mio.position(), mio.position());
+        int mia = 0;
+        const auto s = seles(&mia);
+        ponerSeles(s, mia);
+        return;
+    }
     if (const int donde = m_nota->deshacer(rehacer); donde >= 0)
         elegir(donde, donde);
 }
@@ -102,6 +116,18 @@ bool Ayudas::formato(const QString &orden)
         return false;
     QGuiApplication::inputMethod()->commit();
     tras();
+    if (!m_otros.isEmpty() && !m_turnando) {
+        static const QStringList enTexto{QStringLiteral("negrita"), QStringLiteral("cursiva"), QStringLiteral("tachado"), QStringLiteral("resaltar"), QStringLiteral("codigo"),
+                                         QStringLiteral("mayusculas"), QStringLiteral("minusculas"), QStringLiteral("oracion"), QStringLiteral("camel")},
+            enLinea{QStringLiteral("tarea"), QStringLiteral("casilla"), QStringLiteral("vinetas"), QStringLiteral("numerada"), QStringLiteral("cita"), QStringLiteral("seleccionar-linea"),
+                    QStringLiteral("duplicar-linea"), QStringLiteral("borrar-linea")};
+        const bool linea = enLinea.contains(orden) || orden.startsWith(QLatin1String("titulo"));
+        if (linea || enTexto.contains(orden)) {
+            porCursor([&] { formato(orden); }, linea);
+            return true;
+        }
+        unCursor(); // las demás ponen una sola cosa
+    }
     static const QHash<QString, QString> marcas{{QStringLiteral("negrita"), QStringLiteral("**")}, {QStringLiteral("cursiva"), QStringLiteral("*")}, {QStringLiteral("tachado"), QStringLiteral("~~")},
                                                 {QStringLiteral("resaltar"), QStringLiteral("==")}, {QStringLiteral("codigo"), QStringLiteral("`")}};
     if (const QString m = marcas.value(orden); !m.isEmpty()) {
@@ -278,7 +304,7 @@ void Ayudas::cerrarSugerencias()
 
 void Ayudas::mirarSugerencias(bool pedido)
 {
-    if (!m_fuente || !m_doc || !editable() || !m_editor->hasActiveFocus() || desdeSel() != hastaSel()) {
+    if (!m_fuente || !m_doc || !editable() || !m_editor->hasActiveFocus() || desdeSel() != hastaSel() || !m_otros.isEmpty()) {
         cerrarSugerencias();
         return;
     }

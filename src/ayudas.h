@@ -7,7 +7,10 @@
 #include "sugerir.h"
 #include "tablas.h"
 
+#include <QElapsedTimer>
+#include <QKeyEvent>
 #include <QPointer>
+#include <QTimer>
 #include <QQuickItem>
 #include <QTextBlock>
 #include <QTextCursor>
@@ -45,6 +48,7 @@ class Ayudas : public QQuickItem
     Q_PROPERTY(Lista *sugerencias READ sugerencias CONSTANT)
     Q_PROPERTY(int marcada READ marcada NOTIFY cambioSugerencias)
     Q_PROPERTY(QRectF lugar READ lugar NOTIFY cambioSugerencias) // la letra desde la que se sugiere
+    Q_PROPERTY(int cursores READ cursores NOTIFY cambioCursores)
 
 public:
     explicit Ayudas(QQuickItem *padre = nullptr);
@@ -90,6 +94,30 @@ public:
     Q_INVOKABLE void cerrarSugerencias();
     void alinearYa(); // sin esperar a salir de la celda
 
+    // Varios cursores. El del editor es uno más: el último que se ha puesto.
+    int cursores() const { return 1 + int(m_otros.size()); }
+    Q_INVOKABLE bool anadirCursor(int sentido);  // en la línea de arriba (-1) o en la de abajo (1)
+    Q_INVOKABLE bool siguienteAparicion();       // de lo elegido; sin nada elegido, elige la palabra
+    Q_INVOKABLE int todasLasApariciones();       // cuántas hay
+    Q_INVOKABLE void unCursor();                 // vuelve a haber solo uno
+    Q_INVOKABLE QString elegido() const;         // lo de todos, en líneas
+    Q_INVOKABLE void copiarElegido(bool cortar);
+    Q_INVOKABLE void quitarElegido() { enTodos([](QTextCursor &c) { c.removeSelectedText(); }); }
+    Q_INVOKABLE static QString portapapeles();
+
+    // Un título y todo lo que contiene: { desde, hasta, titulo, lineas }, o nada si no hay título antes. Sin línea, por el cursor.
+    Q_INVOKABLE QVariantMap seccion(int linea = -1) const;
+    Q_INVOKABLE void elegirTrozo(int desde, int hasta) { unCursor(); elegir(desde, hasta); }
+    // Órdenes sobre las líneas elegidas (o las de alrededor): unir, unir-parrafos, az, za, fecha, fecha-desc, vacias, comillas o rectas.
+    // Devuelve por qué no se ha hecho nada; vacío si ha ido bien.
+    Q_INVOKABLE QString transformar(const QString &orden);
+    // Lo elegido, o la nota entera: { desde, hasta, texto }.
+    Q_INVOKABLE QVariantMap trozo() const;
+    // Lo cambia si sigue siendo «antes». Con «elegirlo», queda elegido.
+    Q_INVOKABLE bool ponerTrozo(int desde, const QString &antes, const QString &nuevo, bool elegirlo = true);
+    // «decisiones»: por su número, si se unen. Devuelve { texto, dudas: [{ con, sin, unir }] }.
+    Q_INVOKABLE static QVariantMap limpiarPdf(const QString &texto, bool paginas, const QVariantMap &decisiones);
+
     // Para quien dibuja el margen.
     static bool plegable(const QTextBlock &b);
     static bool plegado(const QTextBlock &b);
@@ -104,6 +132,8 @@ signals:
     void cambioMarcas();
     void cambioPliegues();
     void cambioSugerencias();
+    void cambioCursores();
+    void pegadoDePdf(int desde, const QString &texto); // lo que se acaba de pegar parece de un PDF
 
 protected:
     void componentComplete() override;
@@ -122,6 +152,22 @@ private:
         QColor color;
         bool operator==(const Trazo &o) const { return zona == o.zona && color == o.color; }
     };
+    struct Sel {
+        int ancla, cursor;
+        int desde() const { return qMin(ancla, cursor); }
+        int hasta() const { return qMax(ancla, cursor); }
+    };
+    QList<Sel> seles(int *mia = nullptr) const; // las de todos, en orden; «mia», la del editor
+    void ponerSeles(QList<Sel> s, int mia);
+    // Un cambio directo con cada cursor, todo en un paso de deshacer. «seguido»: con el anterior si también lo era.
+    void enTodos(const std::function<void(QTextCursor &)> &cambio, bool seguido = false);
+    // Una orden de las de siempre, hecha con cada cursor por turno. «porLinea»: una vez en cada línea.
+    void porCursor(const std::function<void()> &orden, bool porLinea = false);
+    bool teclaEnTodos(QKeyEvent *t);
+    void moverOtros(const QKeyEvent *t);
+    void escribirEnTodos(const QString &texto);
+    void pegarEnTodos(const QString &texto);
+    void pintarOtros(QList<Trazo> &trazos, double hasta) const;
     QTextDocument *principal() const { return m_nota ? m_nota->documento() : nullptr; }
     bool soyPrincipal() const { return m_doc && m_doc == principal(); }
     bool editable() const;
@@ -191,6 +237,12 @@ private:
     bool m_tecleado = false; // el cambio viene de escribir
     int m_marcada = 0, m_sugDesde = -1, m_callado = -1;
     QRectF m_lugar;
+
+    QList<QTextCursor> m_otros; // del documento principal
+    bool m_turnando = false, m_reenviando = false, m_parpadea = true;
+    int m_colOtros = -1, m_pasosOtros = -1;
+    QTimer m_parpadeo;
+    QElapsedTimer m_desdeTecla;
 
     QRectF m_tabla;
     bool m_tapa = false;

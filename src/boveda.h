@@ -41,6 +41,8 @@ class Boveda : public QObject
     Q_PROPERTY(Lista *ficha READ ficha CONSTANT) // el panel derecho
     Q_PROPERTY(Lista *afectadas READ afectadas CONSTANT)
     Q_PROPERTY(Lista *borradas READ borradas CONSTANT)
+    Q_PROPERTY(Lista *destinos READ destinos CONSTANT)       // notas a las que enviar algo o con las que comparar
+    Q_PROPERTY(Lista *comparacion READ comparacion CONSTANT) // dos textos, línea a línea
     Q_PROPERTY(Reemplazos *reemplazos READ reemplazos CONSTANT) // lo que cambiaría en toda la bóveda
     Q_PROPERTY(Reemplazos *renombres READ renombres CONSTANT)   // lo mismo, al renombrar una etiqueta
     Q_PROPERTY(bool cambiando READ cambiando NOTIFY cambioTarea)
@@ -72,6 +74,14 @@ public:
     Lista *ficha() { return &m_ficha; }
     Lista *afectadas() { return &m_afectadas; }
     Lista *borradas() { return &m_borradas; }
+    Lista *destinos() { return &m_destinos; }
+    Lista *comparacion() { return &m_comparacion; }
+    // Las notas que se parecen a lo escrito. «linea» de cada fila: 0; con «nueva», la última ofrece crearla y es de tipo «nueva».
+    Q_INVOKABLE void filtrarDestinos(const QString &texto, const QString &salvo, bool nueva);
+    // Añade un texto a unas notas (rutas) y crea otras (nombres). Devuelve { hechos, fallos }: solo cuenta lo que ya está en el disco.
+    Q_INVOKABLE QVariantMap enviar(const QString &texto, const QStringList &rutas, const QStringList &nuevas, bool alFinal);
+    Q_INVOKABLE QString textoDeNota(const QString &ruta) const { return textoDe(notaDe(ruta)); }
+    Q_INVOKABLE int comparar(const QString &uno, const QString &otro); // rellena «comparacion»; devuelve cuántas líneas son distintas
     Reemplazos *reemplazos() { return &m_reemplazos; }
     Reemplazos *renombres() { return &m_renombres; }
     QStringList bovedas() const;
@@ -206,8 +216,8 @@ private:
     // Un cambio en muchas notas, a medias o hecho.
     struct Cambiada {
         QString ruta;
-        QByteArray antes; // comprimido
-        QByteArray huella; // la de después: si ha cambiado, no se toca
+        QByteArray antes;  // su texto, comprimido
+        QByteArray huella; // la del texto de después: si ha cambiado, no se toca
     };
     struct Hechos {
         QString que;
@@ -220,7 +230,7 @@ private:
         QList<Reemplazos::Grupo> grupos;
         QList<Cambiada> hechas;
         QStringList saltadas;
-        int i = 0, cambios = 0;
+        int i = 0, cambios = 0, enPestana = 0;
     };
     void preparar(Reemplazos &donde, const QString &carpeta, const std::function<QList<Cambio>(const QString &)> &hacer);
     void olvidarCambios();
@@ -254,7 +264,7 @@ private:
     std::shared_ptr<std::atomic_bool> m_cancelarCarga, m_cancelarBusqueda;
     QFileSystemWatcher m_vigia;
     QTimer m_calma, m_recoger;
-    Lista m_rapida, m_resultados, m_ficha, m_afectadas, m_borradas;
+    Lista m_rapida, m_resultados, m_ficha, m_afectadas, m_borradas, m_destinos, m_comparacion;
     Arbol m_arbol;
     Datos m_datos;
     QStringList m_carpetasRapida;

@@ -16,6 +16,7 @@ Rectangle {
         { id: "encabezado-1", letra: "H1" }, { id: "encabezado-2", letra: "H2" }, { id: "encabezado-3", letra: "H3" },
         { id: "seleccionar-linea", icono: "edit-select-text" }, { id: "mover-linea-arriba", icono: "go-up" }, { id: "mover-linea-abajo", icono: "go-down" }, { id: "duplicar-linea", icono: "window-duplicate" }, { id: "borrar-linea", icono: "edit-delete" },
         { id: "a-mayusculas", letra: "AA" }, { id: "a-minusculas", letra: "aa" }, { id: "a-oracion", letra: "Aa" }, { id: "a-camel", letra: "aA" },
+        { id: "emojis", letra: "☺" }, { id: "cursor-arriba", letra: "I↑" }, { id: "cursor-abajo", letra: "I↓" }, { id: "seleccionar-siguiente", letra: "+ab" }, { id: "copiar-a-notas", icono: "edit-copy" },
         { id: "insertar-tabla", icono: "insert-table" }, { id: "insertar-llamada", letra: "[!]" }, { id: "insertar-enlace", icono: "insert-link" }, { id: "plegar", letra: "…" },
         { id: "paleta", icono: "dialog-scripts" }, { id: "abrir-rapido", icono: "document-open" }, { id: "ocultar-teclado", icono: "input-keyboard-virtual-hide" }
     ]

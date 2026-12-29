@@ -41,6 +41,13 @@ Item {
     function irALinea(linea: int) {
         vista.sueltaLugar()
         ++turno
+        if (linea < 0) { // a lo que está elegido, por arriba
+            const r = editor.positionToRectangle(editor.selectionStart), y = editor.y + r.y
+            if (y < carril.contentY || y > carril.contentY + carril.height - 80)
+                carril.contentY = Math.max(0, Math.min(y - 40, carril.contentHeight - carril.height))
+            return
+        }
+        ayudas.unCursor()
         editor.cursorPosition = numeros.posicionDe(linea)
         if (puesto === 2 && lectura) {
             lectura.irA(linea)
@@ -83,6 +90,7 @@ Item {
         if (!hallador)
             return
         vista.sueltaLugar()
+        ayudas.unCursor()
         verHallado(hallador.ir(paso, aqui))
     }
     function verHallado(linea: int) {
@@ -186,16 +194,14 @@ Item {
             carril.contentY = l.arriba ? 0 : Math.max(0, Math.min(editor.y + numeros.alturaDe(l.linea), recorrido))
     }
     Timer { id: asentada; interval: 150; onTriggered: { raiz.asentarLetra(); raiz.lugarLetra = null } } // Qt vuelve a medir la nota por partes
-    WheelHandler { // Ctrl + rueda: tamaño de letra
-        acceptedModifiers: Qt.ControlModifier
-        property real suma: 0
-        onWheel: e => {
-            suma += e.angleDelta.y / 120
-            const n = suma > 0 ? Math.floor(suma) : Math.ceil(suma)
-            suma -= n
-            if (n !== 0)
-                tema.letra += n
-        }
+    property real giro: 0
+    function rodarLetra(cuanto: real): bool { // Ctrl + rueda
+        giro += cuanto / 120
+        const n = giro > 0 ? Math.floor(giro) : Math.ceil(giro)
+        giro -= n
+        if (n !== 0)
+            tema.letra += n
+        return true
     }
     onAjustarChanged: carril.contentX = 0
 
@@ -291,10 +297,11 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
             ScrollBar.horizontal: BarraLado { visible: !raiz.ajustar }
-            WheelHandler { // Mayús + rueda: de lado
-                acceptedModifiers: Qt.ShiftModifier
-                enabled: !raiz.ajustar
-                onWheel: e => { carril.contentX = Math.max(0, Math.min(carril.contentX - (e.angleDelta.y || e.angleDelta.x), carril.contentWidth - carril.width)) }
+            function rodarDeLado(cuanto: real): bool { // Mayús + rueda
+                if (raiz.ajustar)
+                    return false
+                contentX = Math.max(0, Math.min(contentX - cuanto, contentWidth - width))
+                return true
             }
             contentWidth: editor.width
             contentHeight: editor.y + editor.height
@@ -384,7 +391,8 @@ Item {
                 id: editor
                 y: titulo.height
                 property real largo: 0 // la línea más larga
-                onContentWidthChanged: largo = contentWidth
+                function medirLargo() { largo = contentWidth }
+                onContentWidthChanged: Qt.callLater(medirLargo) // si no, Qt ve que el ancho depende de sí mismo y se queda con el viejo
                 width: raiz.ajustar ? carril.width : Math.max(carril.width, largo + 40)
                 height: Math.max(implicitHeight, carril.height - y)
                 textFormat: TextEdit.PlainText

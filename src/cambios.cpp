@@ -1,6 +1,8 @@
 // Boveda: cambiar lo mismo en muchas notas (reemplazar un texto, renombrar una etiqueta) y deshacerlo.
 #include "boveda.h"
+#include "diferencias.h"
 #include "hallar.h"
+#include "ordenes.h"
 #include "texto.h"
 
 #include <QElapsedTimer>
@@ -14,6 +16,8 @@ QString cuantos(int n, const QString &uno, const QString &varios)
 {
     return QLocale(QLocale::Spanish).toString(n) + QLatin1Char(' ') + (n == 1 ? uno : varios);
 }
+
+QByteArray deTexto(const QString &t) { return huellaDe(t.toUtf8()); }
 
 } // namespace
 
@@ -29,18 +33,20 @@ void Boveda::preparar(Reemplazos &donde, const QString &carpeta, const std::func
         return;
     }
     donde.ponerBuscando(true);
-    // Lo que se está escribiendo, al disco. Lo que no se pueda guardar no se toca.
+    // Lo que se está escribiendo, al disco. Si no se guarda solo, se mira (y se cambiará) en su pestaña.
     QHash<QString, QString> enPantalla;
-    QSet<QString> sinGuardar;
+    QSet<QString> atascadas;
     for (Editor *e : m_sesion->documentos()->lista()) {
         if (m_indice->numeroDe(e->ruta()) < 0)
             continue;
-        if (esEjemplo())
+        if (!esEjemplo())
+            e->dejar();
+        if (e->conflicto() || e->borradaFuera())
+            atascadas += e->ruta();
+        if (esEjemplo() || e->sinGuardar())
             enPantalla.insert(e->ruta(), e->texto());
-        else if (e->dejar(), e->sinGuardar())
-            sinGuardar += e->ruta();
     }
-    QThreadPool::globalInstance()->start([this, &donde, hacer, cancelar = cancelar, indice = m_indice, enPantalla, sinGuardar, filtro = sinTildes(carpeta).trimmed()] {
+    QThreadPool::globalInstance()->start([this, &donde, hacer, cancelar = cancelar, indice = m_indice, enPantalla, atascadas, filtro = sinTildes(carpeta).trimmed()] {
         QList<Reemplazos::Grupo> grupos;
         int total = 0;
         for (const Nota &n : indice->notas) {
@@ -56,9 +62,9 @@ void Boveda::preparar(Reemplazos &donde, const QString &carpeta, const std::func
             const QList<Cambio> cambios = hacer(c.texto);
             if (cambios.isEmpty())
                 continue;
-            Reemplazos::Grupo g{n.ruta, c.huella, {}, {}};
-            if (sinGuardar.contains(n.ruta))
-                g.aviso = tr("sin guardar: no se tocará");
+            Reemplazos::Grupo g{n.ruta, deTexto(c.texto), {}, {}};
+            if (atascadas.contains(n.ruta))
+                g.aviso = tr("cambió fuera: no se tocará");
             else if (c.existe && (!c.utf8 || huellaDe(codificar(c.texto, c.formato)) != c.huella))
                 g.aviso = tr("solo lectura: no se tocará");
             else
@@ -226,6 +232,8 @@ void Boveda::pasoDeCambios(int rato)
         if (!hecha->notaBase.isEmpty())
             texto += tr(". La lista base sigue igual: %1").arg(hecha->notaBase);
     }
+    if (hecha->enPestana)
+        texto += hecha->enPestana == 1 ? tr(". Una estaba sin guardar: el cambio está en su pestaña") : tr(". %1 estaban sin guardar: el cambio está en su pestaña").arg(hecha->enPestana);
     if (const auto faltan = hecha->saltadas.size()) {
         texto += tr(". Sin tocar, porque han cambiado o no se pueden escribir: %1").arg(QStringList(hecha->saltadas.mid(0, 6)).join(QStringLiteral(", ")));
         if (faltan > 6)
@@ -239,45 +247,136 @@ void Boveda::pasoDeCambios(int rato)
 // Si la nota no está exactamente como cuando se vio, no se toca.
 bool Boveda::cambiarNota(const Reemplazos::Grupo &g)
 {
-    Editor *e = m_sesion->documentos()->de(g.ruta);
-    if (e && (e->dejar(), e->sinGuardar() || e->conflicto() || e->borradaFuera() || e->soloLectura()))
-        return false;
-    const QString archivo = m_raiz + QLatin1Char('/') + g.ruta;
-    const Contenido c = leerNota(archivo);
-    if (!c.existe || !c.legible || !c.utf8 || c.huella != g.huella || huellaDe(codificar(c.texto, c.formato)) != c.huella)
-        return false;
     QList<Cambio> cambios;
     cambios.reserve(g.casos.size());
     for (const Reemplazos::Caso &x : g.casos)
         cambios += x.cambio;
-    const QByteArray nuevo = codificar(reemplazar(c.texto, cambios), c.formato);
-    m_tarea->cambios += int(cambios.size());
-    if (huellaDe(nuevo) == c.huella)
-        return true; // se cambia por lo mismo
-    QString error;
-    if (!m_historial->anotar(g.ruta, c.texto, true) || !escribirSeguro(archivo, nuevo, &error)) {
-        m_tarea->cambios -= int(cambios.size());
+    Editor *e = m_sesion->documentos()->de(g.ruta);
+    if (e && (e->dejar(), e->conflicto() || e->borradaFuera() || e->soloLectura()))
         return false;
+    if (e && e->sinGuardar()) { // en lo que se está escribiendo; su archivo no se toca
+        const QString antes = e->texto();
+        if (deTexto(antes) != g.huella)
+            return false;
+        const QString nuevo = reemplazar(antes, cambios);
+        m_tarea->cambios += int(cambios.size());
+        if (nuevo != antes) {
+            e->cambiarTexto(nuevo);
+            ++m_tarea->enPestana;
+            m_tarea->hechas.append({g.ruta, qCompress(antes.toUtf8()), deTexto(e->texto())});
+        }
+        return true;
     }
-    m_tarea->hechas.append({g.ruta, qCompress(codificar(c.texto, c.formato)), huellaDe(nuevo)});
-    if (e)
-        e->comprobarDisco();
+    const QString archivo = m_raiz + QLatin1Char('/') + g.ruta;
+    const Contenido c = leerNota(archivo);
+    if (!c.existe || !c.legible || !c.utf8 || deTexto(c.texto) != g.huella || huellaDe(codificar(c.texto, c.formato)) != c.huella)
+        return false;
+    const QString nuevo = reemplazar(c.texto, cambios);
+    if (nuevo != c.texto) {
+        QString error;
+        if (!m_historial->anotar(g.ruta, c.texto, true) || !escribirSeguro(archivo, codificar(nuevo, c.formato), &error))
+            return false;
+        m_tarea->hechas.append({g.ruta, qCompress(c.texto.toUtf8()), deTexto(nuevo)});
+        if (e)
+            e->comprobarDisco();
+    }
+    m_tarea->cambios += int(cambios.size());
     return true;
 }
 
 bool Boveda::devolver(const Cambiada &n)
 {
+    const QString antes = QString::fromUtf8(qUncompress(n.antes));
     Editor *e = m_sesion->documentos()->de(n.ruta);
-    if (e && (e->dejar(), e->sinGuardar() || e->conflicto() || e->borradaFuera()))
+    if (e && (e->dejar(), e->conflicto() || e->borradaFuera() || e->soloLectura()))
         return false;
+    if (e && e->sinGuardar()) {
+        if (deTexto(e->texto()) != n.huella)
+            return false;
+        e->cambiarTexto(antes);
+        return true;
+    }
     const QString archivo = m_raiz + QLatin1Char('/') + n.ruta;
     const Contenido c = leerNota(archivo);
-    if (!c.existe || c.huella != n.huella)
+    if (!c.existe || !c.legible || !c.utf8 || deTexto(c.texto) != n.huella || huellaDe(codificar(c.texto, c.formato)) != c.huella)
         return false;
     QString error;
-    if (!m_historial->anotar(n.ruta, c.texto, true) || !escribirSeguro(archivo, qUncompress(n.antes), &error))
+    if (!m_historial->anotar(n.ruta, c.texto, true) || !escribirSeguro(archivo, codificar(antes, c.formato), &error))
         return false;
     if (e)
         e->comprobarDisco();
     return true;
+}
+
+// ---------- Enviar a otras notas y comparar ----------
+
+void Boveda::filtrarDestinos(const QString &texto, const QString &salvo, bool nueva)
+{
+    filtrar(m_destinos, texto, 100);
+    QList<Fila> f = m_destinos.filas();
+    const int suya = notaDe(salvo);
+    f.removeIf([&](const Fila &x) { return x.nota == suya; });
+    if (const QString n = limpiarRuta(texto.trimmed()); nueva && m_escribible && !n.isEmpty()) {
+        const bool hay = m_indice && std::any_of(m_indice->notas.cbegin(), m_indice->notas.cend(), [&](const Nota &x) {
+            return nombreDeNota(x.ruta).compare(n, Qt::CaseInsensitive) == 0 || x.ruta.compare(n + QStringLiteral(".md"), Qt::CaseInsensitive) == 0;
+        });
+        if (!hay)
+            f.append({n, tr("Nota nueva"), QStringLiteral("nueva")});
+    }
+    m_destinos.poner(std::move(f));
+}
+
+QVariantMap Boveda::enviar(const QString &texto, const QStringList &rutas, const QStringList &nuevas, bool alFinal)
+{
+    int hechos = 0;
+    QStringList fallos;
+    const auto fallo = [&](const QString &quien, const QString &porque) { fallos += QStringLiteral("«%1»: %2").arg(nombreDeNota(quien), porque); };
+    terminarCambios();
+    for (const QString &r : rutas) {
+        if (!m_escribible || !m_historial) {
+            fallo(r, tr("la bóveda está en solo lectura"));
+            continue;
+        }
+        if (Editor *e = m_sesion->documentos()->de(r)) { // abierta: se añade a lo que se ve
+            if (e->soloLectura() || e->conflicto() || e->borradaFuera()) {
+                fallo(r, tr("no se puede escribir en ella"));
+                continue;
+            }
+            e->cambiarTexto(ordenes::anadido(e->texto(), texto, alFinal));
+            if (e->dejar() && !e->sinGuardar())
+                ++hechos;
+            else
+                fallo(r, tr("queda en su pestaña, sin guardar"));
+            continue;
+        }
+        const QString archivo = m_raiz + QLatin1Char('/') + r;
+        const Contenido c = leerNota(archivo);
+        QString error;
+        if (!c.existe || !c.legible || !c.utf8 || huellaDe(codificar(c.texto, c.formato)) != c.huella)
+            fallo(r, tr("no se puede escribir en ella"));
+        else if (!m_historial->anotar(r, c.texto, true) || !escribirSeguro(archivo, codificar(ordenes::anadido(c.texto, texto, alFinal), c.formato), &error))
+            fallo(r, error.isEmpty() ? tr("no se ha podido guardar su versión anterior") : error);
+        else
+            ++hechos;
+    }
+    for (const QString &n : nuevas) {
+        QString ruta, error = darDestino({}, n, &ruta);
+        if (error.isEmpty() && crearArchivo(m_raiz + QLatin1Char('/') + ruta, ordenes::anadido({}, texto, true).toUtf8(), &error))
+            ++hechos;
+        else
+            fallo(n, error);
+    }
+    if (hechos)
+        ponerAlDia();
+    return {{QStringLiteral("hechos"), hechos}, {QStringLiteral("fallos"), fallos}};
+}
+
+int Boveda::comparar(const QString &uno, const QString &otro)
+{
+    QList<Fila> f = diferencias(uno, otro);
+    const int n = int(std::count_if(f.cbegin(), f.cend(), [](const Fila &x) { return x.tipo == QLatin1String("mia") || x.tipo == QLatin1String("disco"); }));
+    if (n)
+        marcarPalabras(f);
+    m_comparacion.poner(n ? f : QList<Fila>{});
+    return n;
 }

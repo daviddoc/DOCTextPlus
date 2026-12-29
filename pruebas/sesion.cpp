@@ -879,14 +879,18 @@ int main(int argc, char *argv[])
         VER(s.boveda.deshacerCambios().isEmpty());
         ESPERAR(!s.boveda.cambiando());
         VER(ver(t.filePath("c/z.md")) == "hola b" && ver(t.filePath("a.md")) == "hola, desde fuera\n");
-        // Sin guardado automático, la nota a medias no se toca.
+        // Sin guardado automático, la nota a medias se cambia en su pestaña y sigue sin guardar.
         s.sesion.ponerAutomatico(false);
         s.escribir("hola ");
+        const QString aMedias = s.ed().texto();
         buscar("hola", "x");
-        VER(r->data(r->index(0), Reemplazos::Tipo) == "aviso");
+        VER(r->data(r->index(0), Reemplazos::Tipo) == "nota" && r->total() == 3);
         VER(s.boveda.aplicarCambios().isEmpty());
         ESPERAR(!s.boveda.cambiando());
-        VER(s.ed().sinGuardar() && s.ed().texto().contains("hola ") && ver(t.filePath("a.md")) == "hola, desde fuera\n" && ver(t.filePath("c/z.md")) == "x b");
+        VER(s.ed().sinGuardar() && !s.ed().texto().contains("hola") && ver(t.filePath("a.md")) == "hola, desde fuera\n" && ver(t.filePath("c/z.md")) == "x b" && dicho.contains("pestaña"));
+        VER(s.boveda.deshacerCambios().isEmpty());
+        ESPERAR(!s.boveda.cambiando());
+        VER(s.ed().sinGuardar() && s.ed().texto() == aMedias && ver(t.filePath("c/z.md")) == "hola b");
         VER(s.ed().guardar());
         s.sesion.ponerAutomatico(true);
         s.boveda.permitirEscribir(false);
@@ -897,6 +901,7 @@ int main(int argc, char *argv[])
         QTemporaryDir t;
         poner(t.filePath("a.md"), "---\ntags: [obra, otra]\n---\n#obra y #Obra/uno, no #obras ni `#obra`\n");
         poner(t.filePath("b.md"), "#nueva");
+        poner(t.filePath("lista.md"), "---\r\ntitle: x\r\ntags:\r\n  - obra\r\n  - \"#obra/tres\"\r\n---\r\nnada\r\n");
         poner(t.filePath(".doctext/etiquetas.md"), "# Etiquetas\n\n- #obra\n- obra/dos\n- la obra no\n- #otra\n");
         Caso s(t.path());
         s.abrir("a.md");
@@ -905,11 +910,12 @@ int main(int argc, char *argv[])
         VER(!s.boveda.buscarEtiqueta("obra", "a b").isEmpty() && !s.boveda.buscarEtiqueta("obra", "123").isEmpty() && s.boveda.buscarEtiqueta("obra", "").isEmpty());
         VER(s.boveda.buscarEtiqueta("obra", "#nueva").isEmpty());
         ESPERAR(!r->buscando());
-        VER(r->total() == 3 && r->notas() == 1);
+        VER(r->total() == 5 && r->notas() == 2);
         VER(s.boveda.renombrarEtiqueta("obra", "nueva").isEmpty());
         ESPERAR(!s.boveda.cambiando());
         VER(ver(t.filePath("a.md")) == "---\ntags: [nueva, otra]\n---\n#nueva y #nueva/uno, no #obras ni `#obra`\n");
         VER(ver(t.filePath(".doctext/etiquetas.md")) == "# Etiquetas\n\n- #nueva\n- nueva/dos\n- la obra no\n- #otra\n");
+        VER(ver(t.filePath("lista.md")) == "---\r\ntitle: x\r\ntags:\r\n  - nueva\r\n  - \"#nueva/tres\"\r\n---\r\nnada\r\n");
         VER(!s.boveda.hayEtiqueta("obra") && s.boveda.hayEtiqueta("nueva/uno"));
         VER(s.boveda.deshacerCambios().isEmpty());
         ESPERAR(!s.boveda.cambiando());
@@ -937,6 +943,38 @@ int main(int argc, char *argv[])
         s.boveda.olvidarBoveda(t.path()); // la abierta, no
         s.boveda.olvidarBoveda(u.path());
         VER(s.boveda.bovedas().contains(t.path()) && !s.boveda.bovedas().contains(u.path()));
+    }
+    { // Enviar un texto a otras notas, y comparar dos.
+        QTemporaryDir t;
+        poner(t.filePath("de.md"), "x");
+        poner(t.filePath("a.md"), "---\nk: v\n---\n\nhola\r\n");
+        poner(t.filePath("b.md"), "---\r\nk: v\r\n---\r\nhola\r\n\r\n");
+        poner(t.filePath("c.md"), "abierta");
+        poner(t.filePath("d.md"), "lat\xedn");
+        Caso s(t.path());
+        s.abrir("c.md");
+        s.abrir("de.md", true);
+        QVariantMap r = s.boveda.enviar("\nnuevo\n1\n", {"b.md", "c.md"}, {"Sub/n"}, true);
+        VER(r["hechos"].toInt() == 3 && r["fallos"].toStringList().isEmpty());
+        VER(ver(t.filePath("b.md")) == "---\r\nk: v\r\n---\r\nhola\r\n\r\nnuevo\r\n1\r\n" && ver(t.filePath("c.md")) == "abierta\n\nnuevo\n1\n" && ver(t.filePath("Sub/n.md")) == "nuevo\n1\n");
+        VER(s.boveda.notaDe("Sub/n.md") >= 0);
+        r = s.boveda.enviar("p", {"b.md", "d.md", "a.md"}, {"Sub/n"}, false);
+        VER(r["hechos"].toInt() == 1 && r["fallos"].toStringList().size() == 3); // latina, saltos mezclados y una que ya existe
+        VER(ver(t.filePath("b.md")).startsWith("---\r\nk: v\r\n---\r\np\r\n\r\nhola") && ver(t.filePath("d.md")) == "lat\xedn" && ver(t.filePath("Sub/n.md")) == "nuevo\n1\n");
+        s.sesion.ponerAutomatico(false);
+        r = s.boveda.enviar("q", {"c.md"}, {}, true);
+        VER(r["hechos"].toInt() == 0 && r["fallos"].toStringList().size() == 1 && !ver(t.filePath("c.md")).contains("q"));
+        s.sesion.ponerAutomatico(true);
+        s.boveda.filtrarDestinos("de", "de.md", true);
+        VER(s.boveda.destinos()->cuantas() == 0);
+        s.boveda.filtrarDestinos("otra", "de.md", true);
+        VER(s.boveda.destinos()->cuantas() == 1 && s.boveda.destinos()->filas().first().tipo == "nueva");
+        VER(s.boveda.comparar("a\nb", "a\nb") == 0 && s.boveda.comparacion()->cuantas() == 0);
+        VER(s.boveda.comparar("igual\nel perro <come> pan", "igual\nel gato <come> pan\nmás") == 3);
+        const auto f = s.boveda.comparacion()->filas();
+        VER(f[1].tipo == "mia" && f[1].detalle.contains("<b>perro</b>") && f[1].detalle.contains("&lt;come&gt;") && f[2].detalle.contains("<b>gato</b>") && f[3].detalle.isEmpty());
+        s.boveda.permitirEscribir(false);
+        VER(s.boveda.enviar("p", {"b.md"}, {"z"}, true)["fallos"].toStringList().size() == 2);
     }
     std::printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos ? 1 : 0;

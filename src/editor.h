@@ -62,6 +62,7 @@ public:
     // Hace un cambio que completa al anterior (alinear, numerar): se deshacen los dos a la vez.
     // joinPreviousEditBlock no basta: Qt no une nada a lo escrito letra a letra.
     void completar(const std::function<void()> &cambio);
+    void agrupar(const QList<int> &cortes); // lo hecho entre el primero y el último (son availableUndoSteps()) se deshace a la vez
     // Cambia el texto como si lo hubiera escrito la persona: queda sin guardar y se puede deshacer.
     void cambiarTexto(const QString &nuevo);
     void recargarPermiso();

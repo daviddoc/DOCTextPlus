@@ -1,4 +1,5 @@
 #include "ayudas.h"
+#include "ordenes.h"
 #include "tema.h"
 #include "boveda.h"
 #include "texto.h"
@@ -218,6 +219,8 @@ void Ayudas::cambiado(int desde, int quitados, int puestos)
     const int hasta = qMin(desde + puestos, tope);
     if (m_nota->cargando()) {
         m_todo = m_deFuera = true;
+        if (!m_otros.isEmpty())
+            QMetaObject::invokeMethod(this, &Ayudas::unCursor, Qt::QueuedConnection);
     } else if (m_cambios++ == 0 && m_a < 0) {
         m_a = desde;
         m_b = hasta;
@@ -475,7 +478,7 @@ void Ayudas::alinearAlSalir(bool aunqueSiga)
 {
     if (m_pulsado && !m_tocando && QGuiApplication::mouseButtons() == Qt::NoButton)
         m_pulsado = false; // se soltó donde no nos hemos enterado
-    if (m_celda.isNull() || m_pendiente || m_pulsado || !editable() || componiendo())
+    if (m_celda.isNull() || m_pendiente || m_pulsado || !editable() || componiendo() || !m_otros.isEmpty())
         return;
     const int ancla = cursor() == desdeSel() ? hastaSel() : desdeSel();
     if (m_doc->findBlock(ancla) != m_doc->findBlock(cursor()))
@@ -617,6 +620,10 @@ void Ayudas::pegar(bool sinConvertir)
             QMetaObject::invokeMethod(m_editor, "paste");
         }
     };
+    if (!m_otros.isEmpty()) {
+        pegarEnTodos(m->text());
+        return;
+    }
     if (sinConvertir || !editable() || enCodigo(m_doc->findBlock(desdeSel()))) {
         normal();
         return;
@@ -624,6 +631,17 @@ void Ayudas::pegar(bool sinConvertir)
     tras();
     QString plano = m->text();
     plano.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    // Una dirección sobre un texto elegido: un enlace.
+    if (const QString sel = m_editor->property("selectedText").toString(); !sel.isEmpty() && !sel.contains(QLatin1Char('\n'))) {
+        static const QRegularExpression url(QStringLiteral("^https?://\\S+$"));
+        if (const QString u = plano.trimmed(); url.match(u).hasMatch() && !url.match(sel).hasMatch() && tablas::deCsv(plano).isEmpty()) {
+            const int a = desdeSel();
+            const QString s = QLatin1Char('[') + sel + QStringLiteral("](") + u + QLatin1Char(')');
+            cambiar(a, hastaSel(), s);
+            elegir(a + int(s.size()), a + int(s.size()));
+            return;
+        }
+    }
     QList<QStringList> filas;
     if (const QByteArray suya = m->data(QStringLiteral("application/x-doctext-tabla")); !suya.isEmpty())
         for (const QJsonValue &f : QJsonDocument::fromJson(suya).array()) {
@@ -645,7 +663,15 @@ void Ayudas::pegar(bool sinConvertir)
     for (const QStringList &f : std::as_const(filas))
         columnas = qMax(columnas, f.size());
     if (filas.isEmpty() || (columnas < 2 && filas.size() < 2)) { // una sola celda: como siempre
-        normal();
+        const int a = desdeSel();
+        const bool pdf = filas.isEmpty() && ordenes::pareceDePdf(plano);
+        if (pdf) { // tal cual, para poder limpiarlo o dejarlo
+            cambiar(a, hastaSel(), plano);
+            elegir(a + int(plano.size()), a + int(plano.size()));
+            emit pegadoDePdf(a, plano);
+        } else {
+            normal();
+        }
         return;
     }
     if (const tablas::Tabla t = tablaEn(cursor()); t.vale()) {
@@ -732,7 +758,28 @@ void Ayudas::mirarTabla()
 bool Ayudas::eventFilter(QObject *quien, QEvent *evento)
 {
     switch (evento->type()) {
-    case QEvent::MouseButtonPress:
+    case QEvent::MouseButtonPress: {
+        const auto *r = static_cast<QMouseEvent *>(evento);
+        if (r->button() == Qt::LeftButton && r->modifiers() == Qt::AltModifier) { // otro cursor ahí, o fuera si ya estaba
+            int p = 0;
+            QMetaObject::invokeMethod(m_editor, "positionAt", Q_RETURN_ARG(int, p), Q_ARG(double, r->position().x()), Q_ARG(double, r->position().y()));
+            m_editor->forceActiveFocus();
+            int mia = 0;
+            QList<Sel> s = seles(&mia);
+            const auto hay = std::find_if(s.cbegin(), s.cend(), [&](const Sel &x) { return p >= x.desde() && p <= x.hasta(); });
+            if (hay == s.cend()) {
+                s.append({p, p});
+                ponerSeles(s, int(s.size()) - 1);
+            } else if (s.size() > 1) {
+                s.removeAt(hay - s.cbegin());
+                ponerSeles(s, 0);
+            }
+            return true;
+        }
+        if (r->button() == Qt::LeftButton)
+            unCursor();
+        Q_FALLTHROUGH();
+    }
     case QEvent::TouchBegin:
         m_pulsado = true;
         m_tocando = evento->type() == QEvent::TouchBegin;
@@ -746,9 +793,23 @@ bool Ayudas::eventFilter(QObject *quien, QEvent *evento)
             QMetaObject::invokeMethod(this, [this] { alinearAlSalir(false); }, Qt::QueuedConnection);
         }
         break;
-    case QEvent::InputMethod:
+    case QEvent::InputMethod: {
+        const auto *m = static_cast<QInputMethodEvent *>(evento);
+        if (!m_otros.isEmpty() && !m_reenviando && !m->commitString().isEmpty()) { // una letra compuesta (á) o una palabra del móvil: en todos
+            QInputMethodEvent resto(m->preeditString(), m->attributes());
+            const QString texto = m->commitString();
+            m_reenviando = true;
+            QInputMethodEvent nada;
+            QCoreApplication::sendEvent(m_editor, &nada);
+            escribirEnTodos(texto);
+            if (!resto.preeditString().isEmpty())
+                QCoreApplication::sendEvent(m_editor, &resto);
+            m_reenviando = false;
+            return true;
+        }
         m_tecleado = true;
         break;
+    }
     case QEvent::FocusOut:
         cerrarSugerencias();
         if (const auto r = static_cast<QFocusEvent *>(evento)->reason(); r != Qt::PopupFocusReason && !m_filtrando) {
@@ -769,6 +830,8 @@ bool Ayudas::eventFilter(QObject *quien, QEvent *evento)
                 break;
             QGuiApplication::inputMethod()->commit();
         }
+        if (!m_otros.isEmpty())
+            return teclaEnTodos(t);
         if (t->text() == QLatin1String("#") && m_sugiriendo && titulosDeMarcada())
             return true;
         if (m_sugiriendo && !(t->modifiers() & ~Qt::KeypadModifier) && teclaDeSugerencias(t->key()))
@@ -851,6 +914,10 @@ void Ayudas::sangrar(bool dentro)
 {
     if (!editable())
         return;
+    if (!m_otros.isEmpty() && !m_turnando) {
+        porCursor([&] { sangrar(dentro); }, true);
+        return;
+    }
     tras();
     const int a = desdeSel(), b = hastaSel();
     const int la = m_doc->findBlock(a).blockNumber();
@@ -967,6 +1034,7 @@ void Ayudas::moverLineas(int sentido)
 {
     if (!editable())
         return;
+    unCursor();
     tras();
     const auto linea = lector();
     const int cuantas = m_doc->blockCount();
@@ -1282,6 +1350,7 @@ void Ayudas::updatePolish()
                 marca(QStringLiteral("…"), fin, ultima, true);
         }
     }
+    pintarOtros(trazos, b);
     if (marcas != m_marcas) {
         m_marcas = marcas;
         emit cambioMarcas();

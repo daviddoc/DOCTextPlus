@@ -41,6 +41,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 - **Ctrl++**, **Ctrl+-** y **Ctrl+0**, o Ctrl+rueda: tamaño de letra de las notas, al editar y al leer.
 - **Ctrl+clic** en un enlace, una dirección o una etiqueta: abrirlo.
 - **Mayús+rueda**: de lado, en las pestañas, las notas sin partir y las tablas anchas.
+- Tras unos segundos sin tocar nada, devuelve al sistema la memoria que ya no necesita.
 - Las pestañas guardadas que llevan más de tres minutos sin verse dejan la memoria. Al volver a ellas se leen otra vez, sin lo que se podía deshacer.
 
 ## Escribir
@@ -55,6 +56,14 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 - **Snippets, etiquetas base y personas** salen de la carpeta `.doctext`, con los archivos de DOCText (`snippets.md`, `etiquetas.md`, `personas.md` o `personas.csv`). Se cambian desde el panel derecho (F2 o el lápiz) o abriendo el archivo.
 - **Barra de botones** encima del teclado del móvil. En Ajustes se eligen los botones y su orden, o que salga también en el ordenador.
 
+- **Varios cursores**: **Ctrl+Alt+↑/↓**, **Alt+clic**, **Ctrl+D** (la siguiente aparición de lo elegido) y **Ctrl+Mayús+L** (todas). Se escribe, se borra y se pega en todos a la vez; Esc deja uno.
+- **Ordenar, unir y limpiar líneas**, y cambiar las comillas: en la paleta, escribiendo «texto». Actúa sobre lo elegido.
+- **Texto de un PDF**: al pegarlo se ofrece quitar los cortes de línea y los guiones; antes se ve cómo queda. Se puede apagar en Ajustes.
+- **Emojis**: **Ctrl+Alt+.**, y se buscan por su nombre en español.
+- **Apartados** (un título y lo que lleva debajo): **Ctrl+Alt+S** lo elige, **Ctrl+Alt+C** lo copia y **Ctrl+Alt+X** lo corta. También con el botón derecho en el esquema.
+- **Copiar o mover a otras notas** lo elegido o el apartado, y **comparar** la nota con otra o con el portapapeles: en la paleta.
+- Una dirección pegada encima de unas palabras las convierte en enlace.
+
 ## Buscar y reemplazar
 
 Aquí la búsqueda es exacta: ni letras salteadas ni tildes de más.
@@ -63,7 +72,7 @@ Aquí la búsqueda es exacta: ni letras salteadas ni tildes de más.
 - **Ctrl+H**: reemplazar. Intro cambia el que toca y va al siguiente; Ctrl+Intro, todos de una vez. Ctrl+Z lo deshace.
 - **Ctrl+Mayús+H**: en todas las notas, o en una carpeta. Antes se ve cada cambio y se desmarca lo que no se quiera (con la casilla o con Espacio).
 - **Renombrar una etiqueta**: en el panel de etiquetas, con el lápiz o F2. También las de dentro (`#una/dos`), las de las propiedades y la lista base. El código no se toca.
-- Los cambios en varias notas se deshacen de una vez, y antes de escribir se guarda la versión de cada nota. Si una nota ha cambiado desde que se vio, o está sin guardar, no se toca y se avisa. Las tablas alineadas lo siguen estando.
+- Los cambios en varias notas se deshacen de una vez, y antes de escribir se guarda la versión de cada nota. Si una nota ha cambiado desde que se vio, no se toca y se avisa. Si está abierta y sin guardar, el cambio se hace en su pestaña y sigue sin guardar. Las tablas alineadas lo siguen estando.
 - En una expresión regular valen `$1`, `$&`, `$<nombre>`, `\n` y `\t` en lo nuevo.
 
 ## Leer

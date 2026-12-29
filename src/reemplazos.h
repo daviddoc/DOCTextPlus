@@ -25,7 +25,7 @@ public:
     };
     struct Grupo {
         QString ruta;
-        QByteArray huella; // de la nota cuando se buscó
+        QByteArray huella; // del texto de la nota cuando se buscó
         QString aviso;     // si no se va a poder tocar
         QList<Caso> casos;
     };

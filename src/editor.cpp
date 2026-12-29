@@ -297,6 +297,13 @@ void Editor::completar(const std::function<void()> &cambio)
         m_unidos.append({antes, ahora});
 }
 
+void Editor::agrupar(const QList<int> &cortes)
+{
+    for (qsizetype i = 2; i < cortes.size(); ++i)
+        if (const std::pair<int, int> p{cortes[i - 1], cortes[i]}; p.first < p.second && !m_unidos.contains(p))
+            m_unidos.append(p);
+}
+
 int Editor::deshacer(bool rehacer)
 {
     if (!m_documento || m_soloLectura || !(rehacer ? m_documento->isRedoAvailable() : m_documento->isUndoAvailable()))
@@ -598,7 +605,9 @@ void Editor::comprobarDisco()
 
 void Editor::prepararConflicto()
 {
-    m_diferencias.poner(::diferencias(texto(), leerCualquiera(archivo()).texto));
+    QList<Fila> f = ::diferencias(texto(), leerCualquiera(archivo()).texto);
+    marcarPalabras(f);
+    m_diferencias.poner(std::move(f));
 }
 
 bool Editor::quedarseLaMia()

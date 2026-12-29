@@ -16,6 +16,7 @@ Rectangle {
     signal insertarPersona(int cual)
     signal editar(int tipo, int cual) // tipo: 0 snippets, 1 personas; cual: -1, uno nuevo
     signal abrirArchivo(string nombre)
+    signal menuTitulo(int linea) // del esquema
     signal renombrarEtiqueta(string etiqueta) // con su «#»
 
     function ver(n: int) {
@@ -71,6 +72,7 @@ Rectangle {
                 else if (nota >= 0)
                     panel.abrirNota(nota, linea, otra)
             }
+            onMenuPedido: (tipo, linea) => { if (tipo === "titulo") panel.menuTitulo(linea) }
             onEditar: (tipo, linea, titulo) => { if (tipo === "etiqueta") panel.renombrarEtiqueta(titulo); else panel.editar(tipo === "snippet" ? 0 : 1, linea) }
         }
         Rectangle { visible: pie.visible; Layout.fillWidth: true; implicitHeight: 1; color: tema.borde; opacity: 0.6 }

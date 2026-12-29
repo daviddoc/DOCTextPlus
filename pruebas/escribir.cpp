@@ -5,6 +5,7 @@
 #include "hallador.h"
 #include "lectura.h"
 #include "numeros.h"
+#include "rueda.h"
 #include "sesion.h"
 #include "tablas.h"
 #include "tema.h"
@@ -952,6 +953,243 @@ int main(int argc, char *argv[])
         tema.ponerLetra(Tema::letraNormal());
         QTest::qWait(250);
         VER(qAbs(arriba() - antes) <= 1 && qAbs(s.margen(1) - colgaba) < 0.1);
+    }
+    { // Varios cursores.
+        const auto otros = [&] { return s.ay()->cursores(); };
+        const auto con = Qt::ControlModifier;
+        s.nota("uno dos\nuno tres\nuno\n");
+        s.en(0);
+        VER(s.ay()->anadirCursor(1) && s.ay()->anadirCursor(1) && otros() == 3 && s.cursor() == 17);
+        s.e("- x");
+        VER(s.texto() == "- xuno dos\n- xuno tres\n- xuno\n" && otros() == 3);
+        s.t(Qt::Key_Backspace);
+        s.t(Qt::Key_End);
+        s.e("!");
+        VER(s.texto() == "- uno dos!\n- uno tres!\n- uno!\n");
+        s.t(Qt::Key_Left, con);
+        s.t(Qt::Key_Left, con | Qt::ShiftModifier);
+        s.t(Qt::Key_Delete);
+        const QString borrada = s.texto();
+        VER(otros() == 3 && borrada != "- uno dos!\n- uno tres!\n- uno!\n");
+        s.deshacer();
+        VER(s.texto() == "- uno dos!\n- uno tres!\n- uno!\n" && otros() == 3);
+        s.deshacer();
+        VER(s.texto() == "- uno dos\n- uno tres\n- uno\n");
+        s.deshacer(); // lo borrado
+        VER(s.texto() == "- xuno dos\n- xuno tres\n- xuno\n");
+        s.deshacer(); // y lo escrito seguido, de una vez
+        VER(s.texto() == "uno dos\nuno tres\nuno\n");
+        s.rehacer();
+        VER(s.texto() == "- xuno dos\n- xuno tres\n- xuno\n" && otros() == 3);
+        s.t(Qt::Key_Escape);
+        VER(otros() == 1);
+        s.e("z");
+        VER(s.texto().count('z') == 1);
+        // Intro y Tab en listas y negrita, con cada uno, y se deshace todo junto.
+        s.nota("- a\ntexto\n- b\n");
+        s.en(3);
+        s.ay()->anadirCursor(1);
+        s.ay()->anadirCursor(1);
+        VER(otros() == 3 && s.cursor() == 13);
+        s.t(Qt::Key_Return);
+        s.e("n");
+        VER(s.texto() == "- a\n- n\ntex\nnto\n- b\n- n\n");
+        s.deshacer();
+        s.deshacer();
+        VER(s.texto() == "- a\ntexto\n- b\n");
+        s.t(Qt::Key_Escape);
+        // Apariciones: la palabra, la siguiente, y da la vuelta.
+        s.nota("casa Casa casa\ncasa");
+        s.en(12);
+        VER(s.ay()->siguienteAparicion() && otros() == 1 && s.elegido() == "casa" && s.cursor() == 14);
+        VER(s.ay()->siguienteAparicion() && otros() == 2 && s.cursor() == 19);
+        VER(s.ay()->siguienteAparicion() && otros() == 3 && s.cursor() == 4 && !s.ay()->siguienteAparicion());
+        VER(s.ay()->formato("negrita") && s.texto() == "**casa** Casa **casa**\n**casa**" && s.ay()->elegido() == "casa\ncasa\ncasa");
+        s.t(Qt::Key_X, con);
+        VER(s.texto() == "**** Casa ****\n****" && QGuiApplication::clipboard()->text() == "casa\ncasa\ncasa");
+        QGuiApplication::clipboard()->setText("a\nb\nc\n");
+        s.t(Qt::Key_V, con);
+        VER(s.texto() == "**a** Casa **b**\n**c**");
+        QGuiApplication::clipboard()->setText("zz");
+        s.t(Qt::Key_V, con);
+        VER(s.texto() == "**azz** Casa **bzz**\n**czz**");
+        for (int i = 0; i < 4; ++i)
+            s.deshacer();
+        VER(s.texto() == "casa Casa casa\ncasa");
+        s.t(Qt::Key_Escape);
+        s.en(1);
+        VER(s.ay()->todasLasApariciones() == 3 && s.cursor() == 4);
+        s.e("nu");
+        VER(s.texto() == "nu Casa nu\nnu");
+        // Una letra compuesta (á) llega de otra manera.
+        QInputMethodEvent pre("´", {});
+        QCoreApplication::sendEvent(s.ed(), &pre);
+        QInputMethodEvent com;
+        com.setCommitString("á");
+        QCoreApplication::sendEvent(s.ed(), &com);
+        VER(s.texto() == "nuá Casa nuá\nnuá" && otros() == 3);
+        s.t(Qt::Key_Home);
+        VER(otros() == 2); // dos en la misma línea se juntan
+        s.t(Qt::Key_Escape);
+        // Pegados: lo de uno no arrastra al otro.
+        s.nota("aabb");
+        QMetaObject::invokeMethod(s.ed(), "select", Q_ARG(int, 0), Q_ARG(int, 1));
+        VER(s.ay()->todasLasApariciones() == 2);
+        s.e("xy");
+        VER(s.texto() == "xyxybb" && otros() == 2);
+        s.t(Qt::Key_Backspace);
+        VER(s.texto() == "xxbb");
+        s.t(Qt::Key_Escape);
+        // Órdenes de línea: una vez por línea aunque haya dos cursores en ella.
+        s.nota("ab ab\nc");
+        s.en(1);
+        VER(s.ay()->todasLasApariciones() == 2 && s.ay()->formato("titulo1") && s.texto() == "# ab ab\nc");
+        s.t(Qt::Key_Escape);
+        // La misma nota en otro panel: también le llega.
+        s.nota("uno\ndos\ntres");
+        s.sesion.dividir(s.sesion.grupo(), 1);
+        QTest::qWait(20);
+        s.ed()->forceActiveFocus();
+        s.en(0);
+        s.ay()->anadirCursor(1);
+        s.ay()->anadirCursor(1);
+        s.e("> ");
+        VER(s.texto() == "> uno\n> dos\n> tres" && otros() == 3);
+        s.t(Qt::Key_End);
+        s.t(Qt::Key_Return);
+        s.e("k");
+        VER(s.texto() == "> uno\n> k\n> dos\n> k\n> tres\n> k" && s.ed()->property("text").toString() == s.texto());
+        s.sesion.cerrar(s.sesion.activa());
+        QTest::qWait(20);
+    }
+    { // Un trabajo al azar con varios cursores: lo mismo que haciéndolo a mano en cada sitio, y deshacer lo deja como estaba.
+        std::mt19937 azar(5);
+        const auto al = [&](int n) { return int(azar() % unsigned(n)); };
+        int mal = 0;
+        for (int v = 0; v < 60 && !mal; ++v) {
+            QString t;
+            for (int i = 0, n = 2 + al(6); i < n; ++i)
+                t += QString(al(9), QLatin1Char("abcdefghij"[al(10)])) + QLatin1Char('\n');
+            s.nota(t);
+            s.en(al(int(t.size())));
+            for (int i = 0, n = 1 + al(4); i < n; ++i)
+                s.ay()->anadirCursor(al(2) ? 1 : -1);
+            for (int i = 0; i < 12; ++i) {
+                switch (al(8)) {
+                case 0: s.t(Qt::Key_Backspace); break;
+                case 1: s.t(Qt::Key_Delete); break;
+                case 2: s.t(Qt::Key_Left, al(2) ? Qt::ShiftModifier : Qt::NoModifier); break;
+                case 3: s.t(Qt::Key_Right, al(2) ? Qt::ShiftModifier : Qt::NoModifier); break;
+                case 4: s.t(al(2) ? Qt::Key_Home : Qt::Key_End); break;
+                case 5: s.t(Qt::Key_Down); break;
+                default: s.e("q"); break;
+                }
+            }
+            for (int i = 0; i < 60 && s.doc()->isUndoAvailable(); ++i)
+                s.deshacer();
+            if (s.texto() != t) {
+                ++mal;
+                std::printf("vuelta %d: [%s] [%s]\n", v, qPrintable(t), qPrintable(s.texto()));
+            }
+            s.t(Qt::Key_Escape);
+        }
+        VER(mal == 0);
+    }
+    { // Líneas enteras, apartados y texto de un PDF.
+        s.nota("b\na\n\n- 10\n- 9\n  - dentro\n");
+        s.en(0);
+        VER(s.ay()->transformar("az").isEmpty() && s.texto() == "a\nb\n\n- 10\n- 9\n  - dentro\n" && s.elegido() == "a\nb");
+        s.tras("- 10");
+        VER(s.ay()->transformar("az").isEmpty() && s.texto().endsWith("- 9\n  - dentro\n- 10\n"));
+        VER(!s.ay()->transformar("az").isEmpty());
+        s.deshacer();
+        VER(s.texto().endsWith("- 10\n- 9\n  - dentro\n"));
+        s.en(0);
+        VER(!s.ay()->transformar("vacias").isEmpty() && s.ay()->transformar("unir").isEmpty() && s.texto().startsWith("a b\n\n"));
+        s.nota("Dijo \"hola\" y `\"no\"`\n");
+        VER(s.ay()->transformar("comillas").isEmpty() && s.texto() == "Dijo «hola» y `\"no\"`\n" && s.ay()->transformar("rectas").isEmpty() && s.texto() == "Dijo \"hola\" y `\"no\"`\n");
+        s.nota("nada\n# A\nuno\n## B\ndos\n# C\ntres");
+        s.en(0);
+        VER(s.ay()->seccion().isEmpty());
+        s.tras("un");
+        QVariantMap a = s.ay()->seccion();
+        VER(a["titulo"] == "A" && a["lineas"].toInt() == 4 && s.texto().mid(a["desde"].toInt(), a["hasta"].toInt() - a["desde"].toInt()) == "# A\nuno\n## B\ndos\n");
+        a = s.ay()->seccion(6);
+        VER(a["titulo"] == "C" && a["lineas"].toInt() == 2 && a["hasta"].toInt() == s.texto().size());
+        s.nota("");
+        int desde = -1;
+        QString pegado;
+        QObject::connect(s.ay(), &Ayudas::pegadoDePdf, s.ay(), [&](int d, const QString &x) { desde = d; pegado = x; });
+        const QString pdf = "Una frase que sigue en la lí-\nnea de abajo y otra vez\nsigue hasta aquí.";
+        QGuiApplication::clipboard()->setText(pdf);
+        s.t(Qt::Key_V, Qt::ControlModifier);
+        VER(s.texto() == pdf && desde == 0 && pegado == pdf);
+        const QVariantMap l = Ayudas::limpiarPdf(pdf, true, {});
+        VER(l["texto"] == "Una frase que sigue en la línea de abajo y otra vez sigue hasta aquí." && l["dudas"].toList().isEmpty());
+        VER(!s.ay()->ponerTrozo(0, "otra cosa", "x") && s.ay()->ponerTrozo(0, pdf, l["texto"].toString(), false) && s.texto() == l["texto"].toString());
+        s.deshacer();
+        VER(s.texto() == pdf);
+        // Una dirección pegada encima de una palabra.
+        s.nota("mira esto");
+        QMetaObject::invokeMethod(s.ed(), "select", Q_ARG(int, 5), Q_ARG(int, 9));
+        QGuiApplication::clipboard()->setText("https://a.org/x\n");
+        s.t(Qt::Key_V, Qt::ControlModifier);
+        VER(s.texto() == "mira [esto](https://a.org/x)");
+    }
+    { // La rueda con Mayús y con Ctrl, también en una nota larga y aunque el ratón diga que es otra cosa.
+        tema.ponerLetra(15);
+        Rueda rueda(ventana);
+        QString g;
+        for (int i = 0; i < 300; ++i)
+            g += QStringLiteral("línea %1 ").arg(i) + QString(300, QLatin1Char('x')) + QLatin1Char('\n');
+        s.nota(g);
+        auto *zona = s.ed()->parentItem()->parentItem();
+        const auto girar = [&](int cuanto, Qt::KeyboardModifiers m) {
+            QWheelEvent e({300, 300}, {300, 300}, {}, {0, cuanto}, Qt::NoButton, m, Qt::NoScrollPhase, false);
+            e.setTimestamp(ulong(QDateTime::currentMSecsSinceEpoch() & 0x7fffffff)); // el desplazamiento de siempre mira la hora
+            QCoreApplication::sendEvent(ventana, &e);
+        };
+        girar(120, Qt::ControlModifier);
+        VER(tema.letra() == 16);
+        for (int i = 0; i < 4; ++i) // ruedas que van a pasos pequeños
+            girar(-30, Qt::ControlModifier);
+        VER(tema.letra() == 15 && zona->property("contentY").toDouble() == 0);
+        s.una()->setProperty("ajustar", false);
+        QTest::qWait(200);
+        girar(-120, Qt::ShiftModifier);
+        VER(zona->property("contentX").toDouble() == 120 && zona->property("contentY").toDouble() == 0);
+        for (int i = 0; i < 5; ++i) {
+            girar(-120, {});
+            QTest::qWait(60);
+        }
+        VER(zona->property("contentY").toDouble() > 0 && zona->property("contentX").toDouble() == 120); // sin teclas, como siempre
+        s.una()->setProperty("ajustar", true);
+        // Una tabla ancha, al leer.
+        QString fila = "|", guiones = "|", otra = "|";
+        for (int i = 0; i < 20; ++i) {
+            fila += QStringLiteral(" columna número %1 |").arg(i);
+            guiones += " --- |";
+            otra += " un contenido que ocupa |";
+        }
+        QString filas;
+        for (int i = 0; i < 40; ++i)
+            filas += otra + QLatin1Char('\n');
+        s.nota(fila + "\n" + guiones + "\n" + filas + "\n" + QString("texto\n\n").repeated(100));
+        s.sesion.grupo()->ponerModo(2);
+        QTest::qWait(60);
+        auto *leer = s.una()->property("lectura").value<QQuickItem *>();
+        double ido = 0;
+        std::function<void(QQuickItem *)> mirar = [&](QQuickItem *i) {
+            if (i->metaObject()->indexOfMethod("rodarDeLado(double)") >= 0)
+                ido = qMax(ido, i->property("contentX").toDouble());
+            for (QQuickItem *h : i->childItems())
+                mirar(h);
+        };
+        girar(-120, Qt::ShiftModifier);
+        mirar(leer);
+        VER(ido == 120);
+        s.sesion.grupo()->ponerModo(0);
+        QTest::qWait(20);
     }
     { // Una nota grande: que escribir siga siendo inmediato.
         QString g;

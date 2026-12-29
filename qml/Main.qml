@@ -73,8 +73,9 @@ ApplicationWindow {
     }
 
     // Mensaje corto que se va solo; con «accion», un botón para deshacerlo.
-    function avisar(texto: string, accion: var) { mostrarAviso(texto, accion || null, false) }
-    function mostrarAviso(texto: string, accion: var, grave: bool) {
+    function avisar(texto: string, accion: var) { mostrarAviso(texto, accion || null, false, "") }
+    function mostrarAviso(texto: string, accion: var, grave: bool, letrero: string) {
+        nube.letrero = letrero || "Deshacer"
         nube.texto = texto
         nube.grave = grave
         nube.accion = accion
@@ -126,7 +127,7 @@ ApplicationWindow {
         const donde = ruta.includes("/") ? ruta.slice(0, ruta.lastIndexOf("/") + 1) : ""
         intentar(ruta, donde + nombre.replace(/\//g, " "))
     }
-    function fallo(e: string) { if (e !== "") mostrarAviso(e, null, true) }
+    function fallo(e: string) { if (e !== "") mostrarAviso(e, null, true, "") }
     function deshacerMudanza() { fallo(boveda.deshacerMudanza()) }
 
     // En otro panel a la derecha; si ya hay alguno a ese lado, también se parte este.
@@ -210,6 +211,95 @@ ApplicationWindow {
         else
             buscarEnNota(false)
     }
+    // ---------- Cursores, apartados y otras notas ----------
+
+    function conCursores(hacer: var) {
+        editor.forceActiveFocus()
+        hacer()
+        vista.centrar()
+    }
+    function abrirEmojis() {
+        const r = editor.positionToRectangle(editor.cursorPosition), p = editor.mapToItem(contentItem, r.x, r.y)
+        dlg(cEmojis).abrirEn(p.x, p.y, r.height)
+    }
+    // «que»: elegir, copiar, cortar, mover o enviar. La línea, del esquema; -1, la del cursor.
+    function conSeccion(linea: int, que: string) {
+        const a = vista.ayudas, s = a.seccion(linea)
+        if (s.desde === undefined) {
+            avisar("Pon el cursor en un apartado: un título o lo que va debajo.")
+            return
+        }
+        if (leyendo && que !== "copiar" && que !== "enviar")
+            ponerModo(0)
+        Qt.callLater(() => {
+            a.elegirTrozo(s.desde, s.hasta)
+            vista.enfocar()
+            vista.irALinea(-1)
+            const cuanto = "«" + s.titulo + "» (" + s.lineas + (s.lineas === 1 ? " línea)" : " líneas)")
+            if (que === "copiar" || (que === "cortar" && nota.soloLectura)) {
+                a.copiarElegido(false)
+                avisar("Copiado " + cuanto)
+            } else if (que === "cortar") {
+                a.copiarElegido(true)
+                avisar("Cortado " + cuanto, () => a.deshacer(false))
+            } else if (que !== "elegir") {
+                enviar(que === "mover")
+            }
+        })
+    }
+    function enviar(mover: bool) {
+        const t = vista.ayudas.elegido()
+        if (t.trim() === "") {
+            avisar("Selecciona primero el texto.")
+            return
+        }
+        dlg(cEnviar).pedir(t, nota.ruta, mover, !nota.soloLectura)
+    }
+    function enviado(texto: string, de: string, mover: bool, alFinal: bool, rutas: var, nuevas: var) {
+        const r = boveda.enviar(texto, rutas, nuevas, alFinal), fallos = r.fallos
+        let quitado = false
+        // Solo se quita de aquí si ha llegado a todas, y si sigue siendo lo mismo.
+        if (mover && fallos.length === 0) {
+            if (nota.ruta === de && vista && vista.ayudas.elegido() === texto) {
+                vista.ayudas.quitarElegido()
+                quitado = true
+            } else {
+                fallos.push("lo de aquí ha cambiado y no se ha quitado")
+            }
+        }
+        const donde = r.hechos + (r.hechos === 1 ? " nota" : " notas")
+        if (fallos.length > 0)
+            mostrarAviso((r.hechos > 0 ? "Copiado a " + donde + ". " : "") + fallos.join("; ") + (quitado ? "" : ". El original sigue como estaba."), null, true, "")
+        else if (rutas.length + nuevas.length === 1)
+            mostrarAviso((quitado ? "Movido a «" : "Copiado a «") + corto(rutas.concat(nuevas)[0]) + "»", rutas.length === 1 ? () => abrirRuta(rutas[0], true, true) : null, false, "Abrir")
+        else
+            avisar((quitado ? "Movido a " : "Copiado a ") + donde)
+        enfocar()
+    }
+    property int alPegarPdf: prefs.valor("pegar-pdf", 0) // 0 ofrecer limpiarlo, 1 siempre, 2 nada
+    function pegadoDePdf(desde: int, texto: string) {
+        const a = vista.ayudas
+        const limpiar = () => {
+            const r = a.limpiarPdf(texto, true, {})
+            if (r.dudas.length > 0)
+                dlg(cPdf).pedir(desde, texto, false)
+            else if (!a.ponerTrozo(desde, texto, r.texto, false))
+                avisar("El texto ya ha cambiado: selecciónalo y usa «Texto: limpiar lo copiado de un PDF».")
+        }
+        if (alPegarPdf === 1)
+            limpiar()
+        else if (alPegarPdf === 0)
+            mostrarAviso("Parece texto copiado de un PDF.", limpiar, false, "Limpiar")
+    }
+    function limpiarPdf() {
+        const t = vista.ayudas.trozo()
+        dlg(cPdf).pedir(t.desde, t.texto, true)
+    }
+    Connections {
+        target: ventana.vista ? ventana.vista.ayudas : null
+        function onPegadoDePdf(desde, texto) { ventana.pegadoDePdf(desde, texto) }
+    }
+
     function cambiarLetra(paso: int) {
         tema.letra = paso === 0 ? tema.letraNormal : tema.letra + paso
         avisar("Tamaño de letra: " + tema.letra)
@@ -261,7 +351,7 @@ ApplicationWindow {
                                                  : "Movido a «" + (a === "" ? "la raíz de la bóveda" : ventana.corto(a)) + "»")
                            + (fallos === "" ? "" : ". No se han podido cambiar los enlaces de: " + fallos), ventana.deshacerMudanza)
         }
-        function onCambiosHechos(texto, sePuedeDeshacer, conFallos) { ventana.mostrarAviso(texto, sePuedeDeshacer ? () => ventana.fallo(ventana.boveda.deshacerCambios()) : null, conFallos) }
+        function onCambiosHechos(texto, sePuedeDeshacer, conFallos) { ventana.mostrarAviso(texto, sePuedeDeshacer ? () => ventana.fallo(ventana.boveda.deshacerCambios()) : null, conFallos, "") }
         function onSinAbrir(porque) { ventana.fallo(porque) }
         function onDeshecha(ruta) { ventana.avisar("«" + ventana.corto(ruta) + "» vuelve a estar como antes") }
     }
@@ -356,9 +446,11 @@ ApplicationWindow {
             const escribiendo = () => ventana.abierta && ay() !== null
             const prosa = () => ventana.abierta && !ventana.nota.soloLectura && ay() !== null && ay().prosa
             const pliega = () => ventana.abierta && ay() !== null && ay().prosa && ay().puedePlegar
+            const conSeccion = () => ventana.abierta && ventana.vista !== null && ventana.vista.ayudas.prosa
+            const escribible = () => escribiendo() && !ventana.nota.soloLectura
+            const tx = (id, nombre, orden) => ({ id: id, nombre: "Texto: " + nombre, atajo: "", cuando: escribible, hacer: () => { ventana.editor.forceActiveFocus(); const e = ay().transformar(orden); if (e !== "") ventana.avisar(e); ventana.vista.centrar() } })
             const enTabla = () => prosa() && ay().enTabla
             const deTabla = (id, nombre, orden, atajo) => ({ id: id, nombre: "Tabla: " + nombre, atajo: atajo || "", cuando: enTabla, hacer: () => ay().enTablaHacer(orden) })
-            const escribible = () => ventana.abierta && !ventana.nota.soloLectura && ay() !== null
             const f = (id, nombre, orden, atajo) => ({ id: id, nombre: nombre, atajo: atajo || "", cuando: prosa, hacer: () => { ventana.editor.forceActiveFocus(); ay().formato(orden) } })
             const editable = () => escribe() && ventana.abierta && !ventana.nota.soloLectura && !ventana.nota.externa
             return [
@@ -430,6 +522,30 @@ ApplicationWindow {
                 { id: "datos-carpeta", nombre: "Datos: elegir la carpeta de snippets, etiquetas y personas", hacer: () => ventana.dlg(cDatos).open() },
                 { id: "datos-etiquetas", nombre: "Datos: abrir la lista base de etiquetas", cuando: hay, hacer: () => ventana.fallo(b.abrirDatos("etiquetas.md")) },
                 { id: "barra-botones", nombre: "Barra de botones: elegir cuáles y cuándo", hacer: () => ventana.dlg(cBarra).open() },
+                { id: "emojis", nombre: "Insertar un emoji o un símbolo", atajo: "Ctrl+Alt+.", cuando: escribible, hacer: () => ventana.abrirEmojis() },
+                { id: "cursor-arriba", nombre: "Otro cursor en la línea de arriba", atajo: "Ctrl+Alt+Up", cuando: escribible, hacer: () => ventana.conCursores(() => ay().anadirCursor(-1)) },
+                { id: "cursor-abajo", nombre: "Otro cursor en la línea de abajo", atajo: "Ctrl+Alt+Down", cuando: escribible, hacer: () => ventana.conCursores(() => ay().anadirCursor(1)) },
+                { id: "seleccionar-siguiente", nombre: "Elegir también la siguiente aparición", atajo: "Ctrl+D", cuando: escribiendo, hacer: () => ventana.conCursores(() => ay().siguienteAparicion()) },
+                { id: "seleccionar-todas", nombre: "Elegir todas las apariciones", atajo: "Ctrl+Shift+L", cuando: escribiendo, hacer: () => ventana.conCursores(() => ay().todasLasApariciones()) },
+                tx("texto-unir-lineas", "unir líneas (todo en una)", "unir"),
+                tx("texto-unir-parrafos", "unir párrafos (cada uno en una línea)", "unir-parrafos"),
+                tx("texto-ordenar-az", "ordenar líneas A→Z", "az"),
+                tx("texto-ordenar-za", "ordenar líneas Z→A", "za"),
+                tx("texto-ordenar-fecha", "ordenar líneas por fecha, las antiguas primero", "fecha"),
+                tx("texto-ordenar-fecha-desc", "ordenar líneas por fecha, las recientes primero", "fecha-desc"),
+                tx("texto-quitar-vacias", "quitar las líneas en blanco", "vacias"),
+                tx("texto-comillas-es", "comillas españolas «»", "comillas"),
+                tx("texto-comillas-rectas", "comillas rectas \"\"", "rectas"),
+                { id: "texto-limpiar-pdf", nombre: "Texto: limpiar lo copiado de un PDF", cuando: escribible, hacer: () => ventana.limpiarPdf() },
+                { id: "seleccionar-seccion", nombre: "Apartado: elegirlo entero", atajo: "Ctrl+Alt+S", cuando: conSeccion, hacer: () => ventana.conSeccion(-1, "elegir") },
+                { id: "copiar-seccion", nombre: "Apartado: copiarlo", atajo: "Ctrl+Alt+C", cuando: conSeccion, hacer: () => ventana.conSeccion(-1, "copiar") },
+                { id: "cortar-seccion", nombre: "Apartado: cortarlo", atajo: "Ctrl+Alt+X", cuando: conSeccion, hacer: () => ventana.conSeccion(-1, "cortar") },
+                { id: "mover-seccion", nombre: "Apartado: moverlo a otra nota", cuando: conSeccion, hacer: () => ventana.conSeccion(-1, "mover") },
+                { id: "copiar-seccion-a", nombre: "Apartado: copiarlo a otra nota", cuando: conSeccion, hacer: () => ventana.conSeccion(-1, "enviar") },
+                { id: "copiar-a-notas", nombre: "Copiar lo elegido a otras notas", cuando: () => escribiendo() && ventana.boveda.escribible, hacer: () => ventana.enviar(false) },
+                { id: "mover-a-notas", nombre: "Mover lo elegido a otras notas", cuando: () => escribible() && ventana.boveda.escribible, hacer: () => ventana.enviar(true) },
+                { id: "comparar-con-nota", nombre: "Comparar con otra nota", cuando: abierta, hacer: () => ventana.dlg(cComparar).pedir() },
+                { id: "comparar-portapapeles", nombre: "Comparar con el portapapeles", cuando: abierta, hacer: () => ventana.dlg(cComparar).conPortapapeles() },
                 { id: "insertar-tabla", nombre: "Insertar una tabla", cuando: prosa, hacer: () => { ay().insertarTabla(); ventana.enfocar() } },
                 { id: "alinear-tabla", nombre: "Alinear las columnas de la tabla", atajo: "Ctrl+Alt+T", cuando: prosa, hacer: () => { if (!ay().enTablaHacer("align")) ventana.avisar("Pon el cursor dentro de una tabla.") } },
                 deTabla("tabla-fila-arriba", "Insertar fila arriba", "rowAbove", "Ctrl+Shift+Return"),
@@ -715,6 +831,7 @@ ApplicationWindow {
         onInsertarSnippet: i => { const x = ventana.boveda.snippet(i); ventana.insertar(x.texto, x.atras) }
         onInsertarPersona: i => ventana.insertar(ventana.boveda.persona(i), 0)
         onEditar: (tipo, i) => ventana.dlg(cFicha).pedir(tipo, i)
+        onMenuTitulo: linea => { ventana.dlg(cMenuTitulo).linea = linea; ventana.dlg(cMenuTitulo).popup() }
         onRenombrarEtiqueta: etiqueta => ventana.dlg(cEtiqueta).pedir(etiqueta.replace(/^#/, ""))
         onAbrirArchivo: nombre => { cajonDerecho.close(); ventana.fallo(ventana.boveda.abrirDatos(nombre)) }
         onSalir: { cajonDerecho.close(); ventana.enfocar() }
@@ -951,6 +1068,131 @@ ApplicationWindow {
             }
             Opcion { text: "Pegar"; atajo: "Ctrl+V"; enabled: !!ventana.editor && ventana.editor.canPaste; onTriggered: ventana.vista.ayudas.pegar() }
             Opcion { text: "Seleccionar todo"; atajo: "Ctrl+A"; onTriggered: ventana.editor.selectAll() }
+            Opcion { visible: !!ventana.editor && ventana.editor.selectedText !== ""; text: "Copiar a otras notas…"; onTriggered: ventana.enviar(false) }
+            Opcion { visible: !!ventana.editor && ventana.editor.selectedText !== "" && !ventana.editor.readOnly; text: "Mover a otras notas…"; onTriggered: ventana.enviar(true) }
+        }
+    }
+    Component {
+        id: cMenuTitulo
+        Menus {
+            id: menuTitulo
+            property int linea: -1
+            tope: ventana.width
+            Opcion { text: "Elegir el apartado"; atajo: ventana.teclasDe("seleccionar-seccion"); onTriggered: ventana.conSeccion(menuTitulo.linea, "elegir") }
+            Opcion { text: "Copiarlo"; atajo: ventana.teclasDe("copiar-seccion"); onTriggered: ventana.conSeccion(menuTitulo.linea, "copiar") }
+            Opcion { text: "Cortarlo"; atajo: ventana.teclasDe("cortar-seccion"); enabled: !ventana.nota.soloLectura; onTriggered: ventana.conSeccion(menuTitulo.linea, "cortar") }
+            Opcion { text: "Copiarlo a otra nota…"; enabled: ventana.boveda.escribible; onTriggered: ventana.conSeccion(menuTitulo.linea, "enviar") }
+            Opcion { text: "Moverlo a otra nota…"; enabled: ventana.boveda.escribible && !ventana.nota.soloLectura; onTriggered: ventana.conSeccion(menuTitulo.linea, "mover") }
+        }
+    }
+    Component {
+        id: cEmojis
+        Emojis {
+            onElegido: signo => ventana.vista.ayudas.insertar(signo, 0)
+            onClosed: ventana.enfocar()
+        }
+    }
+    Component {
+        id: cEnviar
+        Enviar {
+            boveda: ventana.boveda
+            onEnviado: (mover, alFinal, rutas, nuevas) => ventana.enviado(texto, salvo, mover, alFinal, rutas, nuevas)
+        }
+    }
+    Component {
+        id: cPdf
+        Dialogo {
+            id: dlgPdf
+            anchura: 720
+            property int desde: 0
+            property string original: ""
+            property bool elegirlo: true
+            property var decisiones: ({})
+            property bool paginas: true
+            property bool verOriginal: false
+            readonly property var limpio: ventana.vista ? ventana.vista.ayudas.limpiarPdf(original, paginas, decisiones) : { texto: "", dudas: [] }
+            titulo: "Limpiar texto copiado de un PDF"
+            principal: botonPdf
+            function pedir(donde: int, texto: string, queElegido: bool) { decisiones = {}; paginas = true; verOriginal = false; desde = donde; original = texto; elegirlo = queElegido; problema = ""; open() }
+            Interruptor { text: "Quitar los números de página sueltos"; checked: dlgPdf.paginas; onToggled: { dlgPdf.decisiones = {}; dlgPdf.paginas = checked } }
+            Interruptor { text: "Ver el original"; checked: dlgPdf.verOriginal; onToggled: dlgPdf.verOriginal = checked }
+            Text { width: parent.width; visible: dlgPdf.limpio.dudas.length > 0; wrapMode: Text.Wrap; text: "Estas palabras partidas también podrían llevar guion. Marcadas, se unen sin él."; font.pixelSize: 13; color: tema.tenue }
+            ListView {
+                width: parent.width
+                height: Math.min(contentHeight, 130)
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: dlgPdf.limpio.dudas.length
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Interruptor {
+                    required property int index
+                    readonly property var duda: dlgPdf.limpio.dudas[index] || { sin: "", con: "", unir: true }
+                    width: ListView.view.width
+                    height: 32
+                    text: duda.unir ? duda.sin + "   (o «" + duda.con + "»)" : duda.con + "   (o «" + duda.sin + "»)"
+                    checked: duda.unir
+                    onToggled: { const d = Object.assign({}, dlgPdf.decisiones); d[index] = checked; dlgPdf.decisiones = d }
+                }
+            }
+            Muestra { text: dlgPdf.verOriginal ? dlgPdf.original : dlgPdf.limpio.texto }
+            botones: [
+                Boton {
+                    id: botonPdf
+                    text: "Aplicar"
+                    relleno: true
+                    enabled: dlgPdf.limpio.texto !== dlgPdf.original
+                    onClicked: { if (ventana.vista.ayudas.ponerTrozo(dlgPdf.desde, dlgPdf.original, dlgPdf.limpio.texto, dlgPdf.elegirlo)) { dlgPdf.close(); ventana.enfocar() } else dlgPdf.problema = "La nota ha cambiado mientras tanto: no se ha tocado." }
+                },
+                Boton { text: "Cancelar"; onClicked: dlgPdf.close() }
+            ]
+        }
+    }
+    Component {
+        id: cComparar
+        Dialogo {
+            id: dlgComparar
+            anchura: 860
+            property string otra: "" // con qué se compara
+            property int distintas: 0
+            titulo: otra === "" ? "Comparar «" + ventana.nota.titulo + "» con…" : "«" + otra + "» y «" + ventana.nota.titulo + "»"
+            mensaje: otra === "" ? "" : distintas === 0 ? "Son iguales." : "Rojo: solo en «" + otra + "». Verde: solo en «" + ventana.nota.titulo + "». " + (distintas === 1 ? "1 línea distinta." : distintas + " líneas distintas.")
+            function pedir() { otra = ""; open(); conQue.clear(); filtrar(); conQue.forceActiveFocus() }
+            function conPortapapeles() { ver("Portapapeles", ventana.vista.ayudas.portapapeles()); open() }
+            function filtrar() { ventana.boveda.filtrarDestinos(conQue.displayText, ventana.nota.ruta, false); notasComparar.primera() }
+            function ver(nombre: string, texto: string) { distintas = ventana.boveda.comparar(texto, ventana.nota.texto()); otra = nombre; if (opened) dif.forceActiveFocus() }
+            onOpened: if (otra !== "") dif.forceActiveFocus()
+            onClosed: { ventana.boveda.comparar("", ""); ventana.enfocar() }
+            Campo {
+                id: conQue
+                objectName: "compararCon"
+                visible: dlgComparar.otra === ""
+                width: parent.width
+                busca: true
+                placeholderText: "Buscar una nota"
+                resultados: notasComparar
+                onDisplayTextChanged: dlgComparar.filtrar()
+                onSalir: dlgComparar.close()
+            }
+            Filas {
+                id: notasComparar
+                visible: dlgComparar.otra === ""
+                width: parent.width
+                height: ventana.height * 0.45
+                buscador: conQue
+                model: ventana.boveda.destinos
+                onElegida: (tipo, titulo, n) => dlgComparar.ver(titulo, ventana.boveda.textoDeNota(ventana.boveda.rutaDe(n)))
+            }
+            Diferencias {
+                id: dif
+                visible: dlgComparar.otra !== "" && dlgComparar.distintas > 0
+                width: parent.width
+                height: Math.min(contentHeight, ventana.height * 0.6)
+                model: ventana.boveda.comparacion
+            }
+            botones: [
+                Boton { text: "Cerrar"; relleno: true; onClicked: dlgComparar.close() },
+                Boton { visible: dlgComparar.otra !== ""; text: "Con otra nota…"; onClicked: { dlgComparar.otra = ""; conQue.clear(); dlgComparar.filtrar(); conQue.forceActiveFocus() } }
+            ]
         }
     }
     Component {
@@ -993,6 +1235,7 @@ ApplicationWindow {
     Rectangle {
         id: nube
         property string texto: ""
+        property string letrero: "Deshacer"
         property var accion: null
         property bool grave: false
         readonly property color letra: grave ? "#ffffff" : "#141618"
@@ -1027,7 +1270,7 @@ ApplicationWindow {
                 height: tema.tactil ? 40 : 30
                 radius: 6
                 color: sobreNube.containsMouse ? "#2a2e32" : "#141618"
-                Text { id: letraNube; anchors.centerIn: parent; text: "Deshacer"; font.pixelSize: 14; font.bold: true; color: "#fcfcfc" }
+                Text { id: letraNube; anchors.centerIn: parent; text: nube.letrero; font.pixelSize: 14; font.bold: true; color: "#fcfcfc" }
                 MouseArea { id: sobreNube; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { nube.visible = false; nube.accion() } }
             }
         }
@@ -1186,6 +1429,13 @@ ApplicationWindow {
                 opciones: [{ texto: "2 espacios" }, { texto: "4 espacios" }, { texto: "Tabulador" }]
                 actual: valores.indexOf(escritura.sangria)
                 onElegida: n => escritura.poner("sangria", valores[n])
+            }
+            Text { text: "Al pegar texto que parece de un PDF"; font.pixelSize: 15; color: tema.texto }
+            Segmentos {
+                width: parent.width
+                opciones: [{ texto: "Ofrecer limpiarlo" }, { texto: "Limpiarlo" }, { texto: "Nada" }]
+                actual: ventana.alPegarPdf
+                onElegida: n => { ventana.alPegarPdf = n; prefs.poner("pegar-pdf", n) }
             }
             Interruptor { text: "Numerar solas las listas numeradas"; checked: escritura.listas; onToggled: escritura.poner("listas", checked) }
             Interruptor { text: "Guías verticales en las listas"; checked: escritura.guias; onToggled: escritura.poner("guias", checked) }
@@ -1973,31 +2223,10 @@ ApplicationWindow {
             anchura: 720
             titulo: "Dos versiones de «" + ventana.nota.titulo + "»"
             mensaje: "Rojo: lo que tienes aquí. Verde: lo que hay en el disco. Elijas lo que elijas, la otra queda en «Versiones anteriores»."
-            ListView {
+            Diferencias {
                 width: parent.width
                 height: Math.min(contentHeight, ventana.height * 0.42)
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
                 model: ventana.nota.diferencias
-                ScrollBar.vertical: ScrollBar {}
-                delegate: Rectangle {
-                    required property string titulo
-                    required property string tipo
-                    width: ListView.view.width
-                    height: renglon.height + 4
-                    color: tipo === "mia" ? tema.fondoNegativo : tipo === "disco" ? tema.fondoPositivo : "transparent"
-                    Text {
-                        id: renglon
-                        x: 8
-                        y: 2
-                        width: parent.width - 16
-                        text: (parent.tipo === "mia" ? "- " : parent.tipo === "disco" ? "+ " : "  ") + parent.titulo
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        font.pixelSize: 13
-                        color: parent.tipo === "salto" ? tema.tenue : tema.texto
-                    }
-                }
             }
             botones: [
                 Boton { text: "Quedarme con la mía"; relleno: true; onClicked: if (ventana.nota.quedarseLaMia()) dlgConflicto.listo(); else dlgConflicto.problema = ventana.nota.error },
