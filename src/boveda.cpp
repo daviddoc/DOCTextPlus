@@ -97,6 +97,7 @@ Boveda::Boveda(Sesion *sesion, QObject *padre)
         if (esExterna(r) && r.startsWith(m_datos.carpeta() + QLatin1Char('/')))
             mirarDatos();
     });
+    connect(&m_pasos, &QTimer::timeout, this, [this] { pasoDeCambios(30); });
     // La memoria de las notas cerradas vuelve al sistema; si no, el programa se la queda por si acaso.
     m_recoger.setSingleShot(true);
     connect(&m_recoger, &QTimer::timeout, this, [] { devolverMemoria(); });
@@ -110,6 +111,10 @@ Boveda::Boveda(Sesion *sesion, QObject *padre)
 
 Boveda::~Boveda()
 {
+    terminarCambios();
+    for (const auto &c : {m_cancelarReemplazo, m_cancelarRenombre})
+        if (c)
+            *c = true;
     *m_cancelarCarga = true;
     *m_cancelarBusqueda = true;
     QThreadPool::globalInstance()->waitForDone();
@@ -158,8 +163,38 @@ void Boveda::abrirEjemplo()
     cargar(Ejemplo);
 }
 
+void Boveda::olvidarCambios()
+{
+    m_cambiado = {};
+    preparar(m_reemplazos, {}, {});
+    preparar(m_renombres, {}, {});
+    emit cambioTarea();
+}
+
+QStringList Boveda::bovedas() const
+{
+    QStringList l = ajustes().value(QStringLiteral("bovedas")).toStringList();
+    if (const QString u = ajustes().value(QStringLiteral("boveda")).toString(); !u.isEmpty() && !l.contains(u))
+        l.prepend(u);
+    return l;
+}
+
+void Boveda::olvidarBoveda(const QString &ruta)
+{
+    if (ruta == m_raiz)
+        return;
+    QStringList l = bovedas();
+    l.removeAll(ruta);
+    QSettings a = ajustes();
+    a.setValue(QStringLiteral("bovedas"), l);
+    if (a.value(QStringLiteral("boveda")).toString() == ruta)
+        a.remove(QStringLiteral("boveda"));
+    emit cambioBovedas();
+}
+
 void Boveda::abrirSinBoveda()
 {
+    terminarCambios();
     *m_cancelarCarga = true;
     m_cancelarCarga = std::make_shared<std::atomic_bool>(false);
     *m_cancelarBusqueda = true;
@@ -168,6 +203,7 @@ void Boveda::abrirSinBoveda()
     m_historial.reset();
     m_escribible = false;
     m_ultima = {};
+    olvidarCambios();
     m_consulta.clear();
     m_resultados.poner({});
     m_arbol.ponerAbiertas({});
@@ -281,6 +317,7 @@ void Boveda::abrir(const QString &carpeta)
 
 void Boveda::cargar(const QString &raiz)
 {
+    terminarCambios();
     *m_cancelarCarga = true;
     *m_cancelarBusqueda = true;
     m_calma.stop();
@@ -308,9 +345,12 @@ void Boveda::cargar(const QString &raiz)
                 if (suelta()) {
                     m_aviso = m_error;
                     emit cambioEstado();
+                } else if (m_indice) {
+                    emit sinAbrir(m_error);
                 }
                 return;
             }
+            terminarCambios();
             m_raiz = raiz;
             m_historial.reset();
             m_pendientes.clear();
@@ -321,6 +361,10 @@ void Boveda::cargar(const QString &raiz)
             if (!esEjemplo()) {
                 m_historial = std::make_shared<Historial>(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation), raiz);
                 QSettings a = ajustes();
+                QStringList lista = bovedas();
+                lista.removeAll(raiz);
+                lista.prepend(raiz);
+                a.setValue(QStringLiteral("bovedas"), lista);
                 a.setValue(QStringLiteral("boveda"), raiz);
                 m_escribible = a.value(QStringLiteral("escribir")).toStringList().contains(raiz);
                 QThreadPool::globalInstance()->start([h = m_historial] { h->podar(); });
@@ -332,6 +376,8 @@ void Boveda::cargar(const QString &raiz)
             m_filtroFicha.clear();
             m_porMostrar.clear();
             m_ultima = {};
+            olvidarCambios();
+            emit cambioBovedas();
             emit cambioMudanza();
             m_consulta.clear();
             m_resultados.poner({});
@@ -354,6 +400,7 @@ void Boveda::permitirEscribir(bool si)
         return;
     if (!si && !m_sesion->atascada().isEmpty())
         return;
+    terminarCambios();
     m_escribible = si;
     QSettings a = ajustes();
     QStringList con = a.value(QStringLiteral("escribir")).toStringList();
@@ -663,6 +710,7 @@ QString Boveda::guardado(const QString &ruta)
 
 QString Boveda::mudar(const QString &ruta, const QString &escrita)
 {
+    terminarCambios();
     QString destino;
     if (!m_indice || (m_indice->numeroDe(ruta) < 0 && !esCarpeta(ruta)))
         return tr("Ya no está ahí.");
@@ -679,6 +727,7 @@ QString Boveda::mudar(const QString &ruta, const QString &escrita)
 
 QString Boveda::deshacerMudanza()
 {
+    terminarCambios();
     if (!puedeDeshacer())
         return tr("No hay nada que deshacer.");
     if (!m_escribible)
@@ -758,6 +807,8 @@ QString Boveda::mudarA(const QString &ruta, const QString &destino, QStringList 
             cambiadas.insert(m.antes[i], m.despues[i]);
             m_historial->mover(m.antes[i], m.despues[i]);
         }
+    for (Cambiada &c : m_cambiado.notas)
+        c.ruta = cambiadas.value(c.ruta, c.ruta);
     if (carpeta)
         m_arbol.renombrada(ruta, destino);
     m_sesion->renombradas(cambiadas);
@@ -831,6 +882,7 @@ QVariantMap Boveda::resumenDe(const QString &ruta) const
 
 QString Boveda::borrar(const QString &ruta, bool paraSiempre)
 {
+    terminarCambios();
     if (!m_escribible)
         return tr("La bóveda está abierta en solo lectura.");
     if (ruta.isEmpty())

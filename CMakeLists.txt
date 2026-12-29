@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DOCTextPlus VERSION 0.2.7 LANGUAGES C CXX)
+project(DOCTextPlus VERSION 0.2.8 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -22,6 +22,7 @@ qt_add_executable(doctextplus
     src/bloques.h
     src/boveda.cpp
     src/boveda.h
+    src/cambios.cpp
     src/datos.cpp
     src/datos.h
     src/diferencias.cpp
@@ -35,6 +36,10 @@ qt_add_executable(doctextplus
     src/externos.cpp
     src/externos.h
     src/formato.cpp
+    src/hallador.cpp
+    src/hallador.h
+    src/hallar.cpp
+    src/hallar.h
     src/historial.cpp
     src/historial.h
     src/indice.cpp
@@ -54,6 +59,8 @@ qt_add_executable(doctextplus
     src/texto.h
     src/reparto.cpp
     src/reparto.h
+    src/reemplazos.cpp
+    src/reemplazos.h
     src/resaltador.cpp
     src/resaltador.h
     src/selector.cpp
@@ -82,6 +89,7 @@ qt_add_resources(doctextplus recursos
     PREFIX "/"
     FILES
         qml/Arbol.qml
+        qml/BarraBuscar.qml
         qml/BarraLado.qml
         qml/BarraMovil.qml
         qml/BarraTabla.qml
@@ -89,6 +97,7 @@ qt_add_resources(doctextplus recursos
         qml/Campo.qml
         qml/CampoLargo.qml
         qml/Dialogo.qml
+        qml/Cambios.qml
         qml/Elegir.qml
         qml/ElegirArchivo.qml
         qml/Icono.qml
@@ -141,13 +150,13 @@ if(PRUEBAS)
         target_link_libraries(${p} PRIVATE Qt6::Core)
     endforeach()
     # Se pasa a mano: paridad <casos.json>
-    qt_add_executable(paridad pruebas/paridad.cpp src/datos.cpp src/datos.h src/disco.cpp src/listas.cpp src/tablas.cpp src/texto.cpp src/sugerir.cpp src/indice.cpp src/nombres.cpp)
+    qt_add_executable(paridad pruebas/paridad.cpp src/datos.cpp src/datos.h src/hallar.cpp src/enlaces.cpp src/disco.cpp src/listas.cpp src/tablas.cpp src/texto.cpp src/sugerir.cpp src/indice.cpp src/nombres.cpp)
     target_include_directories(paridad PRIVATE src)
     target_link_libraries(paridad PRIVATE Qt6::Gui)
     add_test(NAME etapa1 COMMAND etapa1)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     qt_add_executable(sesion pruebas/sesion.cpp ${NUCLEO}
-        externo/md4c/md4c.c src/bloques.cpp src/lectura.cpp src/lectura.h src/arbol.cpp src/arbol.h src/boveda.cpp src/boveda.h src/diferencias.cpp src/editor.cpp src/editor.h src/externos.cpp src/externos.h
+        externo/md4c/md4c.c src/bloques.cpp src/cambios.cpp src/hallar.cpp src/hallador.cpp src/hallador.h src/reemplazos.cpp src/reemplazos.h src/lectura.cpp src/lectura.h src/arbol.cpp src/arbol.h src/boveda.cpp src/boveda.h src/diferencias.cpp src/editor.cpp src/editor.h src/externos.cpp src/externos.h
         src/ayudas.cpp src/ayudas.h src/datos.cpp src/datos.h src/formato.cpp src/sugerir.cpp src/listas.cpp src/tablas.cpp src/lista.cpp src/lista.h src/reparto.cpp src/resaltador.cpp src/sesion.cpp src/sesion.h src/tema.cpp src/tema.h)
     target_include_directories(sesion PRIVATE src)
     target_link_libraries(sesion PRIVATE Qt6::Quick Qt6::Svg Qt6::Test)
@@ -168,7 +177,7 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "es.doc.doctextplus"
         QT_ANDROID_APP_NAME "DOCText Plus"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
-        QT_ANDROID_VERSION_CODE 11
+        QT_ANDROID_VERSION_CODE 12
         # 34, como DOCText: la barra de estado no tapa la app.
         QT_ANDROID_TARGET_SDK_VERSION 34
         QT_ANDROID_COMPILE_SDK_VERSION 36

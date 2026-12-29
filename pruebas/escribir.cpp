@@ -2,6 +2,7 @@
 #include "ayudas.h"
 #include "boveda.h"
 #include "externos.h"
+#include "hallador.h"
 #include "lectura.h"
 #include "numeros.h"
 #include "sesion.h"
@@ -21,6 +22,7 @@
 #include <QQmlEngine>
 #include <QQuickTextDocument>
 #include <QQuickWindow>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
@@ -67,10 +69,21 @@ Item {
     id: raiz
     required property var sesion
     required property var boveda
+    QtObject {
+        id: lo
+        objectName: "lo"
+        property string texto: ""
+        property string pone: ""
+        property bool conPone: false
+        property bool caso: false
+        property bool palabra: false
+        property bool regex: false
+        function poner(c, v) { lo[c] = v }
+    }
     property var opciones: ({ sangria: "2", nivel: "final", guias: true, listas: true, flechas: true })
     width: 700; height: 600
     Repeater { model: raiz.sesion.vistas
-        Vista { modo: vista.grupo ? vista.grupo.modo : 0; width: 700; height: 600; sesion: raiz.sesion; boveda: raiz.boveda; opciones: raiz.opciones; visible: vista.grupo !== null; z: vista.grupo && vista.grupo.enfocado ? 1 : 0 }
+        Vista { modo: vista.grupo ? vista.grupo.modo : 0; width: 700; height: 600; sesion: raiz.sesion; boveda: raiz.boveda; busqueda: lo; opciones: raiz.opciones; visible: vista.grupo !== null; z: vista.grupo && vista.grupo.enfocado ? 1 : 0 }
     }
 })", QUrl::fromLocalFile(QML "/prueba.qml"));
         raiz.reset(qobject_cast<QQuickItem *>(c.createWithInitialProperties({{"sesion", QVariant::fromValue(&sesion)}, {"boveda", QVariant::fromValue(&boveda)}})));
@@ -135,8 +148,10 @@ int main(int argc, char *argv[])
     QFontDatabase::addApplicationFont(QML "/../recursos/fuentes/DejaVuSansMono.ttf");
     QFile(caja.filePath("z.md")).open(QIODevice::WriteOnly);
     qmlRegisterType<Ayudas>("DOCText", 1, 0, "Ayudas");
+    qmlRegisterType<Hallador>("DOCText", 1, 0, "Hallador");
     qmlRegisterType<Lectura>("DOCText", 1, 0, "Lectura");
     qmlRegisterType<Numeros>("DOCText", 1, 0, "Numeros");
+    QSettings("DOCTextPlus", "DOCTextPlus").remove("letra"); // de una vez anterior que se cortara
     Tema tema;
     QQuickWindow v;
     ventana = &v;
@@ -811,6 +826,133 @@ int main(int argc, char *argv[])
             s.sesion.grupo()->ponerModo(0);
         }
     }
+    { // Buscar y reemplazar en la nota.
+        QString largo = "hola uno\n| a    |\n| ---- |\n| hola |\n\nHola\n";
+        for (int i = 0; i < 300; ++i)
+            largo += QStringLiteral("línea %1\n").arg(i);
+        largo += "hola fin\n";
+        s.nota(largo);
+        const auto cuadro = [&](const char *n) { return s.una()->findChild<QQuickItem *>(n); };
+        const auto halla = [&] { return s.una()->property("hallador").value<Hallador *>(); };
+        const auto cuenta = [&] { return cuadro("cuentaHallados")->property("text").toString(); };
+        const auto abrir = [&](bool con) { QMetaObject::invokeMethod(s.una(), "abrirBuscar", Q_ARG(bool, con)); QTest::qWait(1); };
+        const auto borrar = [&](const char *n) { QMetaObject::invokeMethod(cuadro(n), "clear"); };
+        s.en(0);
+        abrir(false);
+        VER(halla() && cuadro("buscarEnNota") && cuadro("buscarEnNota")->hasActiveFocus());
+        s.e("hola");
+        VER(halla()->cuantos() == 4 && halla()->cual() == 1 && s.elegido() == "hola" && cuenta() == "1 de 4");
+        s.t(Qt::Key_Return);
+        VER(halla()->cual() == 2 && cuadro("buscarEnNota")->hasActiveFocus());
+        s.t(Qt::Key_Down);
+        s.t(Qt::Key_Down);
+        VER(halla()->cual() == 4 && s.elegido() == "hola");
+        auto *zona = s.ed()->parentItem()->parentItem(); // el Flickable
+        VER(zona->property("contentY").toDouble() > 1000); // se ha ido hasta allí
+        s.t(Qt::Key_Return);
+        VER(halla()->cual() == 1);
+        s.t(Qt::Key_Return, Qt::ShiftModifier);
+        VER(halla()->cual() == 4);
+        s.t(Qt::Key_Up);
+        VER(halla()->cual() == 3 && s.elegido() == "Hola");
+        s.t(Qt::Key_Escape);
+        VER(!halla() && s.ed()->hasActiveFocus() && s.elegido() == "Hola");
+        // Reemplazar: uno, y luego todos de una vez. Las tablas alineadas lo siguen estando.
+        QMetaObject::invokeMethod(s.ed(), "deselect");
+        s.en(0);
+        abrir(true);
+        VER(cuadro("reemplazarEnNota")->hasActiveFocus());
+        s.e("adios");
+        s.t(Qt::Key_Return); // aún no había ninguno elegido: va al primero
+        VER(halla()->cual() == 1 && s.texto() == largo);
+        s.t(Qt::Key_Return);
+        VER(s.texto().startsWith("adios uno\n| a    |") && halla()->cuantos() == 3 && halla()->cual() == 1);
+        s.t(Qt::Key_Return, Qt::ControlModifier);
+        VER(halla()->cuantos() == 0 && s.texto().startsWith("adios uno\n| a     |\n| ----- |\n| adios |\n\nadios\n") && s.texto().endsWith("adios fin\n") && cuenta() == "3 cambiadas");
+        s.t(Qt::Key_Escape);
+        s.deshacer();
+        VER(s.cursor() >= 10 && s.cursor() < 60); // y no al principio de la nota
+        VER(s.texto().startsWith("adios uno\n| a    |") && s.texto().endsWith("hola fin\n"));
+        s.deshacer();
+        VER(s.texto() == largo);
+        // Solo en lo seleccionado, también al reemplazar justo en los bordes.
+        s.nota("a x a\na x a\na x a");
+        QMetaObject::invokeMethod(s.ed(), "select", Q_ARG(int, 6), Q_ARG(int, 11));
+        abrir(true);
+        borrar("reemplazarEnNota");
+        borrar("buscarEnNota");
+        cuadro("buscarEnNota")->forceActiveFocus();
+        s.e("a");
+        VER(halla()->cuantos() == 6 && halla()->limitar(true) && halla()->cuantos() == 2);
+        cuadro("reemplazarEnNota")->forceActiveFocus();
+        s.e("bb");
+        VER(halla()->cual() == 1);
+        s.t(Qt::Key_Return);
+        VER(s.texto() == "a x a\nbb x a\na x a" && halla()->cuantos() == 1);
+        s.t(Qt::Key_Return, Qt::ControlModifier);
+        VER(s.texto() == "a x a\nbb x bb\na x a" && halla()->limitar(false) && halla()->cuantos() == 4);
+        // Expresiones: principio de línea, grupos y una que no vale.
+        QObject *lo = s.raiz->findChild<QObject *>("lo");
+        lo->setProperty("regex", true);
+        lo->setProperty("texto", "^(\\w+) x");
+        lo->setProperty("pone", "> $1");
+        VER(halla()->cuantos() == 3 && halla()->reemplazarTodos() == 3 && s.texto() == "> a a\n> bb bb\n> a a");
+        lo->setProperty("texto", "(");
+        VER(!halla()->error().isEmpty() && halla()->cuantos() == 0 && cuenta() == "No vale");
+        lo->setProperty("regex", false);
+        // Lo plegado se despliega para enseñarlo.
+        if (Ayudas::puedePlegar()) {
+            s.t(Qt::Key_Escape);
+            s.nota("# A\nuno\nbuscado\n# B\nx");
+            s.en(0);
+            s.ay()->plegarTodo(true);
+            VER(!s.doc()->findBlockByNumber(2).isVisible());
+            lo->setProperty("texto", "buscado");
+            abrir(false);
+            s.t(Qt::Key_Return);
+            VER(s.doc()->findBlockByNumber(2).isVisible() && s.elegido() == "buscado");
+        }
+        s.t(Qt::Key_Escape);
+        // Leyendo se va al sitio sin cambiar de modo.
+        s.nota(largo);
+        s.sesion.grupo()->ponerModo(2);
+        QTest::qWait(50);
+        lo->setProperty("texto", "hola fin");
+        abrir(false);
+        s.t(Qt::Key_Return);
+        QTest::qWait(20);
+        auto *leer = s.una()->property("lectura").value<QQuickItem *>();
+        VER(leer && leer->property("primera").toInt() > 200);
+        VER(!cuadro("reemplazarEnNota")->isVisible());
+        s.t(Qt::Key_Escape);
+        s.sesion.grupo()->ponerModo(0);
+        QTest::qWait(20);
+    }
+    { // Tamaño de letra: se sigue por el mismo sitio, y ni ensucia la nota ni se deshace.
+        tema.ponerLetra(15);
+        QString largo;
+        for (int i = 0; i < 400; ++i)
+            largo += i % 20 ? QStringLiteral("- elemento %1\n").arg(i) : QStringLiteral("# Título %1\n").arg(i);
+        s.nota(largo);
+        auto *zona = s.ed()->parentItem()->parentItem();
+        zona->setProperty("contentY", 4000);
+        QTest::qWait(10);
+        const auto arriba = [&] { return Ayudas::bloqueEn(s.doc(), zona->property("contentY").toDouble() - s.ed()->y()).blockNumber(); };
+        const int antes = arriba();
+        const double colgaba = s.margen(1);
+        tema.ponerLetra(24);
+        QTest::qWait(250);
+        VER(qAbs(arriba() - antes) <= 1);
+        VER(s.margen(1) > colgaba * 1.4 && s.ed()->property("font").value<QFont>().pixelSize() == 24);
+        const auto f = s.doc()->findBlockByNumber(20).layout()->formats();
+        VER(!f.isEmpty() && f.first().format.intProperty(QTextFormat::FontPixelSize) == 41);
+        VER(!s.sesion.actual()->sinGuardar() && !s.doc()->isUndoAvailable());
+        tema.ponerLetra(200);
+        VER(tema.letra() == 32);
+        tema.ponerLetra(Tema::letraNormal());
+        QTest::qWait(250);
+        VER(qAbs(arriba() - antes) <= 1 && qAbs(s.margen(1) - colgaba) < 0.1);
+    }
     { // Una nota grande: que escribir siga siendo inmediato.
         QString g;
         for (int i = 0; i < 6000; ++i)
@@ -837,6 +979,9 @@ int main(int argc, char *argv[])
         const auto pasar = r.elapsed();
         r.restart();
         m->actualizar();
+        tema.ponerLetra(16);
+        std::printf("letra: %lld ms\n", (r.restart(), QCoreApplication::processEvents(), r.elapsed()));
+        tema.ponerLetra(15);
         std::printf("leer: %lld ms; volver a mirar el texto, %lld ms; %d trozos\n", pasar, r.elapsed(), m->cuantas());
         s.sesion.grupo()->ponerModo(0);
     }

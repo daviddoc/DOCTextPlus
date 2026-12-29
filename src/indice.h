@@ -63,6 +63,13 @@ struct Resultado {
 // Tapa el código y las propiedades con espacios, sin mover nada de sitio.
 QString sinCodigo(const QString &texto);
 
+// Las etiquetas de un texto y dónde están (sin el «#»): primero las de las propiedades y luego las demás.
+struct EtiquetaEscrita {
+    QString texto;
+    qsizetype desde = 0;
+};
+QList<EtiquetaEscrita> etiquetasDe(const QString &texto);
+
 // Enlaces, encabezados y etiquetas de un texto que no es de la bóveda.
 void analizarNota(const QString &texto, Nota &nota, QStringList &etiquetas);
 

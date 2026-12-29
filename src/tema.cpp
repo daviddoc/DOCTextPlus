@@ -17,6 +17,7 @@ QSettings ajustes()
 
 Tema::Tema(QObject *padre)
     : QObject(padre)
+    , m_letra(qBound(10, ajustes().value(QStringLiteral("letra"), letraNormal()).toInt(), 32))
     , m_claro(ajustes().value(QStringLiteral("temaClaro"), false).toBool())
 {
     if (!elTema)
@@ -36,6 +37,17 @@ void Tema::ponerClaro(bool si)
     m_claro = si;
     ajustes().setValue(QStringLiteral("temaClaro"), si);
     emit cambio();
+}
+
+void Tema::ponerLetra(int n)
+{
+    n = qBound(10, n, 32);
+    if (n == m_letra)
+        return;
+    emit antesDeLetra();
+    m_letra = n;
+    ajustes().setValue(QStringLiteral("letra"), n);
+    emit cambioLetra();
 }
 
 QColor Tema::mezcla(const QColor &a, const QColor &b, double n)

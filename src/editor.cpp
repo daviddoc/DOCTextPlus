@@ -302,6 +302,9 @@ int Editor::deshacer(bool rehacer)
     if (!m_documento || m_soloLectura || !(rehacer ? m_documento->isRedoAvailable() : m_documento->isUndoAvailable()))
         return -1;
     QTextCursor cursor(m_documento);
+    // Con varios cambios a la vez, Qt no dice dónde y devuelve el principio: vale el primero de ellos.
+    int primero = -1;
+    const auto mirar = connect(m_documento, &QTextDocument::contentsChange, this, [&](int en, int, int) { primero = primero < 0 ? en : qMin(primero, en); });
     for (bool sigue = true; sigue;) {
         const int antes = m_documento->availableUndoSteps();
         if (rehacer)
@@ -312,7 +315,8 @@ int Editor::deshacer(bool rehacer)
         sigue = ahora != antes && (rehacer ? m_documento->isRedoAvailable() : m_documento->isUndoAvailable())
             && std::any_of(m_unidos.cbegin(), m_unidos.cend(), [&](const auto &u) { return u.first == ahora && (rehacer || u.second == antes); });
     }
-    return qMin(cursor.position(), m_documento->characterCount() - 1);
+    disconnect(mirar);
+    return qMin(cursor.position() ? cursor.position() : qMax(0, primero), m_documento->characterCount() - 1);
 }
 
 void Editor::abrir(const QString &ruta)

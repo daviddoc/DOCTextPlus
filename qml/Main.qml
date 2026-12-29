@@ -183,9 +183,36 @@ ApplicationWindow {
     }
 
     function buscar() {
+        verIzquierda()
+        if (panel.reemplazando)
+            panel.ponerReemplazar(false)
+        panel.irABuscar("")
+    }
+    function verIzquierda() {
         if (!ancha)
             cajon.open()
-        panel.irABuscar("")
+        else if (!panelVisto)
+            alternarIzquierda()
+    }
+    function reemplazarEnTodas() {
+        const sel = editor && !leyendo ? editor.selectedText : ""
+        verIzquierda()
+        panel.irAReemplazar(sel.length < 200 && !/[\n\u2028\u2029]/.test(sel) ? sel : "")
+    }
+    function buscarEnNota(reemplazar: bool) {
+        if (reemplazar && leyendo)
+            ponerModo(0)
+        vista.abrirBuscar(reemplazar)
+    }
+    function buscarOtro(paso: int) {
+        if (vista.hallando)
+            vista.hallar(paso, false)
+        else
+            buscarEnNota(false)
+    }
+    function cambiarLetra(paso: int) {
+        tema.letra = paso === 0 ? tema.letraNormal : tema.letra + paso
+        avisar("Tamaño de letra: " + tema.letra)
     }
 
     onClosing: cierre => {
@@ -209,6 +236,7 @@ ApplicationWindow {
             }
         }
         dejarYLuego([], () => {
+            boveda.terminarCambios()
             sesion.apuntar()
             saliendo = true
             close()
@@ -233,6 +261,8 @@ ApplicationWindow {
                                                  : "Movido a «" + (a === "" ? "la raíz de la bóveda" : ventana.corto(a)) + "»")
                            + (fallos === "" ? "" : ". No se han podido cambiar los enlaces de: " + fallos), ventana.deshacerMudanza)
         }
+        function onCambiosHechos(texto, sePuedeDeshacer, conFallos) { ventana.mostrarAviso(texto, sePuedeDeshacer ? () => ventana.fallo(ventana.boveda.deshacerCambios()) : null, conFallos) }
+        function onSinAbrir(porque) { ventana.fallo(porque) }
         function onDeshecha(ruta) { ventana.avisar("«" + ventana.corto(ruta) + "» vuelve a estar como antes") }
     }
     Connections {
@@ -276,6 +306,11 @@ ApplicationWindow {
             externos.elegirCarpeta()
         else
             ventana.dlg(cPermisoArchivos).open()
+    }
+    function nombreDeCarpeta(ruta: string): string { return ruta.replace(/\/+$/, "").split("/").pop() || ruta }
+    function irABoveda(ruta: string) {
+        if (ruta !== boveda.ruta)
+            dejarYLuego([], () => boveda.abrir(ruta))
     }
     property string guardandoComo: "" // la nota que se está guardando en otro sitio
     function guardarComo() {
@@ -330,6 +365,16 @@ ApplicationWindow {
                 { id: "abrir-rapido", nombre: "Abrir una nota", atajo: "Ctrl+O", cuando: hay, hacer: () => ventana.dlg(cRapida).open() },
                 { id: "abrir-archivo", nombre: "Abrir un archivo de fuera de la bóveda", atajo: "Ctrl+Shift+O", hacer: () => ventana.pedirArchivo() },
                 { id: "paleta", nombre: "Paleta de comandos", atajo: "Ctrl+P", hacer: () => ventana.dlg(cPaleta).open() },
+                { id: "buscar-en-nota", nombre: "Buscar en la nota", atajo: "Ctrl+F", cuando: abierta, hacer: () => ventana.buscarEnNota(false) },
+                { id: "reemplazar-en-nota", nombre: "Buscar y reemplazar en la nota", atajo: "Ctrl+H", cuando: () => ventana.abierta && !ventana.nota.soloLectura, hacer: () => ventana.buscarEnNota(true) },
+                { id: "buscar-siguiente", nombre: "Buscar el siguiente", atajo: "F3", cuando: abierta, hacer: () => ventana.buscarOtro(1) },
+                { id: "buscar-anterior", nombre: "Buscar el anterior", atajo: "Shift+F3", cuando: abierta, hacer: () => ventana.buscarOtro(-1) },
+                { id: "reemplazar-global", nombre: "Buscar y reemplazar en todas las notas", atajo: "Ctrl+Shift+H", cuando: hay, hacer: () => ventana.reemplazarEnTodas() },
+                { id: "deshacer-reemplazo", nombre: "Deshacer el último cambio en varias notas", cuando: () => escribe() && b.puedeDeshacerCambios, hacer: () => ventana.fallo(b.deshacerCambios()) },
+                { id: "renombrar-etiqueta", nombre: "Renombrar una etiqueta en todas las notas", cuando: escribe, hacer: () => ventana.verDerecha(2) },
+                { id: "letra-mayor", nombre: "Letra más grande", atajo: "Ctrl++", hacer: () => ventana.cambiarLetra(1) },
+                { id: "letra-menor", nombre: "Letra más pequeña", atajo: "Ctrl+-", hacer: () => ventana.cambiarLetra(-1) },
+                { id: "letra-normal", nombre: "Letra de tamaño normal", atajo: "Ctrl+0", hacer: () => ventana.cambiarLetra(0) },
                 { id: "buscar-global", nombre: "Buscar en todas las notas", atajo: "Ctrl+Shift+F", cuando: hay, hacer: () => ventana.buscar() },
                 { id: "mostrar-archivos", nombre: "Ir al árbol de notas", atajo: "Ctrl+Shift+E", cuando: hay, hacer: () => { ventana.panelVisto = true; if (!ventana.ancha) cajon.open(); panel.irANotas() } },
                 { id: "explorador", nombre: "Mostrar u ocultar el panel izquierdo", atajo: "Ctrl+Alt+B", cuando: hay, hacer: () => ventana.alternarIzquierda() },
@@ -440,7 +485,8 @@ ApplicationWindow {
                 { id: "mover-pestana-panel", nombre: "Mover la pestaña al panel siguiente", atajo: "Ctrl+Alt+M", cuando: () => ventana.abierta && ventana.ancha, hacer: () => s.llevarAlSiguiente() },
                 { id: "cerrar-panel", nombre: "Cerrar este panel", cuando: () => s.grupos.cuantos > 1, hacer: () => ventana.cerrarPestanas(ventana.todasMenos(-1)) },
                 { id: "juntar-paneles", nombre: "Juntar todos los paneles", cuando: () => s.grupos.cuantos > 1, hacer: () => s.juntar() },
-                { id: "cambiar-boveda", nombre: "Cambiar de bóveda", atajo: "Ctrl+Alt+O", cuando: hay, hacer: () => ventana.pedirBoveda() },
+                { id: "cambiar-boveda", nombre: "Cambiar de bóveda", atajo: "Ctrl+Alt+O", cuando: hay, hacer: () => ventana.dlg(cBovedas).open() },
+                { id: "anadir-boveda", nombre: "Abrir otra carpeta como bóveda", cuando: hay, hacer: () => ventana.pedirBoveda() },
                 { id: "recargar", nombre: "Volver a mirar los archivos de la bóveda", cuando: hay, hacer: () => b.refrescar() },
                 { id: "ajustes", nombre: "Ajustes", atajo: "Ctrl+,", hacer: () => ventana.dlg(cAjustes).open() },
                 { id: "ajustes-escritura", nombre: "Ajustes de escritura: tablas, listas y títulos", hacer: () => ventana.dlg(cEscritura).open() },
@@ -449,6 +495,16 @@ ApplicationWindow {
                 { id: "atajos", nombre: "Atajos de teclado", hacer: () => ventana.dlg(cAtajos).open() }
             ]
         }
+    }
+    QtObject { // lo que se busca en las notas; las opciones valen también para toda la bóveda
+        id: loBuscado
+        property string texto: ""
+        property string pone: ""
+        property bool conPone: false
+        property bool caso: prefs.valor("buscar-caso", false)
+        property bool palabra: prefs.valor("buscar-palabra", false)
+        property bool regex: prefs.valor("buscar-regex", false)
+        function poner(cual: string, valor: bool) { loBuscado[cual] = valor; prefs.poner("buscar-" + cual, valor) }
     }
     QtObject { // cómo se escribe
         id: escritura
@@ -624,6 +680,10 @@ ApplicationWindow {
         rutaActual: ventana.nota.ruta
         menuAbierto: ventana.menuVisto === "boveda"
         onAbrirNota: (n, linea, nueva) => ventana.abrirNota(n, linea, nueva)
+        busqueda: loBuscado
+        onAbrirEn: (ruta, linea, nueva) => { const n = ventana.boveda.notaDe(ruta); if (n >= 0) ventana.abrirNota(n, linea, nueva) }
+        onAplicarPedido: ventana.dlg(cReemplazar).open()
+        onDeshacerPedido: ventana.fallo(ventana.boveda.deshacerCambios())
         onAbrirArchivo: ventana.pedirArchivo()
         onElegirBoveda: ventana.pedirBoveda()
         onPaletaPedida: ventana.dlg(cPaleta).open()
@@ -655,6 +715,7 @@ ApplicationWindow {
         onInsertarSnippet: i => { const x = ventana.boveda.snippet(i); ventana.insertar(x.texto, x.atras) }
         onInsertarPersona: i => ventana.insertar(ventana.boveda.persona(i), 0)
         onEditar: (tipo, i) => ventana.dlg(cFicha).pedir(tipo, i)
+        onRenombrarEtiqueta: etiqueta => ventana.dlg(cEtiqueta).pedir(etiqueta.replace(/^#/, ""))
         onAbrirArchivo: nombre => { cajonDerecho.close(); ventana.fallo(ventana.boveda.abrirDatos(nombre)) }
         onSalir: { cajonDerecho.close(); ventana.enfocar() }
         onIrALinea: linea => { cajonDerecho.close(); if (ventana.vista) ventana.vista.irALinea(linea); ventana.enfocar() }
@@ -740,6 +801,7 @@ ApplicationWindow {
         numerar: ventana.numerar
         opciones: escritura
         comandos: ventana.ordenes
+        busqueda: loBuscado
         izquierdaVista: ventana.ancha && ventana.panelVisto
         derechaVista: ventana.cabeDerecha && ventana.derechaVista
         menuAbierto: ventana.menuVisto === "nota"
@@ -835,7 +897,11 @@ ApplicationWindow {
             onVisibleChanged: ventana.menuVisto = visible ? "boveda" : ""
             tope: ventana.width
             Opcion { text: ventana.boveda.resumen; enabled: false }
-            Opcion { text: "Cambiar de bóveda…"; atajo: ventana.teclasDe("cambiar-boveda"); onTriggered: ventana.pedirBoveda() }
+            Repeater { // las otras, a un toque
+                model: ventana.boveda.bovedas.filter(r => r !== ventana.boveda.ruta).slice(0, 5)
+                Opcion { required property string modelData; text: "Ir a «" + ventana.nombreDeCarpeta(modelData) + "»"; onTriggered: ventana.irABoveda(modelData) }
+            }
+            Opcion { text: "Bóvedas…"; atajo: ventana.teclasDe("cambiar-boveda"); onTriggered: ventana.dlg(cBovedas).open() }
             Opcion { text: "Volver a mirar los archivos"; onTriggered: ventana.boveda.refrescar() }
             Opcion { text: "Plegar todas las carpetas"; onTriggered: ventana.boveda.arbol.plegarTodo() }
             Opcion { text: "Recuperar una nota borrada…"; enabled: !ventana.boveda.esEjemplo; onTriggered: ventana.dlg(cBorradas).open() }
@@ -851,6 +917,7 @@ ApplicationWindow {
             Opcion { text: "Guardar"; atajo: ventana.teclasDe("guardar"); enabled: ventana.nota.sinGuardar; onTriggered: if (!ventana.nota.guardar()) ventana.decidir() }
             Opcion { text: "Guardar como…"; visible: ventana.externos.android; enabled: ventana.abierta; onTriggered: ventana.guardarComo() }
             Opcion { text: "Guardar una copia en la bóveda"; visible: ventana.nota.externa; enabled: ventana.boveda.escribible; onTriggered: ventana.fallo(ventana.boveda.guardarEnBoveda(ventana.nota.nombre, ventana.nota.texto())) }
+            Opcion { text: "Buscar en la nota…"; atajo: ventana.teclasDe("buscar-en-nota"); enabled: ventana.abierta; onTriggered: ventana.buscarEnNota(false) }
             Opcion { text: "Abrir un archivo…"; atajo: ventana.teclasDe("abrir-archivo"); onTriggered: ventana.pedirArchivo() }
             Opcion { text: "Todas las órdenes…"; atajo: ventana.teclasDe("paleta"); onTriggered: ventana.dlg(cPaleta).open() }
             Opcion { text: "Nueva nota…"; atajo: ventana.teclasDe("nueva-nota"); enabled: ventana.boveda.escribible; onTriggered: ventana.dlg(cNueva).pedir("", false) }
@@ -1173,6 +1240,15 @@ ApplicationWindow {
                 actual: dlgAjustes.selectorPorDefecto
                 onElegida: n => { dlgAjustes.selectorPorDefecto = n; prefs.poner("selector", n) }
             }
+            Row {
+                spacing: 6
+                Text { anchors.verticalCenter: parent.verticalCenter; text: "Tamaño de letra de las notas"; font.pixelSize: 15; color: tema.texto }
+                Item { width: 6; height: 1 }
+                Boton { text: "−"; enabled: tema.letra > 10; onClicked: --tema.letra }
+                Text { anchors.verticalCenter: parent.verticalCenter; width: 26; horizontalAlignment: Text.AlignHCenter; text: tema.letra; font.pixelSize: 15; font.bold: true; color: tema.texto }
+                Boton { text: "+"; enabled: tema.letra < 32; onClicked: ++tema.letra }
+                Boton { text: "Normal"; visible: tema.letra !== tema.letraNormal; onClicked: tema.letra = tema.letraNormal }
+            }
             Interruptor {
                 text: "Partir las líneas largas"
                 checked: ventana.ajustar
@@ -1188,6 +1264,7 @@ ApplicationWindow {
                 checked: tema.claro
                 onToggled: tema.claro = checked
             }
+            Boton { text: "Bóvedas…"; onClicked: { dlgAjustes.close(); ventana.dlg(cBovedas).open() } }
             Boton { text: "Escritura: tablas, listas y títulos…"; onClicked: { dlgAjustes.close(); ventana.dlg(cEscritura).open() } }
             Boton { text: "Barra de botones…"; onClicked: { dlgAjustes.close(); ventana.dlg(cBarra).open() } }
             Boton { text: "Snippets, etiquetas y personas…"; onClicked: { dlgAjustes.close(); ventana.dlg(cDatos).open() } }
@@ -1207,6 +1284,140 @@ ApplicationWindow {
                 Boton { text: "Elegir una carpeta…"; onClicked: { ventana.paraDatos = true; if (!ventana.externos.android) ventana.selector.pedirCarpeta("Elige la carpeta de los datos"); else if (ventana.externos.tienePermiso()) ventana.externos.elegirCarpeta(); else { dlgDatos.close(); ventana.dlg(cPermisoArchivos).open() } } },
                 Boton { visible: ventana.boveda.datos.elegida !== ""; text: "Olvidar la elegida"; onClicked: ventana.boveda.datos.elegir("") },
                 Boton { text: "Cerrar"; relleno: true; onClicked: dlgDatos.close() }
+            ]
+        }
+    }
+
+    Component {
+        id: cReemplazar
+        Dialogo {
+            id: dlgReemplazar
+            readonly property var m: ventana.boveda.reemplazos
+            readonly property string cuanto: (m.marcados === 1 ? "1 vez" : m.marcados + " veces") + " en " + (m.notas === 1 ? "1 nota" : m.notas + " notas")
+            titulo: panel.sinPoner ? "Quitar «" + panel.buscado + "»" : "Reemplazar «" + panel.buscado + "»"
+            mensaje: (panel.sinPoner ? "No has escrito con qué: se quitará " : "Se cambiará ") + cuanto + ".\n\nAntes se guarda la versión de cada nota, y podrás deshacerlo todo de una vez."
+            principal: botonReemplazar
+            botones: [
+                Boton { id: botonReemplazar; text: panel.sinPoner ? "Quitar" : "Reemplazar"; relleno: true; onClicked: { dlgReemplazar.close(); ventana.fallo(ventana.boveda.aplicarCambios()) } },
+                Boton { text: "Cancelar"; onClicked: dlgReemplazar.close() }
+            ]
+        }
+    }
+
+    Component {
+        id: cEtiqueta
+        Dialogo {
+            id: dlgEtiqueta
+            anchura: 640
+            property string vieja: ""
+            readonly property var m: ventana.boveda.renombres
+            readonly property bool enBase: { ventana.boveda.datos.carpeta; return ventana.boveda.etiquetaEnBase(vieja) }
+            readonly property bool puede: problema === "" && nuevo.displayText.trim() !== "" && nuevo.displayText.replace(/^#/, "") !== vieja && !m.buscando && !esperaNombre.running && !m.demasiados && (m.marcados > 0 || (enBase && m.total === 0))
+            titulo: "Renombrar #" + vieja
+            mensaje: "Cambia también las de dentro (#" + vieja + "/…) y las de las propiedades. El código no se toca."
+            function pedir(etiqueta: string) { vieja = etiqueta; problema = ""; open(); nuevo.text = etiqueta; nuevo.enfocarTodo(); mirar() }
+            function mirar() { esperaNombre.stop(); problema = ventana.boveda.buscarEtiqueta(vieja, nuevo.displayText) }
+            onClosed: ventana.boveda.buscarEtiqueta("", "")
+            Campo {
+                id: nuevo
+                objectName: "nuevaEtiqueta"
+                width: parent.width
+                placeholderText: "Nombre nuevo"
+                resultados: listaEtiqueta
+                conIntro: false
+                onDisplayTextChanged: esperaNombre.restart()
+                onAccepted: { if (esperaNombre.running) dlgEtiqueta.mirar(); if (dlgEtiqueta.puede) botonEtiqueta.clicked() }
+                onSalir: dlgEtiqueta.close()
+                Timer { id: esperaNombre; interval: 250; onTriggered: dlgEtiqueta.mirar() }
+            }
+            Text {
+                width: parent.width
+                wrapMode: Text.Wrap
+                visible: text !== ""
+                font.pixelSize: 14
+                color: tema.tenue
+                text: {
+                    const n = nuevo.displayText.trim().replace(/^#/, "")
+                    if (n === "" || n === dlgEtiqueta.vieja || dlgEtiqueta.problema !== "")
+                        return ""
+                    if (dlgEtiqueta.m.buscando)
+                        return "Buscando…"
+                    return (dlgEtiqueta.m.total === 0 ? "No está en ninguna nota." : "")
+                        + (dlgEtiqueta.enBase ? (dlgEtiqueta.m.total === 0 ? " " : "") + "También se cambiará en la lista base." : "")
+                        + (n.toLowerCase() !== dlgEtiqueta.vieja.toLowerCase() && ventana.boveda.hayEtiqueta(n) ? " #" + n + " ya existe: quedarán unidas." : "")
+                }
+            }
+            Cambios {
+                id: listaEtiqueta
+                width: parent.width
+                height: Math.min(contentHeight, ventana.height * 0.4)
+                buscador: nuevo
+                model: dlgEtiqueta.m
+                onElegido: (ruta, linea, otra) => { const n = ventana.boveda.notaDe(ruta); dlgEtiqueta.close(); if (n >= 0) ventana.abrirNota(n, linea, otra) }
+            }
+            botones: [
+                Boton {
+                    id: botonEtiqueta
+                    objectName: "renombrarEtiqueta"
+                    text: dlgEtiqueta.m.marcados > 0 ? "Renombrar en " + (dlgEtiqueta.m.notas === 1 ? "1 nota" : dlgEtiqueta.m.notas + " notas") : "Renombrar"
+                    relleno: true
+                    enabled: dlgEtiqueta.puede
+                    onClicked: { const e = ventana.boveda.renombrarEtiqueta(dlgEtiqueta.vieja, nuevo.displayText); if (e === "") dlgEtiqueta.close(); else dlgEtiqueta.problema = e }
+                },
+                Boton { text: "Cancelar"; onClicked: dlgEtiqueta.close() }
+            ]
+        }
+    }
+
+    Component {
+        id: cBovedas
+        Dialogo {
+            id: dlgBovedas
+            titulo: "Bóvedas"
+            mensaje: "Cada una recuerda sus pestañas y si se puede guardar en ella. Solo se carga una a la vez."
+            property var todas: ventana.boveda.bovedas
+            readonly property var vistas: {
+                const q = filtroBovedas.displayText.trim()
+                const l = todas.map(r => ({ ruta: r, n: q === "" ? 0 : Math.max(ventana.boveda.puntos(q, ventana.nombreDeCarpeta(r)) + 1000, ventana.boveda.puntos(q, r)) }))
+                return q === "" ? l : l.filter(x => ventana.boveda.puntos(q, x.ruta) >= 0).sort((a, b) => b.n - a.n)
+            }
+            onOpened: { filtroBovedas.clear(); if (!tema.tactil) filtroBovedas.forceActiveFocus(); listaBovedas.primera() }
+            function ir(ruta: string) { close(); ventana.irABoveda(ruta) }
+            Campo {
+                id: filtroBovedas
+                width: parent.width
+                busca: true
+                visible: dlgBovedas.todas.length > 1
+                placeholderText: "Buscar una bóveda"
+                resultados: listaBovedas
+                onDisplayTextChanged: Qt.callLater(listaBovedas.primera)
+                onSalir: dlgBovedas.close()
+            }
+            ListaBuscada {
+                id: listaBovedas
+                width: parent.width
+                height: Math.min(contentHeight, ventana.height * 0.4)
+                buscador: filtroBovedas
+                model: dlgBovedas.vistas
+                onElegidaFila: i => dlgBovedas.ir(dlgBovedas.vistas[i].ruta)
+                delegate: Rectangle {
+                    id: filaBoveda
+                    required property int index
+                    required property var modelData
+                    readonly property bool esta: modelData.ruta === ventana.boveda.ruta
+                    width: listaBovedas.width
+                    height: tema.tactil ? 56 : 46
+                    radius: 6
+                    color: listaBovedas.senalada === index ? (listaBovedas.activeFocus ? tema.pulsado : tema.marcado) : ratonBoveda.containsMouse ? tema.sobre : "transparent"
+                    MouseArea { id: ratonBoveda; anchors.fill: parent; hoverEnabled: true; onClicked: dlgBovedas.ir(filaBoveda.modelData.ruta) }
+                    Text { x: 12; y: 6; width: parent.width - 60; text: ventana.nombreDeCarpeta(filaBoveda.modelData.ruta) + (filaBoveda.esta ? "  · abierta" : ""); textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 15; font.bold: filaBoveda.esta; color: tema.texto }
+                    Text { x: 12; anchors { bottom: parent.bottom; bottomMargin: 6 } width: parent.width - 60; text: filaBoveda.modelData.ruta; textFormat: Text.PlainText; elide: Text.ElideMiddle; font.pixelSize: 12; color: tema.tenue }
+                    Boton { anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter } visible: !filaBoveda.esta; text: "Quitar de la lista (la carpeta no se borra)"; icono: "window-close"; soloIcono: true; onClicked: ventana.boveda.olvidarBoveda(filaBoveda.modelData.ruta) }
+                }
+            }
+            botones: [
+                Boton { text: "Abrir otra carpeta…"; onClicked: { dlgBovedas.close(); ventana.pedirBoveda() } },
+                Boton { text: "Cerrar"; onClicked: dlgBovedas.close() }
             ]
         }
     }

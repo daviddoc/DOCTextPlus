@@ -154,8 +154,13 @@ QList<Cambio> cambiosDeEnlaces(const QString &texto, int nota, const Mudanza &m)
 
 QString aplicar(const QString &texto, const QList<Cambio> &cambios)
 {
-    QString s = texto;
-    for (auto it = cambios.crbegin(); it != cambios.crend(); ++it)
-        s.replace(it->desde, it->hasta - it->desde, it->nuevo);
-    return s;
+    QString s;
+    s.reserve(texto.size() + 64);
+    qsizetype pos = 0;
+    for (const Cambio &c : cambios) {
+        s += QStringView(texto).mid(pos, c.desde - pos);
+        s += c.nuevo;
+        pos = c.hasta;
+    }
+    return s.append(QStringView(texto).mid(pos));
 }

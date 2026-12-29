@@ -12,10 +12,12 @@ class Tema : public QObject
 #define COLOR(n) Q_PROPERTY(QColor n READ n NOTIFY cambio)
     COLOR(vista) COLOR(ventana) COLOR(cabecera) COLOR(texto) COLOR(tenue) COLOR(acento) COLOR(enlace)
     COLOR(negativo) COLOR(neutro) COLOR(positivo) COLOR(borde) COLOR(sobre) COLOR(pulsado) COLOR(marcado)
-    COLOR(seleccion) COLOR(sobreAcento) COLOR(fondoNegativo) COLOR(fondoPositivo) COLOR(lineaActiva)
+    COLOR(seleccion) COLOR(sobreAcento) COLOR(fondoNegativo) COLOR(fondoPositivo) COLOR(lineaActiva) COLOR(hallado)
 #undef COLOR
     Q_PROPERTY(bool tactil READ tactil CONSTANT) // botones y filas más grandes
     Q_PROPERTY(QString letraEditor READ letraEditor CONSTANT)
+    Q_PROPERTY(int letra READ letra WRITE ponerLetra NOTIFY cambioLetra) // tamaño del texto de las notas, en píxeles
+    Q_PROPERTY(int letraNormal READ letraNormal CONSTANT)
 
 public:
     explicit Tema(QObject *padre = nullptr);
@@ -31,6 +33,9 @@ public:
         return false;
 #endif
     }
+    static int letraNormal() { return tactil() ? 17 : 15; }
+    int letra() const { return m_letra; }
+    void ponerLetra(int n); // entre 10 y 32
     QString letraEditor() const { return QStringLiteral("DejaVu Sans Mono"); }
 
     QColor vista() const { return m_claro ? QColor(255, 255, 255) : QColor(20, 22, 24); }
@@ -52,13 +57,17 @@ public:
     QColor sobreAcento() const { return m_claro ? QColor(255, 255, 255) : QColor(20, 22, 24); }
     QColor fondoNegativo() const { return mezcla(ventana(), negativo(), 0.3); }
     QColor fondoPositivo() const { return mezcla(ventana(), positivo(), 0.25); }
+    QColor hallado() const { return m_claro ? QColor(255, 214, 90) : QColor(120, 92, 10); }
     QColor lineaActiva() const { return mezcla(vista(), texto(), 0.045); }
 
 signals:
     void cambio();
+    void antesDeLetra(); // para apuntar por dónde se va
+    void cambioLetra();
 
 private:
     static QColor mezcla(const QColor &a, const QColor &b, double cuanto);
+    int m_letra;
     bool m_claro = false;
 };
 

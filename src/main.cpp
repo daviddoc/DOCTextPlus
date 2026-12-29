@@ -1,6 +1,7 @@
 #include "ayudas.h"
 #include "boveda.h"
 #include "externos.h"
+#include "hallador.h"
 #include "lectura.h"
 #include "numeros.h"
 #include "preferencias.h"
@@ -35,6 +36,7 @@ int main(int argc, char *argv[])
     Teclas teclas;
     Preferencias prefs;
     qmlRegisterType<Ayudas>("DOCText", 1, 0, "Ayudas");
+    qmlRegisterType<Hallador>("DOCText", 1, 0, "Hallador");
     qmlRegisterType<Lectura>("DOCText", 1, 0, "Lectura");
     qmlRegisterType<Numeros>("DOCText", 1, 0, "Numeros");
     QQmlApplicationEngine motor;

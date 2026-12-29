@@ -48,38 +48,42 @@ void enBlanco(QString &s, qsizetype desde, qsizetype largo)
             s[i] = QLatin1Char(' ');
 }
 
-QStringList etiquetasYaml(const QString &texto)
+QList<EtiquetaEscrita> etiquetasYaml(const QString &texto)
 {
     const Reglas &r = reglas();
     const auto cabecera = r.yaml.match(texto);
-    QStringList salida;
+    QList<EtiquetaEscrita> salida;
     if (!cabecera.hasMatch())
         return salida;
     const QStringList lineas = cabecera.captured(1).split(QLatin1Char('\n'));
-    const auto palabras = [&](const QString &s) {
-        for (auto it = r.yamlPalabra.globalMatch(s); it.hasNext();)
-            salida += it.next().captured();
+    const auto palabras = [&](const QString &s, qsizetype desde) {
+        for (auto it = r.yamlPalabra.globalMatch(s); it.hasNext();) {
+            const auto m = it.next();
+            salida.append({m.captured(), desde + m.capturedStart()});
+        }
     };
-    for (qsizetype i = 0; i < lineas.size(); ++i) {
+    qsizetype inicio = cabecera.capturedStart(1); // de la línea «i»
+    for (qsizetype i = 0; i < lineas.size(); inicio += lineas[i++].size() + 1) {
         const auto m = r.yamlClave.match(lineas[i]);
         if (!m.hasMatch())
             continue;
         const QString valor = m.captured(1).trimmed();
+        qsizetype alli = inicio + lineas[i].size() + 1;
         if (!valor.isEmpty()) {
-            palabras(valor);
+            palabras(m.captured(1), inicio + m.capturedStart(1));
             if (valor.startsWith(QLatin1Char('[')) && !valor.contains(QLatin1Char(']'))) {
-                for (qsizetype j = i + 1; j < lineas.size(); ++j) {
-                    palabras(lineas[j]);
+                for (qsizetype j = i + 1; j < lineas.size(); alli += lineas[j++].size() + 1) {
+                    palabras(lineas[j], alli);
                     if (lineas[j].contains(QLatin1Char(']')))
                         break;
                 }
             }
         } else {
-            for (qsizetype j = i + 1; j < lineas.size(); ++j) {
+            for (qsizetype j = i + 1; j < lineas.size(); alli += lineas[j++].size() + 1) {
                 const auto item = r.yamlItem.match(lineas[j]);
                 if (!item.hasMatch())
                     break;
-                palabras(item.captured(1));
+                palabras(item.captured(1), alli + item.capturedStart(1));
             }
         }
     }
@@ -89,6 +93,17 @@ QStringList etiquetasYaml(const QString &texto)
 bool soloNumeros(const QString &s)
 {
     return std::all_of(s.cbegin(), s.cend(), [](QChar c) { return c >= QLatin1Char('0') && c <= QLatin1Char('9'); });
+}
+
+QList<EtiquetaEscrita> etiquetasEn(const QString &texto, const QString &limpio)
+{
+    QList<EtiquetaEscrita> salida = etiquetasYaml(texto);
+    for (auto it = reglas().etiqueta.globalMatch(limpio); it.hasNext();) {
+        const auto m = it.next();
+        if (const QString t = m.captured(2); !soloNumeros(t))
+            salida.append({t, m.capturedStart(2)});
+    }
+    return salida;
 }
 
 // Número de línea de posiciones que van en orden creciente.
@@ -153,12 +168,8 @@ void analizar(const QString &texto, Nota &nota, QStringList &etiquetas)
                                      lineas.de(m.capturedStart()), int(m.capturedLength(1))});
         }
     }
-    etiquetas = etiquetasYaml(texto);
-    for (auto it = r.etiqueta.globalMatch(limpio); it.hasNext();) {
-        const QString t = it.next().captured(2);
-        if (!soloNumeros(t))
-            etiquetas += t;
-    }
+    for (const EtiquetaEscrita &e : etiquetasEn(texto, limpio))
+        etiquetas += e.texto;
 }
 
 struct Archivo {
@@ -245,6 +256,11 @@ QString sinCodigo(const QString &texto)
         }
     }
     return s;
+}
+
+QList<EtiquetaEscrita> etiquetasDe(const QString &texto)
+{
+    return etiquetasEn(texto, sinCodigo(texto));
 }
 
 void analizarNota(const QString &texto, Nota &nota, QStringList &etiquetas)

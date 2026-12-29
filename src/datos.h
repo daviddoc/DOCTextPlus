@@ -74,6 +74,9 @@ public:
     // Devuelven el error, o vacío si ha ido bien.
     Q_INVOKABLE QString guardar(int tipo, int cual, const QStringList &valores);
     Q_INVOKABLE QString borrar(int tipo, int cual);
+    QString renombrarEtiqueta(const QString &vieja, const QString &nueva); // y las de dentro
+    QString textoEtiquetas() const { return m_textos.value(QStringLiteral("etiquetas.md")); }
+    QString ponerEtiquetas(const QString &texto); // el archivo entero
     // El archivo entero, creado si hace falta. Vacío si no se puede (y «error» dice por qué).
     QString archivo(const QString &nombre, QString *error);
     Q_INVOKABLE QString nombreArchivo(int tipo) const { return tipo == Snippets ? QStringLiteral("snippets.md") : m_personas.csv ? QStringLiteral("personas.csv") : QStringLiteral("personas.md"); }

@@ -1,4 +1,5 @@
 #include "ayudas.h"
+#include "tema.h"
 #include "boveda.h"
 #include "texto.h"
 
@@ -98,6 +99,15 @@ void Ayudas::componentComplete()
         m_hechoHasta = -1;
         polish();
     });
+    // Con otro tamaño de letra, lo que cuelga de las listas va a otra distancia. En cola: antes, el editor cambia su letra.
+    connect(Tema::actual(), &Tema::cambioLetra, this, [this] {
+        if (m_prosa && principal() && !principal()->isRedoAvailable())
+            colgar(0, m_doc->blockCount() - 1);
+        m_hechoHasta = -1;
+        polish();
+        if (enTabla())
+            mirarTabla();
+    }, Qt::QueuedConnection);
     connect(m_editor, SIGNAL(cursorPositionChanged()), this, SLOT(alMoverCursor()));
     connect(m_editor, SIGNAL(inputMethodComposingChanged()), this, SLOT(alComponer()));
     connect(m_editor, SIGNAL(preeditTextChanged()), this, SLOT(alComponerPalabra()));
@@ -1151,6 +1161,16 @@ void Ayudas::updatePolish()
 {
     if (!m_doc || !m_editor)
         return;
+    // Con el Qt 6.4, dibujar una línea que aún no se ha medido (tras cambiar la letra o el ancho) cierra el programa.
+    if (!puedePlegar()) {
+        auto *capa = m_doc->documentLayout();
+        const QTextBlock ultimo = m_doc->lastBlock();
+        capa->blockBoundingRect(ultimo); // documentSize() no obliga a medir
+        if (!ultimo.layout()->lineCount()) { // y esto, a veces, tampoco
+            m_doc->markContentsDirty(0, m_doc->characterCount());
+            capa->blockBoundingRect(ultimo);
+        }
+    }
     const double a = m_desde - m_alto / 2, b = m_desde + m_alto * 1.5;
     const double arriba = relleno(m_editor, "topPadding"), izquierda = relleno(m_editor, "leftPadding");
     m_hechoDesde = a;

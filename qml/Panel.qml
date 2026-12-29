@@ -18,6 +18,12 @@ Rectangle {
     signal paletaPedida()
     signal elegirBoveda()
     signal salir() // Esc: volver a la nota
+    // Buscar y reemplazar en todas
+    property var busqueda: null // { caso, palabra, regex }, las mismas que en la nota
+    property bool reemplazando: false
+    signal abrirEn(string ruta, int linea, bool nueva)
+    signal aplicarPedido()
+    signal deshacerPedido()
 
     function irANotas() {
         pestana = 0
@@ -34,7 +40,26 @@ Rectangle {
         arbol.forceActiveFocus()
     }
 
+    function irAReemplazar(texto: string) {
+        irABuscar(texto)
+        ponerReemplazar(true)
+        if (escrito.text !== "")
+            pone.enfocarTodo()
+    }
+    function ponerReemplazar(si: bool) {
+        reemplazando = si
+        espera.stop()
+        if (si)
+            boveda.buscar("")
+        else
+            boveda.buscarCambios("", "", false, false, false, "")
+        lanzar()
+    }
+    readonly property string buscado: escrito.displayText
+    readonly property bool sinPoner: pone.displayText === ""
     function irABuscar(texto: string) {
+        if (reemplazando && texto !== "")
+            ponerReemplazar(false)
         pestana = 1
         if (texto !== "") {
             escrito.text = texto
@@ -46,7 +71,13 @@ Rectangle {
     }
 
     property bool alLlegar: false // se ha pulsado Intro antes de que haya resultados
-    function lanzar() { boveda.buscar(escrito.displayText) }
+    function lanzar() {
+        if (reemplazando)
+            boveda.buscarCambios(escrito.displayText, pone.displayText, busqueda.caso, busqueda.palabra, busqueda.regex, carpeta.displayText)
+        else
+            boveda.buscar(escrito.displayText)
+    }
+    function repetir() { espera.restart() }
 
     color: tema.ventana
 
@@ -126,32 +157,120 @@ Rectangle {
             }
             ColumnLayout {
                 spacing: 0
-                Campo {
-                    id: escrito
-                    busca: true
-                    onLimpiado: { espera.stop(); panel.lanzar() }
-                    onSalir: panel.salir()
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 8
+                    Layout.leftMargin: 4
                     Layout.rightMargin: 8
                     Layout.bottomMargin: 6
-                    placeholderText: "Buscar en todas las notas"
-                    onDisplayTextChanged: { panel.alLlegar = false; espera.restart() }
-                    resultados: encontradas
-                    conIntro: false
-                    onAccepted: {
-                        if (espera.running || panel.boveda.buscando) {
-                            panel.alLlegar = true
-                            espera.stop()
-                            panel.lanzar()
-                        } else {
-                            encontradas.elegirMarcada(false)
+                    spacing: 2
+                    Boton {
+                        text: panel.reemplazando ? "Solo buscar" : "Reemplazar en todas las notas"
+                        atajo: panel.reemplazando ? "" : "Ctrl+Mayús+H"
+                        icono: panel.reemplazando ? "go-down" : "go-next"
+                        soloIcono: true
+                        implicitWidth: tema.tactil ? 40 : 26
+                        onClicked: { panel.ponerReemplazar(!panel.reemplazando); escrito.forceActiveFocus() }
+                    }
+                    Campo {
+                        id: escrito
+                        objectName: "buscarEnTodas"
+                        busca: true
+                        onLimpiado: { espera.stop(); panel.lanzar() }
+                        onSalir: panel.salir()
+                        Layout.fillWidth: true
+                        placeholderText: panel.reemplazando ? "Buscar exactamente esto" : "Buscar en todas las notas"
+                        onDisplayTextChanged: { panel.alLlegar = false; espera.restart() }
+                        resultados: panel.reemplazando ? cambios : encontradas
+                        conIntro: false
+                        onAccepted: {
+                            if (panel.reemplazando) {
+                                pone.enfocarTodo()
+                            } else if (espera.running || panel.boveda.buscando) {
+                                panel.alLlegar = true
+                                espera.stop()
+                                panel.lanzar()
+                            } else {
+                                encontradas.elegirMarcada(false)
+                            }
+                        }
+                        Timer { id: espera; interval: panel.reemplazando ? 300 : 200; onTriggered: panel.lanzar() }
+                    }
+                }
+                ColumnLayout { // reemplazar
+                    visible: panel.reemplazando
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 32
+                    Layout.rightMargin: 8
+                    Layout.bottomMargin: 6
+                    spacing: 6
+                    Campo {
+                        id: pone
+                        objectName: "ponerEnTodas"
+                        Layout.fillWidth: true
+                        placeholderText: "Reemplazar con"
+                        resultados: cambios
+                        conIntro: false
+                        onAccepted: cambios.entrar()
+                        onDisplayTextChanged: espera.restart()
+                        onSalir: escrito.enfocarTodo()
+                    }
+                    Campo {
+                        id: carpeta
+                        objectName: "carpetaDeTodas"
+                        busca: true
+                        Layout.fillWidth: true
+                        placeholderText: "Solo en la carpeta… (todas)"
+                        resultados: cambios
+                        conIntro: false
+                        onAccepted: cambios.entrar()
+                        onDisplayTextChanged: espera.restart()
+                        onSalir: escrito.enfocarTodo()
+                    }
+                    Row {
+                        spacing: 2
+                        Repeater {
+                            model: [["caso", "Aa", "Distinguir mayúsculas y minúsculas"], ["palabra", "[ab]", "Palabra completa"], ["regex", ".*", "Expresión regular ($1, $2… en lo nuevo)"]]
+                            Boton {
+                                required property var modelData
+                                text: modelData[1]
+                                elegido: !!panel.busqueda && panel.busqueda[modelData[0]]
+                                onClicked: { panel.busqueda.poner(modelData[0], !elegido); panel.lanzar() }
+                                ToolTip.visible: hovered && !down
+                                ToolTip.delay: 700
+                                ToolTip.text: modelData[2]
+                            }
                         }
                     }
-                    Timer { id: espera; interval: 200; onTriggered: panel.lanzar() }
+                    Text {
+                        readonly property var m: panel.boveda.reemplazos
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 13
+                        color: m.error !== "" || m.demasiados ? tema.negativo : tema.tenue
+                        text: panel.boveda.cambiando ? panel.boveda.avance : escrito.displayText === "" ? "" : m.error !== "" ? m.error : m.buscando ? "Buscando…"
+                            : m.demasiados ? "Más de 10.000: afina la búsqueda o elige una carpeta." : m.cuantasNotas === 0 ? "Nada" : ""
+                    }
+                    Boton {
+                        readonly property var m: panel.boveda.reemplazos
+                        objectName: "aplicarEnTodas"
+                        Layout.fillWidth: true
+                        visible: m.total > 0
+                        relleno: true
+                        enabled: m.marcados > 0 && !m.demasiados && !m.buscando && !espera.running && !panel.boveda.cambiando && panel.boveda.escribible
+                        text: (panel.sinPoner ? "Quitar " : "Reemplazar ") + m.marcados + " en " + m.notas + (m.notas === 1 ? " nota" : " notas")
+                        onClicked: panel.aplicarPedido()
+                    }
+                    Boton {
+                        visible: panel.boveda.puedeDeshacerCambios
+                        Layout.fillWidth: true
+                        text: "Deshacer " + panel.boveda.ultimoCambio
+                        icono: "edit-undo"
+                        onClicked: panel.deshacerPedido()
+                    }
                 }
                 Text {
-                    visible: escrito.text === ""
+                    visible: escrito.text === "" && !panel.reemplazando
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
@@ -168,7 +287,20 @@ Rectangle {
                     model: panel.boveda.resultados
                     notaActual: panel.boveda.notaActual
                     opacity: panel.boveda.buscando ? 0.5 : 1
+                    visible: !panel.reemplazando
                     onElegida: (tipo, titulo, nota, linea, otra) => { if (nota >= 0) panel.abrirNota(nota, linea, otra) }
+                }
+                Cambios {
+                    id: cambios
+                    objectName: "cambios"
+                    buscador: escrito
+                    visible: panel.reemplazando
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    model: panel.boveda.reemplazos
+                    opacity: panel.boveda.reemplazos.buscando || panel.boveda.cambiando ? 0.5 : 1
+                    enabled: !panel.boveda.cambiando
+                    onElegido: (ruta, linea, otra) => panel.abrirEn(ruta, linea, otra)
                 }
             }
         }
@@ -188,7 +320,8 @@ Rectangle {
 
     Connections {
         target: panel.boveda
-        function onAbierta() { escrito.clear() }
+        function onAbierta() { escrito.clear(); pone.clear(); carpeta.clear() }
+        function onCambiosHechos() { if (panel.reemplazando) panel.repetir() }
         function onCambioBuscando() {
             if (!panel.boveda.buscando && panel.alLlegar) {
                 panel.alLlegar = false

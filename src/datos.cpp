@@ -1,4 +1,5 @@
 #include "datos.h"
+#include "hallar.h"
 #include "disco.h"
 #include "texto.h"
 
@@ -538,6 +539,31 @@ QString Datos::guardar(int tipo, int cual, const QStringList &valores)
         else
             p.filas[cual] = f;
         return datos::escribirPersonas(p);
+    });
+}
+
+QString Datos::ponerEtiquetas(const QString &texto)
+{
+    return escribir(Archivos[0], [&](const QString &) { return texto; });
+}
+
+QString Datos::renombrarEtiqueta(const QString &vieja, const QString &nueva)
+{
+    return escribir(Archivos[0], [&](const QString &t) {
+        using RE = QRegularExpression;
+        static const RE una(QStringLiteral("#([^\\s#,;]+)|^[ \\t]*[-*+][ \\t]+(?:\\[.\\][ \\t]+)?([^\\s#][^\\s,;]*)[ \\t]*$"), RE::MultilineOption), fin(QStringLiteral("[.,;:]+$"));
+        QString r;
+        qsizetype pos = 0;
+        for (auto i = una.globalMatch(t); i.hasNext();) {
+            const auto m = i.next();
+            const int g = m.capturedLength(1) > 0 ? 1 : 2;
+            if (!esDeEtiqueta(m.captured(g).remove(fin), vieja))
+                continue;
+            r += QStringView(t).mid(pos, m.capturedStart(g) - pos);
+            r += nueva;
+            pos = m.capturedStart(g) + vieja.size();
+        }
+        return r.append(QStringView(t).mid(pos));
     });
 }
 

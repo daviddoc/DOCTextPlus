@@ -11,6 +11,7 @@ Item {
     property bool numerar: true
     property var opciones: null
     property var comandos: null
+    property var busqueda: null
     property bool izquierdaVista: false
     property bool derechaVista: false
     property bool menuAbierto: false
@@ -108,6 +109,7 @@ Item {
             numerar: paneles.numerar && paneles.ancha
             opciones: paneles.opciones
             comandos: paneles.comandos
+            busqueda: paneles.busqueda
             boveda: paneles.boveda
             editable: paneles.boveda.escribible && !documento.soloLectura && !documento.externa
             modo: ayudas.prosa ? paneles.modoDe(vista.grupo || ultimo) : 0

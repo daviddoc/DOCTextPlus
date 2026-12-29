@@ -7,11 +7,12 @@ ListaBuscada {
 
     property int notaActual: -1
     signal elegida(string tipo, string titulo, int nota, int linea, bool otra)
-    signal editar(string tipo, int linea) // un snippet o una persona
+    signal editar(string tipo, int linea, string titulo) // un snippet, una persona o una etiqueta
+    property bool conEtiquetas: false // se pueden renombrar
 
     elegible: i => model.elegible(i)
     onElegidaFila: (i, otra) => { const f = itemAtIndex(i); if (f) f.elegir(otra) }
-    onEditarFila: i => { const f = itemAtIndex(i); if (f && f.editable) editar(f.tipo, f.linea) }
+    onEditarFila: i => { const f = itemAtIndex(i); if (f && f.editable) editar(f.tipo, f.linea, f.titulo) }
     reuseItems: true
 
     // Si la lista cambia sola (al guardar, al llegar algo de OneDrive…), se queda por donde iba.
@@ -44,7 +45,7 @@ ListaBuscada {
 
         readonly property bool pulsable: tipo !== "seccion" && tipo !== "aviso" && tipo !== "rota"
         readonly property bool dosLineas: (tipo === "nota" || tipo === "apartado" || tipo === "carpeta" || tipo === "snippet" || tipo === "persona") && detalle !== ""
-        readonly property bool editable: tipo === "snippet" || tipo === "persona"
+        readonly property bool editable: tipo === "snippet" || tipo === "persona" || (tipo === "etiqueta" && lista.conEtiquetas)
 
         function elegir(otra: bool) {
             if (pulsable)
@@ -92,7 +93,7 @@ ListaBuscada {
         Text {
             id: cuenta
             visible: !fila.dosLineas && fila.detalle !== ""
-            anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+            anchors { right: parent.right; rightMargin: 14 + (lapiz.visible ? lapiz.width - 6 : 0); verticalCenter: parent.verticalCenter }
             text: fila.detalle
             textFormat: Text.PlainText
             font.pixelSize: 12
@@ -112,10 +113,10 @@ ListaBuscada {
             id: lapiz
             visible: fila.editable && (tema.tactil || raton.containsMouse || hovered || (lista.activeFocus && lista.senalada === fila.index))
             anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-            text: "Editar (F2)"
+            text: fila.tipo === "etiqueta" ? "Renombrar en todas las notas (F2)" : "Editar (F2)"
             icono: "document-edit"
             soloIcono: true
-            onClicked: lista.editar(fila.tipo, fila.linea)
+            onClicked: lista.editar(fila.tipo, fila.linea, fila.titulo)
         }
     }
 }

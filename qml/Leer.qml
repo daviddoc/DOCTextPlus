@@ -10,7 +10,7 @@ FocusScope {
     property var documento
     readonly property int margen: width < 500 ? 16 : 28
     readonly property real util: Math.min(width - margen * 2, 1000)
-    readonly property int letra: tema.tactil ? 17 : 16
+    readonly property int letra: tema.letra + (tema.tactil ? 0 : 1)
     property real arriba: 0           // por qué línea de la nota se va, con decimales
     property int primera: 0           // la línea que se ve arriba del todo
     property real avance: 0           // cuánto se ha avanzado, de 0 a 1
@@ -64,7 +64,8 @@ FocusScope {
         if (f.x < 0)
             return
         lista.positionViewAtIndex(f.x, ListView.Beginning)
-        lista.contentY = Math.max(lista.originY, lista.contentY - Math.min(60, lista.height / 4))
+        const o = lista.itemAtIndex(f.x) // en un trozo largo, la línea puede quedar lejos de su principio
+        lista.contentY = Math.max(lista.originY, Math.min((o ? o.y + f.y * o.height : lista.contentY) - Math.min(60, lista.height / 4), lista.originY + recorrido))
         mirarArriba()
         senalar(linea)
     }
@@ -133,7 +134,7 @@ FocusScope {
             text: raiz.documento ? raiz.documento.titulo : ""
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
-            font.pixelSize: tema.tactil ? 26 : 28
+            font.pixelSize: Math.round(raiz.letra * (tema.tactil ? 1.53 : 1.75))
             font.bold: true
             color: tema.texto
         }

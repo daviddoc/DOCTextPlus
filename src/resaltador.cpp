@@ -2,6 +2,8 @@
 #include "tema.h"
 
 #include <QFont>
+#include <QTextBlock>
+#include <QTextDocument>
 
 Resaltador::Resaltador(QTextDocument *documento, int tamanoBase)
     : QSyntaxHighlighter(documento)
@@ -20,6 +22,16 @@ Resaltador::Resaltador(QTextDocument *documento, int tamanoBase)
     connect(Tema::actual(), &Tema::cambio, this, [this] {
         ponerColores();
         rehighlight();
+    });
+    // Solo los títulos llevan su tamaño puesto; lo demás sigue al del editor.
+    connect(Tema::actual(), &Tema::cambioLetra, this, [this] {
+        const int antes = m_tamanoBase;
+        m_tamanoBase = Tema::actual()->letra();
+        if (antes == m_tamanoBase)
+            return;
+        for (QTextBlock b = this->document()->begin(); b.isValid(); b = b.next())
+            if (b.text().startsWith(QLatin1Char('#')))
+                rehighlightBlock(b);
     });
     ponerColores();
 }

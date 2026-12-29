@@ -24,6 +24,10 @@ Item {
     property int modo: 0
     property int puesto: 0 // el que se ve ya
     readonly property var lectura: carga.item
+    // Buscar en la nota: lo que se busca es común a todas; dónde se está buscando, no.
+    property var busqueda: null
+    property bool hallando: false
+    readonly property var hallador: cargaHallador.item
     signal enlaceLeido(string enlace, bool nueva)
     signal editarPedido(int linea)
     signal menuPedido()
@@ -55,6 +59,43 @@ Item {
         const r = editor.positionToRectangle(editor.cursorPosition), y = editor.y + r.y
         if (y < carril.contentY + 20 || y + r.height > carril.contentY + carril.height - 40)
             carril.contentY = Math.max(0, Math.min(y - carril.height / 3, carril.contentHeight - carril.height))
+        if (!ajustar && (r.x < carril.contentX + 20 || r.x > carril.contentX + carril.width - 40))
+            carril.contentX = Math.max(0, Math.min(r.x - carril.width / 2, carril.contentWidth - carril.width))
+    }
+
+    // ---------- Buscar en la nota ----------
+
+    function abrirBuscar(reemplazar: bool) {
+        const sel = editor.selectedText
+        if (puesto !== 2 && sel !== "" && sel.length < 200 && !/[\n\u2028\u2029]/.test(sel))
+            busqueda.texto = sel
+        if (reemplazar)
+            busqueda.conPone = true
+        hallando = true
+        cargaBuscar.item.empezar(reemplazar && busqueda.texto !== "")
+    }
+    function cerrarBuscar() {
+        hallando = false
+        enfocar()
+    }
+    // Al siguiente (1) o al anterior (-1).
+    function hallar(paso: int, aqui: bool) {
+        if (!hallador)
+            return
+        vista.sueltaLugar()
+        verHallado(hallador.ir(paso, aqui))
+    }
+    function verHallado(linea: int) {
+        if (linea < 0)
+            return
+        if (puesto === 2 && lectura) {
+            lectura.irA(linea)
+            seguirLectura()
+            return
+        }
+        centrar()
+        if (lectura)
+            Qt.callLater(() => { if (lectura) lectura.senalar(linea) })
     }
 
     // Mantiene a la vista el cursor al escribir y cuando el teclado encoge la ventana.
@@ -124,6 +165,38 @@ Item {
         })
     }
     onHeightChanged: seguirCursor()
+
+    // Al cambiar el tamaño de letra se sigue viendo lo mismo.
+    property var lugarLetra: null
+    Connections {
+        target: tema
+        enabled: raiz.visible
+        function onAntesDeLetra() {
+            if (!raiz.lugarLetra)
+                raiz.lugarLetra = { linea: numeros.lineaExacta(0), arriba: carril.contentY <= 0 }
+        }
+        function onCambioLetra() {
+            Qt.callLater(raiz.asentarLetra)
+            asentada.restart()
+        }
+    }
+    function asentarLetra() {
+        const l = lugarLetra
+        if (l && puesto !== 2)
+            carril.contentY = l.arriba ? 0 : Math.max(0, Math.min(editor.y + numeros.alturaDe(l.linea), recorrido))
+    }
+    Timer { id: asentada; interval: 150; onTriggered: { raiz.asentarLetra(); raiz.lugarLetra = null } } // Qt vuelve a medir la nota por partes
+    WheelHandler { // Ctrl + rueda: tamaño de letra
+        acceptedModifiers: Qt.ControlModifier
+        property real suma: 0
+        onWheel: e => {
+            suma += e.angleDelta.y / 120
+            const n = suma > 0 ? Math.floor(suma) : Math.ceil(suma)
+            suma -= n
+            if (n !== 0)
+                tema.letra += n
+        }
+    }
     onAjustarChanged: carril.contentX = 0
 
     Connections {
@@ -132,10 +205,28 @@ Item {
     }
     Component.onCompleted: { puesto = modo; sesion.conectar(vista, editor, carril) }
 
+    readonly property real arriba: cargaBuscar.height // lo que ocupa el buscador
+    Loader {
+        id: cargaBuscar
+        width: raiz.width
+        height: raiz.hallando && item ? item.implicitHeight : 0
+        z: 6
+        active: raiz.hallando && raiz.visible
+        sourceComponent: BarraBuscar {
+            busqueda: raiz.busqueda
+            hallador: raiz.hallador
+            editable: !raiz.documento.soloLectura && raiz.puesto !== 2
+            onIr: (paso, aqui) => raiz.hallar(paso, aqui)
+            onEste: raiz.verHallado(raiz.hallador.reemplazarEste())
+            onSalir: raiz.cerrarBuscar()
+            onEnfocada: raiz.enfocada()
+        }
+    }
     Item {
         id: edicion
+        y: raiz.arriba
         width: raiz.puesto === 1 ? Math.floor(raiz.width / 2) : raiz.width // al leer no cambia: no hay que volver a medir el texto
-        height: raiz.height
+        height: raiz.height - y
         visible: raiz.puesto !== 2
         clip: true
 
@@ -208,6 +299,7 @@ Item {
             contentWidth: editor.width
             contentHeight: editor.y + editor.height
             onContentYChanged: if (raiz.lectura) raiz.llevarLectura()
+            onContentHeightChanged: if (raiz.lugarLetra) Qt.callLater(raiz.asentarLetra)
 
             // El nombre del archivo, como título. No forma parte del texto: al cambiarlo se renombra.
             TextEdit {
@@ -225,7 +317,7 @@ Item {
                 readOnly: !raiz.editable
                 selectByMouse: true
                 font.family: tema.letraEditor
-                font.pixelSize: tema.tactil ? 24 : 26
+                font.pixelSize: Math.round(tema.letra * (tema.tactil ? 1.42 : 1.73))
                 font.bold: true
                 color: tema.texto
                 selectionColor: tema.seleccion
@@ -266,6 +358,26 @@ Item {
                 onCambioPliegues: numeros.recolocar()
             }
 
+            Loader { // marca lo que se busca, detrás del texto
+                id: cargaHallador
+                y: editor.y
+                width: editor.width
+                height: editor.height
+                active: raiz.hallando && raiz.visible
+                sourceComponent: Hallador {
+                    editor: raiz.texto
+                    documento: raiz.documento
+                    texto: raiz.busqueda.texto
+                    pone: raiz.busqueda.pone
+                    caso: raiz.busqueda.caso
+                    palabra: raiz.busqueda.palabra
+                    regex: raiz.busqueda.regex
+                    desde: carril.contentY - editor.y
+                    alto: carril.height
+                    color: tema.hallado
+                }
+            }
+
             // TextEdit y no TextArea: en Android, TextArea pierde la palabra
             // seleccionada al levantar el dedo (QTBUG-111504).
             TextEdit {
@@ -281,7 +393,7 @@ Item {
                 selectByMouse: true
                 persistentSelection: true
                 font.family: tema.letraEditor
-                font.pixelSize: tema.tactil ? 17 : 15
+                font.pixelSize: tema.letra
                 color: tema.texto
                 selectionColor: tema.seleccion
                 selectedTextColor: tema.texto
@@ -317,7 +429,7 @@ Item {
                     height: modelData.alto
                     verticalAlignment: Text.AlignVCenter
                     text: modelData.texto
-                    font.pixelSize: modelData.plegado ? 15 : raiz.opciones && raiz.opciones.nivel === "izquierda" ? 9 : 11
+                    font.pixelSize: modelData.plegado ? tema.letra : raiz.opciones && raiz.opciones.nivel === "izquierda" ? 9 : 11
                     font.bold: modelData.plegado
                     color: modelData.plegado ? tema.acento : tema.tenue
                     Rectangle { visible: modelData.plegado; z: -1; anchors.centerIn: parent; width: parent.width + 8; height: 16; radius: 4; color: tema.marcado }
@@ -374,8 +486,9 @@ Item {
     Loader { // la lectura: solo mientras se ve
         id: carga
         x: raiz.puesto === 1 ? edicion.width + 1 : 0
+        y: raiz.arriba
         width: raiz.width - x
-        height: raiz.height
+        height: raiz.height - y
         active: raiz.puesto > 0 && raiz.visible
         sourceComponent: Leer {
             boveda: raiz.boveda

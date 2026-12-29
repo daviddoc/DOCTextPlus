@@ -16,6 +16,7 @@ Rectangle {
     signal insertarPersona(int cual)
     signal editar(int tipo, int cual) // tipo: 0 snippets, 1 personas; cual: -1, uno nuevo
     signal abrirArchivo(string nombre)
+    signal renombrarEtiqueta(string etiqueta) // con su «#»
 
     function ver(n: int) {
         cual = n
@@ -57,6 +58,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             model: panel.boveda.ficha
+            conEtiquetas: panel.boveda.escribible
             onElegida: (tipo, titulo, nota, linea, otra) => {
                 if (tipo === "etiqueta")
                     panel.buscarEtiqueta(titulo)
@@ -69,7 +71,7 @@ Rectangle {
                 else if (nota >= 0)
                     panel.abrirNota(nota, linea, otra)
             }
-            onEditar: (tipo, linea) => panel.editar(tipo === "snippet" ? 0 : 1, linea)
+            onEditar: (tipo, linea, titulo) => { if (tipo === "etiqueta") panel.renombrarEtiqueta(titulo); else panel.editar(tipo === "snippet" ? 0 : 1, linea) }
         }
         Rectangle { visible: pie.visible; Layout.fillWidth: true; implicitHeight: 1; color: tema.borde; opacity: 0.6 }
         RowLayout {

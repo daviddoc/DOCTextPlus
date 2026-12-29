@@ -7,8 +7,8 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 ## Etapas
 
 1. **Guardar sin riesgo** (hecha).
-2. **Uso diario en escritorio** (en curso): pestañas, árbol de carpetas, paleta de comandos, atajos, panel derecho y paneles divididos y vista de lectura, hechos; falta buscar y reemplazar.
-3. **Escribir** (casi): tablas, listas, títulos, llamadas, plegado, snippets, personas, etiquetas y autocompletado, hechos; falta renombrar etiquetas en todas las notas.
+2. **Uso diario en escritorio** (hecha): pestañas, árbol de carpetas, paleta de comandos, atajos, panel derecho, paneles divididos, vista de lectura, buscar y reemplazar, tamaño de letra y varias bóvedas.
+3. **Escribir** (hecha): tablas, listas, títulos, llamadas, plegado, snippets, personas, etiquetas (también renombrarlas en todas las notas) y autocompletado.
 4. **Agenda y Procesos.**
 5. **Android** (primera versión hecha): archivos sueltos de otras apps y bóveda en una carpeta del dispositivo. También la barra de botones sobre el teclado.
 6. **El resto**: PDF, audio, exportar, tarjetas, temas y actualizaciones.
@@ -37,6 +37,8 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 - El título de arriba es el nombre del archivo: al cambiarlo se renombra.
 - **Ctrl+Mayús+F**: buscar en todas. Vale `"frase exacta"`, `#etiqueta` y `ruta:carpeta`.
 - **Todos los buscadores** (paleta, notas, enlaces, esquema, etiquetas, snippets, personas y atajos) van igual: buscan al escribir, aunque falten letras. Intro elige el primero y ↓ baja a los resultados; allí, flechas, Inicio, Fin, RePág y AvPág, Intro para elegir, y Esc (o ↑ en el primero) para volver a lo escrito.
+- **Ctrl+Alt+O**: las bóvedas que se han abierto. Cada una recuerda sus pestañas y su permiso, y solo se carga una a la vez.
+- **Ctrl++**, **Ctrl+-** y **Ctrl+0**, o Ctrl+rueda: tamaño de letra de las notas, al editar y al leer.
 - **Ctrl+clic** en un enlace, una dirección o una etiqueta: abrirlo.
 - **Mayús+rueda**: de lado, en las pestañas, las notas sin partir y las tablas anchas.
 - Las pestañas guardadas que llevan más de tres minutos sin verse dejan la memoria. Al volver a ellas se leen otra vez, sin lo que se podía deshacer.
@@ -52,6 +54,17 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 - Al escribir **`[[`**, **`#`**, **`@`** o **`/`** se ofrecen notas y sus títulos, etiquetas, personas y fechas («mañana», «en 3 semanas»), y bloques y snippets. Flechas, e Intro o Tab para elegir; Esc lo quita. **Ctrl+Espacio** lo pide. Con una nota marcada en la lista de `[[`, `#` enseña sus títulos.
 - **Snippets, etiquetas base y personas** salen de la carpeta `.doctext`, con los archivos de DOCText (`snippets.md`, `etiquetas.md`, `personas.md` o `personas.csv`). Se cambian desde el panel derecho (F2 o el lápiz) o abriendo el archivo.
 - **Barra de botones** encima del teclado del móvil. En Ajustes se eligen los botones y su orden, o que salga también en el ordenador.
+
+## Buscar y reemplazar
+
+Aquí la búsqueda es exacta: ni letras salteadas ni tildes de más.
+
+- **Ctrl+F**: en la nota. Intro o ↓, el siguiente; Mayús+Intro o ↑, el anterior; **F3** y **Mayús+F3**, sin tener el buscador abierto. Distingue mayúsculas (Aa), palabra completa ([ab]), expresión regular (.*) y solo lo seleccionado (Sel).
+- **Ctrl+H**: reemplazar. Intro cambia el que toca y va al siguiente; Ctrl+Intro, todos de una vez. Ctrl+Z lo deshace.
+- **Ctrl+Mayús+H**: en todas las notas, o en una carpeta. Antes se ve cada cambio y se desmarca lo que no se quiera (con la casilla o con Espacio).
+- **Renombrar una etiqueta**: en el panel de etiquetas, con el lápiz o F2. También las de dentro (`#una/dos`), las de las propiedades y la lista base. El código no se toca.
+- Los cambios en varias notas se deshacen de una vez, y antes de escribir se guarda la versión de cada nota. Si una nota ha cambiado desde que se vio, o está sin guardar, no se toca y se avisa. Las tablas alineadas lo siguen estando.
+- En una expresión regular valen `$1`, `$&`, `$<nombre>`, `\n` y `\t` en lo nuevo.
 
 ## Leer
 

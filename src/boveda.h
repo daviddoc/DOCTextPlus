@@ -5,6 +5,7 @@
 #include "datos.h"
 #include "indice.h"
 #include "lista.h"
+#include "reemplazos.h"
 #include "sesion.h"
 #include "sugerir.h"
 
@@ -40,6 +41,13 @@ class Boveda : public QObject
     Q_PROPERTY(Lista *ficha READ ficha CONSTANT) // el panel derecho
     Q_PROPERTY(Lista *afectadas READ afectadas CONSTANT)
     Q_PROPERTY(Lista *borradas READ borradas CONSTANT)
+    Q_PROPERTY(Reemplazos *reemplazos READ reemplazos CONSTANT) // lo que cambiaría en toda la bóveda
+    Q_PROPERTY(Reemplazos *renombres READ renombres CONSTANT)   // lo mismo, al renombrar una etiqueta
+    Q_PROPERTY(bool cambiando READ cambiando NOTIFY cambioTarea)
+    Q_PROPERTY(QString avance READ avance NOTIFY cambioTarea)
+    Q_PROPERTY(bool puedeDeshacerCambios READ puedeDeshacerCambios NOTIFY cambioTarea)
+    Q_PROPERTY(QString ultimoCambio READ ultimoCambio NOTIFY cambioTarea) // «el reemplazo»…
+    Q_PROPERTY(QStringList bovedas READ bovedas NOTIFY cambioBovedas) // las que se han abierto; la última, primero
 
 public:
     explicit Boveda(Sesion *sesion, QObject *padre = nullptr);
@@ -64,6 +72,10 @@ public:
     Lista *ficha() { return &m_ficha; }
     Lista *afectadas() { return &m_afectadas; }
     Lista *borradas() { return &m_borradas; }
+    Reemplazos *reemplazos() { return &m_reemplazos; }
+    Reemplazos *renombres() { return &m_renombres; }
+    QStringList bovedas() const;
+    Q_INVOKABLE void olvidarBoveda(const QString &ruta); // de la lista; la carpeta no se toca
 
     // La del argumento o la última que se abrió. En Android, la de ejemplo.
     void abrirInicial(const QString &argumento);
@@ -120,6 +132,20 @@ public:
     Q_INVOKABLE QVariantMap resumenDe(const QString &ruta) const; // antes de borrar: notas, otros archivos y quién enlaza
     Q_INVOKABLE QString borrar(const QString &ruta, bool paraSiempre = false); // «sin papelera» si no hay dónde dejarla
 
+    // Buscar y reemplazar en todas las notas: primero se prepara y se ve; luego se aplica lo marcado.
+    Q_INVOKABLE void buscarCambios(const QString &texto, const QString &pone, bool caso, bool palabra, bool regex, const QString &carpeta);
+    Q_INVOKABLE QString aplicarCambios();
+    Q_INVOKABLE QString buscarEtiqueta(const QString &vieja, const QString &nueva); // sin «#»
+    Q_INVOKABLE QString renombrarEtiqueta(const QString &vieja, const QString &nueva);
+    Q_INVOKABLE bool hayEtiqueta(const QString &nombre) const;
+    Q_INVOKABLE bool etiquetaEnBase(const QString &nombre) const; // ella o las de dentro
+    Q_INVOKABLE QString deshacerCambios(); // los últimos, en todas las notas que nadie haya tocado desde entonces
+    Q_INVOKABLE void terminarCambios();    // lo que quede, sin esperar
+    bool cambiando() const { return m_tarea != nullptr; }
+    QString avance() const;
+    bool puedeDeshacerCambios() const { return !m_tarea && (!m_cambiado.notas.isEmpty() || !m_cambiado.baseDespues.isEmpty()); }
+    QString ultimoCambio() const { return m_cambiado.que; }
+
     Q_INVOKABLE void cargarBorradas();
     Q_INVOKABLE QString textoDeBorrada(int fila) const;
     Q_INVOKABLE QString recuperarBorrada(int fila);
@@ -134,6 +160,10 @@ signals:
     void deshecha(const QString &ruta);
     void aparecida(const QString &ruta); // lo creado, movido o recuperado ya está en el árbol
     void cambioMudanza();
+    void cambioTarea();
+    void cambiosHechos(const QString &texto, bool sePuedeDeshacer, bool conFallos);
+    void cambioBovedas();
+    void sinAbrir(const QString &porque); // la carpeta elegida; se sigue con la que había
 
 private:
     bool valida(int nota) const { return m_indice && nota >= 0 && nota < m_indice->notas.size(); }
@@ -172,6 +202,37 @@ private:
         QStringList carpetas; // las que hubo que crear
         QList<Nota> notas;
     };
+
+    // Un cambio en muchas notas, a medias o hecho.
+    struct Cambiada {
+        QString ruta;
+        QByteArray antes; // comprimido
+        QByteArray huella; // la de después: si ha cambiado, no se toca
+    };
+    struct Hechos {
+        QString que;
+        QList<Cambiada> notas;
+        QString baseAntes, baseDespues; // la lista base de etiquetas
+    };
+    struct Tarea {
+        bool deshacer = false;
+        QString que, baseAntes, baseDespues, notaBase;
+        QList<Reemplazos::Grupo> grupos;
+        QList<Cambiada> hechas;
+        QStringList saltadas;
+        int i = 0, cambios = 0;
+    };
+    void preparar(Reemplazos &donde, const QString &carpeta, const std::function<QList<Cambio>(const QString &)> &hacer);
+    void olvidarCambios();
+    QString empezar(const Reemplazos &de, const QString &que);
+    void pasoDeCambios(int rato);
+    bool cambiarNota(const Reemplazos::Grupo &g);
+    bool devolver(const Cambiada &n);
+    Reemplazos m_reemplazos, m_renombres;
+    std::shared_ptr<std::atomic_bool> m_cancelarReemplazo, m_cancelarRenombre;
+    std::unique_ptr<Tarea> m_tarea;
+    Hechos m_cambiado;
+    QTimer m_pasos;
 
     struct Externa {
         Nota nota;

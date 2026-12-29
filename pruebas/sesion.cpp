@@ -806,6 +806,138 @@ int main(int argc, char *argv[])
         s.escribir(" otra");
         ESPERAR(s.ed().palabras() == 13);
     }
+    { // Buscar y reemplazar en toda la bóveda: se ve antes, se quita lo que no, y se deshace entero.
+        QTemporaryDir t;
+        const QByteArray tabla("| a    | b   |\r\n| ---- | --- |\r\n| hola | 1   |\r\n");
+        poner(t.filePath("a.md"), "hola Hola\nhola\n");
+        poner(t.filePath("c/b.md"), tabla);
+        poner(t.filePath("mezcla.md"), "hola\r\nhola\n");
+        poner(t.filePath("latina.md"), "hola a\xf1o\n");
+        poner(t.filePath("nada.md"), "adiós");
+        Caso s(t.path());
+        s.abrir("a.md");
+        Reemplazos *r = s.boveda.reemplazos();
+        QString dicho;
+        bool sePuede = false, mal = false;
+        QObject::connect(&s.boveda, &Boveda::cambiosHechos, &s.boveda, [&](const QString &x, bool d, bool f) { dicho = x; sePuede = d; mal = f; });
+        const auto buscar = [&](const QString &q, const QString &p, bool caso = false, bool palabra = false, bool regex = false, const QString &carpeta = {}) {
+            s.boveda.buscarCambios(q, p, caso, palabra, regex, carpeta);
+            ESPERAR(!r->buscando());
+        };
+        buscar("hola", "buenas tardes");
+        VER(r->total() == 4 && r->cuantasNotas() == 4 && r->notas() == 2 && r->marcados() == 4);
+        VER(r->data(r->index(0), Reemplazos::Titulo) == "a" && r->data(r->index(1), Reemplazos::Titulo).toString().contains("buenas tardes"));
+        buscar("hola", "x", true);
+        VER(r->total() == 3);
+        buscar("hola", "x", false, false, false, "C");
+        VER(r->total() == 1);
+        buscar("hol", "x", false, true);
+        VER(r->total() == 0);
+        buscar("(", "x", false, false, true);
+        VER(r->total() == 0 && !r->error().isEmpty());
+        VER(s.boveda.aplicarCambios().isEmpty()); // nada: no pasa nada
+        ESPERAR(!s.boveda.cambiando());
+        VER(!s.boveda.puedeDeshacerCambios());
+        buscar("hola", "buenas tardes");
+        r->marcar(2); // el segundo de la nota «a»
+        VER(r->marcados() == 3 && r->data(r->index(0), Reemplazos::Marca) == 2);
+        r->marcar(0);
+        VER(r->marcados() == 4);
+        r->marcar(0);
+        VER(r->marcados() == 1 && r->notas() == 1 && r->data(r->index(0), Reemplazos::Marca) == 0);
+        r->marcar(0);
+        r->marcar(2);
+        VER(s.boveda.aplicarCambios().isEmpty() && s.boveda.cambiando());
+        ESPERAR(!s.boveda.cambiando());
+        VER(ver(t.filePath("a.md")) == "buenas tardes Hola\nbuenas tardes\n" && s.ed().texto() == "buenas tardes Hola\nbuenas tardes\n" && !s.ed().sinGuardar());
+        // La tabla estaba alineada y lo sigue estando, con sus saltos de Windows.
+        VER(ver(t.filePath("c/b.md")) == "| a             | b   |\r\n| ------------- | --- |\r\n| buenas tardes | 1   |\r\n");
+        VER(ver(t.filePath("mezcla.md")) == "hola\r\nhola\n" && ver(t.filePath("latina.md")) == "hola a\xf1o\n");
+        VER(sePuede && mal && dicho.startsWith("3 cambios en 2 notas") && dicho.contains("mezcla") && dicho.contains("latina"));
+        VER(s.boveda.puedeDeshacerCambios() && s.boveda.deshacerCambios().isEmpty());
+        ESPERAR(!s.boveda.cambiando());
+        VER(ver(t.filePath("a.md")) == "hola Hola\nhola\n" && ver(t.filePath("c/b.md")) == tabla && s.ed().texto() == "hola Hola\nhola\n");
+        VER(!s.boveda.puedeDeshacerCambios() && !mal);
+        // Lo que cambia entre que se ve y se aplica no se toca, y al deshacer tampoco.
+        buscar("hola", "x");
+        poner(t.filePath("a.md"), "hola, desde fuera\n");
+        VER(s.boveda.aplicarCambios().isEmpty());
+        ESPERAR(!s.boveda.cambiando());
+        VER(ver(t.filePath("a.md")) == "hola, desde fuera\n" && ver(t.filePath("c/b.md")).contains("| x   | 1   |") && dicho.endsWith(", a") && mal);
+        poner(t.filePath("c/b.md"), "otra cosa");
+        VER(s.boveda.deshacerCambios().isEmpty());
+        ESPERAR(!s.boveda.cambiando());
+        VER(ver(t.filePath("c/b.md")) == "otra cosa" && mal);
+        // Una nota renombrada por medio se deshace en su sitio nuevo.
+        poner(t.filePath("c/b.md"), "hola b");
+        s.boveda.refrescar();
+        ESPERAR(s.ed().texto() == "hola, desde fuera\n");
+        buscar("hola", "x");
+        VER(s.boveda.aplicarCambios().isEmpty());
+        VER(s.boveda.mudar("c/b.md", "c/z").isEmpty() && !s.boveda.cambiando()); // termina antes
+        VER(ver(t.filePath("c/z.md")) == "x b");
+        VER(s.boveda.deshacerCambios().isEmpty());
+        ESPERAR(!s.boveda.cambiando());
+        VER(ver(t.filePath("c/z.md")) == "hola b" && ver(t.filePath("a.md")) == "hola, desde fuera\n");
+        // Sin guardado automático, la nota a medias no se toca.
+        s.sesion.ponerAutomatico(false);
+        s.escribir("hola ");
+        buscar("hola", "x");
+        VER(r->data(r->index(0), Reemplazos::Tipo) == "aviso");
+        VER(s.boveda.aplicarCambios().isEmpty());
+        ESPERAR(!s.boveda.cambiando());
+        VER(s.ed().sinGuardar() && s.ed().texto().contains("hola ") && ver(t.filePath("a.md")) == "hola, desde fuera\n" && ver(t.filePath("c/z.md")) == "x b");
+        VER(s.ed().guardar());
+        s.sesion.ponerAutomatico(true);
+        s.boveda.permitirEscribir(false);
+        buscar("hola", "x");
+        VER(!s.boveda.aplicarCambios().isEmpty() && !s.boveda.deshacerCambios().isEmpty());
+    }
+    { // Renombrar una etiqueta.
+        QTemporaryDir t;
+        poner(t.filePath("a.md"), "---\ntags: [obra, otra]\n---\n#obra y #Obra/uno, no #obras ni `#obra`\n");
+        poner(t.filePath("b.md"), "#nueva");
+        poner(t.filePath(".doctext/etiquetas.md"), "# Etiquetas\n\n- #obra\n- obra/dos\n- la obra no\n- #otra\n");
+        Caso s(t.path());
+        s.abrir("a.md");
+        Reemplazos *r = s.boveda.renombres();
+        VER(s.boveda.hayEtiqueta("#Nueva") && !s.boveda.hayEtiqueta("nuev") && s.boveda.etiquetaEnBase("obra"));
+        VER(!s.boveda.buscarEtiqueta("obra", "a b").isEmpty() && !s.boveda.buscarEtiqueta("obra", "123").isEmpty() && s.boveda.buscarEtiqueta("obra", "").isEmpty());
+        VER(s.boveda.buscarEtiqueta("obra", "#nueva").isEmpty());
+        ESPERAR(!r->buscando());
+        VER(r->total() == 3 && r->notas() == 1);
+        VER(s.boveda.renombrarEtiqueta("obra", "nueva").isEmpty());
+        ESPERAR(!s.boveda.cambiando());
+        VER(ver(t.filePath("a.md")) == "---\ntags: [nueva, otra]\n---\n#nueva y #nueva/uno, no #obras ni `#obra`\n");
+        VER(ver(t.filePath(".doctext/etiquetas.md")) == "# Etiquetas\n\n- #nueva\n- nueva/dos\n- la obra no\n- #otra\n");
+        VER(!s.boveda.hayEtiqueta("obra") && s.boveda.hayEtiqueta("nueva/uno"));
+        VER(s.boveda.deshacerCambios().isEmpty());
+        ESPERAR(!s.boveda.cambiando());
+        VER(ver(t.filePath("a.md")).contains("#Obra/uno") && ver(t.filePath(".doctext/etiquetas.md")).contains("- obra/dos") && s.boveda.hayEtiqueta("obra"));
+    }
+    { // Varias bóvedas: cada una con sus pestañas y su permiso.
+        QTemporaryDir t, u;
+        poner(t.filePath("uno.md"), "1");
+        poner(u.filePath("dos.md"), "2");
+        Caso s(t.path());
+        s.abrir("uno.md");
+        s.boveda.abrir(u.path());
+        ESPERAR(s.boveda.ruta() == u.path());
+        VER(!s.boveda.escribible() && s.sesion.cuantas() == 0);
+        VER(s.boveda.bovedas().mid(0, 2) == QStringList({u.path(), t.path()}));
+        s.abrir("dos.md");
+        QString porque;
+        QObject::connect(&s.boveda, &Boveda::sinAbrir, &s.boveda, [&](const QString &x) { porque = x; });
+        s.boveda.abrir(t.path() + "/no-existe");
+        ESPERAR(!porque.isEmpty());
+        VER(s.boveda.ruta() == u.path() && s.boveda.estado() == "lista" && s.ed().ruta() == "dos.md");
+        s.boveda.abrir(t.path());
+        ESPERAR(s.boveda.ruta() == t.path());
+        VER(s.boveda.escribible() && s.ed().ruta() == "uno.md");
+        s.boveda.olvidarBoveda(t.path()); // la abierta, no
+        s.boveda.olvidarBoveda(u.path());
+        VER(s.boveda.bovedas().contains(t.path()) && !s.boveda.bovedas().contains(u.path()));
+    }
     std::printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos ? 1 : 0;
 }
