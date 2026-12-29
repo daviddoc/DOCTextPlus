@@ -1,0 +1,60 @@
+# Se lanza a mano: instala la app en un Android simulado, con un teclado de verdad, y la usa tocando la pantalla.
+# Las capturas salen en el registro, en base64.
+name: Probar en Android
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      QT_VERSION: 6.12.1
+      NDK_VERSION: 27.2.12479018
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: SDK y NDK
+        run: |
+          S="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$S" --licenses > /dev/null || true
+          "$S" "platforms;android-36" "build-tools;36.0.0" "ndk;$NDK_VERSION" > /dev/null
+          sudo apt-get install -y -q imagemagick > /dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Qt
+        run: |
+          pipx install "aqtinstall==3.3.0"
+          aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O "$RUNNER_TEMP/Qt" --archives qtbase qtdeclarative qtsvg icu
+          aqt install-qt linux android "$QT_VERSION" android_x86_64 -O "$RUNNER_TEMP/Qt"
+      - name: Compilar
+        run: |
+          QT="$RUNNER_TEMP/Qt/$QT_VERSION"
+          chmod +x "$QT/android_x86_64/bin/"*
+          "$QT/android_x86_64/bin/qt-cmake" -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DQT_HOST_PATH="$QT/gcc_64" \
+            -DANDROID_SDK_ROOT="$ANDROID_HOME" -DANDROID_NDK_ROOT="$ANDROID_HOME/ndk/$NDK_VERSION"
+          cmake --build build --target apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks firma-pruebas/pruebas.p12 --ks-pass pass:pruebas \
+            --ks-key-alias pruebas --out app.apk "$(find build/android-build -name '*release-unsigned.apk' | head -1)"
+      - name: Teclado (Leantype, libre)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/LeanBitLab/LeanType/releases/latest -q '.tag_name, (.assets[]|"\(.name) \(.size)")'
+          U=$(gh api repos/LeanBitLab/LeanType/releases/latest -q '[.assets[]|select(.name|endswith(".apk"))|.browser_download_url]|sort_by((test("x86_64")|not),(test("arm")))|.[0]')
+          curl -sSfL -o teclado.apk "$U"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging teclado.apk | grep -E "^package|native-code"
+      - name: Usarla
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash pruebas/android.sh
