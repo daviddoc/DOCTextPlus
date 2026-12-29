@@ -941,8 +941,12 @@ int main(int argc, char *argv[])
         const auto arriba = [&] { return Ayudas::bloqueEn(s.doc(), zona->property("contentY").toDouble() - s.ed()->y()).blockNumber(); };
         const int antes = arriba();
         const double colgaba = s.margen(1);
+        const auto asentada = [&] {
+            QTest::qWait(250);
+            return QTest::qWaitFor([&] { return s.una()->property("lugarLetra").isNull(); }, 10000);
+        };
         tema.ponerLetra(24);
-        QTest::qWait(250);
+        VER(asentada());
         VER(qAbs(arriba() - antes) <= 1);
         VER(s.margen(1) > colgaba * 1.4 && s.ed()->property("font").value<QFont>().pixelSize() == 24);
         const auto f = s.doc()->findBlockByNumber(20).layout()->formats();
@@ -951,7 +955,7 @@ int main(int argc, char *argv[])
         tema.ponerLetra(200);
         VER(tema.letra() == 32);
         tema.ponerLetra(Tema::letraNormal());
-        QTest::qWait(250);
+        VER(asentada());
         VER(qAbs(arriba() - antes) <= 1 && qAbs(s.margen(1) - colgaba) < 0.1);
     }
     { // Varios cursores.

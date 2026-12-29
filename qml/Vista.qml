@@ -306,7 +306,13 @@ Item {
             contentWidth: editor.width
             contentHeight: editor.y + editor.height
             onContentYChanged: if (raiz.lectura) raiz.llevarLectura()
-            onContentHeightChanged: if (raiz.lugarLetra) Qt.callLater(raiz.asentarLetra)
+            onContentHeightChanged: {
+                if (!raiz.lugarLetra)
+                    return
+                Qt.callLater(raiz.asentarLetra)
+                asentada.restart() // en un equipo lento, medirla entera tarda más
+            }
+            onMovementStarted: raiz.lugarLetra = null // si ya la mueve quien lee, manda él
 
             // El nombre del archivo, como título. No forma parte del texto: al cambiarlo se renombra.
             TextEdit {
