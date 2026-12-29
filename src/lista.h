@@ -6,7 +6,7 @@
 struct Fila {
     QString titulo;
     QString detalle;
-    QString tipo = QStringLiteral("nota"); // nota, linea, etiqueta, titulo, seccion o aviso
+    QString tipo = QStringLiteral("nota"); // nota, carpeta, linea, etiqueta, titulo, snippet, persona, seccion, rota o aviso
     int nota = -1;
     int linea = -1;
     int sangria = 0;
@@ -33,6 +33,14 @@ public:
     QVariant data(const QModelIndex &indice, int papel) const override;
     QHash<int, QByteArray> roleNames() const override;
     void poner(QList<Fila> filas);
+    const QList<Fila> &filas() const { return m_filas; }
+    Q_INVOKABLE bool elegible(int fila) const // si se puede ir a ella con el teclado
+    {
+        if (fila < 0 || fila >= m_filas.size())
+            return false;
+        const QString &t = m_filas[fila].tipo;
+        return t != QLatin1String("seccion") && t != QLatin1String("aviso") && t != QLatin1String("rota");
+    }
 
 signals:
     void antes(); // justo antes de cambiar: la vista apunta por dónde iba

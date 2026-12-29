@@ -1,15 +1,19 @@
 #pragma once
 
 #include "arbol.h"
+#include "datos.h"
 #include "indice.h"
 #include "lista.h"
 #include "sesion.h"
+#include "sugerir.h"
 
 #include <QFileSystemWatcher>
 #include <QObject>
 #include <QTimer>
 #include <QUrl>
 #include <QVariantMap>
+
+class QTextDocument;
 
 // Une el índice, las notas abiertas y la interfaz, y hace las operaciones con notas (crear, renombrar, borrar).
 class Boveda : public QObject
@@ -28,6 +32,7 @@ class Boveda : public QObject
     Q_PROPERTY(int notaActual READ notaActual NOTIFY cambioIndice)
     Q_PROPERTY(bool puedeDeshacer READ puedeDeshacer NOTIFY cambioMudanza)
     Q_PROPERTY(QStringList pendientes READ pendientes NOTIFY cambioEstado) // notas con texto sin guardar de otra vez
+    Q_PROPERTY(Datos *datos READ datos CONSTANT) // snippets, etiquetas base y personas
     Q_PROPERTY(Arbol *arbol READ arbol CONSTANT)
     Q_PROPERTY(Lista *rapida READ rapida CONSTANT)
     Q_PROPERTY(Lista *resultados READ resultados CONSTANT)
@@ -51,6 +56,7 @@ public:
     bool buscando() const { return m_buscando; }
     int notaActual() const;
     QStringList pendientes() const { return m_pendientes; }
+    Datos *datos() { return &m_datos; }
     Arbol *arbol() { return &m_arbol; }
     Lista *rapida() { return &m_rapida; }
     Lista *resultados() { return &m_resultados; }
@@ -71,11 +77,20 @@ public:
     Q_INVOKABLE QString guardarEnBoveda(const QString &nombre, const QString &texto); // una copia, en la raíz
     Q_INVOKABLE void permitirEscribir(bool si);
 
-    Q_INVOKABLE void filtrarRapida(const QString &texto) { filtrar(m_rapida, texto, 50); }
+    // Apertura rápida: notas, o con una barra al final, solo carpetas.
+    Q_INVOKABLE void filtrarRapida(const QString &texto);
+    Q_INVOKABLE QString carpetaRapida(int cual) const { return m_carpetasRapida.value(cual); }
     // Qué enseña el panel derecho.
-    enum Ficha { Enlaces, Esquema, Etiquetas };
+    enum Ficha { Enlaces, Esquema, Etiquetas, Snippets, Personas };
     Q_INVOKABLE void verFicha(int cual, const QString &filtro);
     Q_INVOKABLE void buscar(const QString &texto);
+    // Lo que se puede poner donde se está escribiendo.
+    Sugerencias sugerencias(Contexto c, const QString &ruta, const QTextDocument *texto) const;
+    // Abre en una pestaña un archivo de datos («snippets.md»…). Devuelve por qué no se puede, o vacío.
+    Q_INVOKABLE QString abrirDatos(const QString &archivo);
+    // El texto de un snippet, listo para insertar: { texto, atras } (cuánto antes del final va el cursor).
+    Q_INVOKABLE QVariantMap snippet(int cual) const;
+    Q_INVOKABLE QString persona(int cual) const; // con su @
 
     Q_INVOKABLE int notaDe(const QString &ruta) const { return m_indice ? m_indice->numeroDe(ruta) : -1; }
     Q_INVOKABLE QString rutaDe(int nota) const { return valida(nota) ? m_indice->notas[nota].ruta : QString(); }
@@ -130,6 +145,7 @@ private:
     void releer(const QStringList &rutas);
     void mostrarFicha();
     void filtrar(Lista &lista, const QString &texto, int tope);
+    void mirarDatos() { m_datos.mirar(m_raiz, m_escribible); }
     void ponerEstado(const QString &estado, const QString &error = {});
     void ponerBuscando(bool si);
     void ponerResumen();
@@ -173,5 +189,7 @@ private:
     QTimer m_calma, m_recoger;
     Lista m_rapida, m_resultados, m_ficha, m_afectadas, m_borradas;
     Arbol m_arbol;
+    Datos m_datos;
+    QStringList m_carpetasRapida;
     QStringList m_rutasBorradas;
 };

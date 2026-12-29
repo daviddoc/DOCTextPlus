@@ -240,6 +240,7 @@ ApplicationWindow {
             externos.elegirArchivo(con)
     }
     function pedirBoveda() {
+        paraDatos = false
         cajon.close()
         if (!externos.android)
             eligiendo = true
@@ -258,7 +259,7 @@ ApplicationWindow {
         function onAbierta(ruta) { ventana.abrirExterna(ruta) }
         function onFallo(texto) { ventana.fallo(texto) }
         function onPermiso(vale) { if (vale) ventana.externos.elegirCarpeta(); else ventana.fallo("Sin ese permiso no se puede tener la bóveda en una carpeta. Los archivos sueltos sí se pueden abrir.") }
-        function onCarpeta(ruta) { ventana.dejarYLuego([], () => ventana.boveda.abrir(ruta)) }
+        function onCarpeta(ruta) { ventana.carpetaElegida(ruta) }
         function onGuardada(ruta) {
             // Lo escrito ya está en el archivo nuevo: se sigue con él.
             const s = ventana.sesion, de = ventana.guardandoComo
@@ -277,7 +278,7 @@ ApplicationWindow {
     Connections {
         target: ventana.selector
         function onElegidoArchivo(archivo) { ventana.abrirExterna(ventana.rutaDeUrl(archivo)) }
-        function onElegida(carpeta) { ventana.dejarYLuego([], () => ventana.boveda.abrirUrl(carpeta)) }
+        function onElegida(carpeta) { ventana.carpetaElegida(ventana.rutaDeUrl(carpeta)) }
         function onSinPortal(carpeta) { if (carpeta) selectorQt.mostrar(); else archivoQt.mostrar() }
     }
 
@@ -293,6 +294,8 @@ ApplicationWindow {
             const pliega = () => ventana.abierta && ay() !== null && ay().prosa && ay().puedePlegar
             const enTabla = () => prosa() && ay().enTabla
             const deTabla = (id, nombre, orden, atajo) => ({ id: id, nombre: "Tabla: " + nombre, atajo: atajo || "", cuando: enTabla, hacer: () => ay().enTablaHacer(orden) })
+            const escribible = () => ventana.abierta && !ventana.nota.soloLectura && ay() !== null
+            const f = (id, nombre, orden, atajo) => ({ id: id, nombre: nombre, atajo: atajo || "", cuando: prosa, hacer: () => { ventana.editor.forceActiveFocus(); ay().formato(orden) } })
             const editable = () => escribe() && ventana.abierta && !ventana.nota.soloLectura && !ventana.nota.externa
             return [
                 { id: "abrir-rapido", nombre: "Abrir una nota", atajo: "Ctrl+O", cuando: hay, hacer: () => rapida.open() },
@@ -313,6 +316,44 @@ ApplicationWindow {
                 { id: "deshacer-mudanza", nombre: "Deshacer el último cambio de nombre o de carpeta", cuando: () => escribe() && b.puedeDeshacer, hacer: () => ventana.deshacerMudanza() },
                 { id: "ajuste-linea", nombre: "Partir o no las líneas largas", atajo: "Alt+Z", hacer: () => ventana.ponerAjuste(!ventana.ajustar) },
                 { id: "numeros-linea", nombre: "Mostrar u ocultar los números de línea", hacer: () => ventana.ponerNumeros(!ventana.numerar) },
+                f("negrita", "Negrita", "negrita", "Ctrl+B"),
+                f("cursiva", "Cursiva", "cursiva", "Ctrl+I"),
+                f("tachado", "Tachado", "tachado"),
+                f("resaltar", "Resaltado (==texto==)", "resaltar", "Ctrl+Alt+J"),
+                f("codigo", "Código en línea", "codigo"),
+                f("encabezado-1", "Encabezado 1", "titulo1"),
+                f("encabezado-2", "Encabezado 2", "titulo2"),
+                f("encabezado-3", "Encabezado 3", "titulo3"),
+                f("casilla", "Poner o marcar una casilla", "casilla", "Ctrl+L"),
+                f("lista-vinetas", "Lista con viñetas", "vinetas"),
+                f("lista-numerada", "Lista numerada", "numerada"),
+                f("cita", "Cita", "cita"),
+                f("insertar-llamada", "Insertar una llamada (elegir tipo)", "llamada", "Ctrl+Alt+K"),
+                f("insertar-enlace", "Insertar un enlace", "enlace", "Ctrl+K"),
+                f("insertar-wikilink", "Enlazar una nota [[ ]]", "wikilink"),
+                f("insertar-etiqueta", "Insertar una etiqueta (#)", "etiqueta"),
+                f("insertar-arroba", "Insertar una persona o una fecha (@)", "arroba"),
+                f("menu-barra", "Insertar un bloque o un snippet (/)", "barra"),
+                { id: "sugerir", nombre: "Mostrar qué se puede poner aquí", atajo: "Ctrl+Space", cuando: prosa, hacer: () => ay().mirarSugerencias(true) },
+                f("seleccionar-linea", "Seleccionar la línea", "seleccionar-linea"),
+                f("duplicar-linea", "Duplicar la línea", "duplicar-linea", "Alt+Shift+Down"),
+                f("borrar-linea", "Borrar la línea", "borrar-linea", "Ctrl+Shift+K"),
+                f("a-mayusculas", "Texto a MAYÚSCULAS", "mayusculas"),
+                f("a-minusculas", "Texto a minúsculas", "minusculas"),
+                f("a-oracion", "Texto a Tipo oración", "oracion"),
+                f("a-camel", "Texto a camelCase", "camel"),
+                { id: "deshacer", nombre: "Deshacer", cuando: escribible, hacer: () => ay().deshacer(false) },
+                { id: "rehacer", nombre: "Rehacer", cuando: escribible, hacer: () => ay().deshacer(true) },
+                { id: "cursor-izq", nombre: "Cursor a la izquierda", cuando: abierta, hacer: () => ay().moverCursor(-1) },
+                { id: "cursor-der", nombre: "Cursor a la derecha", cuando: abierta, hacer: () => ay().moverCursor(1) },
+                { id: "ocultar-teclado", nombre: "Ocultar el teclado de la pantalla", cuando: () => tema.tactil, hacer: () => Qt.inputMethod.hide() },
+                { id: "ver-snippets", nombre: "Ver los snippets", cuando: hay, hacer: () => ventana.verDerecha(3) },
+                { id: "ver-personas", nombre: "Ver las personas", cuando: hay, hacer: () => ventana.verDerecha(4) },
+                { id: "nuevo-snippet", nombre: "Nuevo snippet (con el texto seleccionado)", cuando: hay, hacer: () => dlgFicha.pedir(0, -1) },
+                { id: "nueva-persona", nombre: "Nueva persona", cuando: hay, hacer: () => dlgFicha.pedir(1, -1) },
+                { id: "datos-carpeta", nombre: "Datos: elegir la carpeta de snippets, etiquetas y personas", hacer: () => dlgDatos.open() },
+                { id: "datos-etiquetas", nombre: "Datos: abrir la lista base de etiquetas", cuando: hay, hacer: () => ventana.fallo(b.abrirDatos("etiquetas.md")) },
+                { id: "barra-botones", nombre: "Barra de botones: elegir cuáles y cuándo", hacer: () => dlgBarra.open() },
                 { id: "insertar-tabla", nombre: "Insertar una tabla", cuando: prosa, hacer: () => { ay().insertarTabla(); ventana.enfocar() } },
                 { id: "alinear-tabla", nombre: "Alinear las columnas de la tabla", atajo: "Ctrl+Alt+T", cuando: prosa, hacer: () => { if (!ay().enTablaHacer("align")) ventana.avisar("Pon el cursor dentro de una tabla.") } },
                 deTabla("tabla-fila-arriba", "Insertar fila arriba", "rowAbove", "Ctrl+Shift+Return"),
@@ -418,7 +459,25 @@ ApplicationWindow {
             cajonDerecho.open()
         else if (!derechaVista)
             alternarDerecha()
-        derecha.ver(cual)
+        derecha.verYFiltrar(cual)
+    }
+    // Un snippet o una persona, donde está el cursor.
+    function insertar(texto: string, atras: int) {
+        cajonDerecho.close()
+        if (!abierta || nota.soloLectura) {
+            fallo("Abre una nota en la que se pueda escribir.")
+            return
+        }
+        editor.forceActiveFocus()
+        vista.ayudas.insertar(texto, atras)
+    }
+    property bool paraDatos: false // la carpeta que se está eligiendo es la de los datos
+    function carpetaElegida(ruta: string) {
+        if (paraDatos)
+            boveda.datos.elegir(ruta)
+        else
+            dejarYLuego([], () => boveda.abrir(ruta))
+        paraDatos = false
     }
     function seguirEnlace(posicion: int, callado: bool) {
         const n = boveda.enlaceEn(editor.text, posicion)
@@ -501,7 +560,7 @@ ApplicationWindow {
         boveda: ventana.boveda
         rutaActual: ventana.nota.ruta
         menuAbierto: menuBoveda.visible
-        onAbrirNota: (n, linea) => ventana.abrirNota(n, linea, false)
+        onAbrirNota: (n, linea, nueva) => ventana.abrirNota(n, linea, nueva)
         onAbrirArchivo: ventana.pedirArchivo()
         onElegirBoveda: ventana.pedirBoveda()
         onPaletaPedida: paleta.open()
@@ -529,7 +588,11 @@ ApplicationWindow {
         anchors.fill: parent
         visible: ventana.hayBoveda
         boveda: ventana.boveda
-        onAbrirNota: (n, linea) => { cajonDerecho.close(); ventana.abrirNota(n, linea, false) }
+        onAbrirNota: (n, linea, nueva) => { cajonDerecho.close(); ventana.abrirNota(n, linea, nueva) }
+        onInsertarSnippet: i => { const x = ventana.boveda.snippet(i); ventana.insertar(x.texto, x.atras) }
+        onInsertarPersona: i => ventana.insertar(ventana.boveda.persona(i), 0)
+        onEditar: (tipo, i) => dlgFicha.pedir(tipo, i)
+        onAbrirArchivo: nombre => { cajonDerecho.close(); ventana.fallo(ventana.boveda.abrirDatos(nombre)) }
         onSalir: { cajonDerecho.close(); ventana.enfocar() }
         onIrALinea: linea => { cajonDerecho.close(); if (ventana.vista) ventana.vista.irALinea(linea); ventana.enfocar() }
         onBuscarEtiqueta: etiqueta => { cajonDerecho.close(); ventana.panelVisto = true; if (!ventana.ancha) cajon.open(); panel.irABuscar(etiqueta) }
@@ -541,6 +604,13 @@ ApplicationWindow {
         id: rapida
         boveda: ventana.boveda
         onAbrirNota: (n, linea, nueva) => ventana.abrirNota(n, linea, nueva)
+        onAbrirCarpeta: ruta => {
+            if (!ventana.ancha)
+                cajon.open()
+            else if (!ventana.panelVisto)
+                ventana.alternarIzquierda()
+            Qt.callLater(panel.irACarpeta, ruta)
+        }
     }
 
     Paleta { id: paleta; comandos: comandos; boveda: ventana.boveda }
@@ -592,7 +662,7 @@ ApplicationWindow {
     }
     Paneles {
         id: paneles
-        anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; top: cabecera.bottom; bottom: pie.top }
+        anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; top: cabecera.bottom; bottom: barraMovil.top }
         visible: ventana.hayBoveda
         sesion: ventana.sesion
         boveda: ventana.boveda
@@ -620,10 +690,21 @@ ApplicationWindow {
         onEnlacePulsado: posicion => ventana.seguirEnlace(posicion, true)
         onRenombrar: (ruta, nombre) => ventana.renombrarA(ruta, nombre)
     }
+    property int cuandoBarra: prefs.valor("barra", 0) // 0: en pantallas táctiles, 1: siempre, 2: nunca
+    property string botonesBarra: prefs.valor("barra-botones", "")
+    BarraMovil {
+        id: barraMovil
+        anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; bottom: pie.top }
+        comandos: ventana.ordenes
+        ids: (ventana.botonesBarra === "" ? deSiempre : ventana.botonesBarra).split(" ")
+        visible: ventana.abierta && !ventana.nota.soloLectura && !!ventana.editor && ventana.editor.activeFocus
+                 && (ventana.cuandoBarra === 1 || (ventana.cuandoBarra === 0 && tema.tactil))
+        height: visible ? implicitHeight : 0
+    }
     Rectangle { // lo que se sabe de la nota
         id: pie
         anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; bottom: parent.bottom }
-        visible: ventana.hayBoveda && ventana.abierta
+        visible: ventana.hayBoveda && ventana.abierta && !(tema.tactil && barraMovil.visible) // con el teclado abierto, sitio para la nota
         height: visible ? (tema.tactil ? 34 : 26) : 0
         color: tema.ventana
         Rectangle { width: parent.width; height: 1; color: tema.borde; opacity: 0.6 }
@@ -868,7 +949,7 @@ ApplicationWindow {
         }
         Connections {
             target: selectorQt.item
-            function onAccepted() { ventana.dejarYLuego([], () => ventana.boveda.abrirUrl(selectorQt.item.selectedFolder)) }
+            function onAccepted() { ventana.carpetaElegida(ventana.rutaDeUrl(selectorQt.item.selectedFolder)) }
         }
     }
 
@@ -999,8 +1080,172 @@ ApplicationWindow {
             onToggled: tema.claro = checked
         }
         Boton { text: "Escritura: tablas, listas y títulos…"; onClicked: { dlgAjustes.close(); dlgEscritura.open() } }
+        Boton { text: "Barra de botones…"; onClicked: { dlgAjustes.close(); dlgBarra.open() } }
+        Boton { text: "Snippets, etiquetas y personas…"; onClicked: { dlgAjustes.close(); dlgDatos.open() } }
         Boton { text: "Atajos de teclado…"; onClicked: { dlgAjustes.close(); dlgAtajos.open() } }
         botones: Boton { text: "Cerrar"; relleno: true; onClicked: dlgAjustes.close() }
+    }
+
+    Dialogo {
+        id: dlgDatos
+        titulo: "Snippets, etiquetas y personas"
+        mensaje: "Se leen de una carpeta «.doctext», la misma que usa DOCText. Se busca en la bóveda, junto al programa, en la carpeta que elijas y en este equipo: vale la primera que tenga algo.\n\nAhora: " + ventana.boveda.datos.donde + "\n" + ventana.boveda.datos.carpeta
+                 + (ventana.boveda.datos.elegida !== "" ? "\n\nCarpeta elegida: " + ventana.boveda.datos.elegida : "")
+        botones: [
+            Boton { text: "Elegir una carpeta…"; onClicked: { ventana.paraDatos = true; if (!ventana.externos.android) ventana.selector.pedirCarpeta("Elige la carpeta de los datos"); else if (ventana.externos.tienePermiso()) ventana.externos.elegirCarpeta(); else { dlgDatos.close(); dlgPermisoArchivos.open() } } },
+            Boton { visible: ventana.boveda.datos.elegida !== ""; text: "Olvidar la elegida"; onClicked: ventana.boveda.datos.elegir("") },
+            Boton { text: "Cerrar"; relleno: true; onClicked: dlgDatos.close() }
+        ]
+    }
+
+    Dialogo {
+        id: dlgBarra
+        titulo: "Barra de botones"
+        property var puestos: []
+        property var filas: []
+        function poner(lista: var) {
+            puestos = lista
+            ventana.botonesBarra = lista.join(" ")
+            prefs.poner("barra-botones", ventana.botonesBarra)
+        }
+        function repasar() { // los puestos, en su orden, y luego los demás
+            filas = puestos.concat(barraMovil.posibles.map(p => p.id).filter(i => !puestos.includes(i))).filter(i => comandos.buscar(i))
+        }
+        function mover(id: string, paso: int) {
+            const l = puestos.slice(), i = l.indexOf(id), j = i + paso
+            if (i < 0 || j < 0 || j >= l.length)
+                return
+            l[i] = l[j]
+            l[j] = id
+            poner(l)
+            const y = listaBarra.contentY
+            repasar()
+            listaBarra.contentY = y
+        }
+        onAboutToShow: { puestos = barraMovil.ids.slice(); repasar() }
+        Segmentos {
+            width: parent.width
+            opciones: [{ texto: "En el móvil" }, { texto: "Siempre" }, { texto: "Nunca" }]
+            actual: ventana.cuandoBarra
+            onElegida: n => { ventana.cuandoBarra = n; prefs.poner("barra", n) }
+        }
+        ListView {
+            id: listaBarra
+            width: parent.width
+            height: Math.min(contentHeight, ventana.height * 0.5)
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: dlgBarra.filas
+            ScrollBar.vertical: ScrollBar {}
+            delegate: Item {
+                id: filaBarra
+                required property string modelData
+                readonly property bool puesto: dlgBarra.puestos.includes(modelData)
+                width: ListView.view.width
+                height: tema.tactil ? 48 : 38
+                Interruptor {
+                    anchors { left: parent.left; right: mandos.left; verticalCenter: parent.verticalCenter }
+                    text: comandos.buscar(filaBarra.modelData).nombre
+                    checked: filaBarra.puesto
+                    onToggled: { dlgBarra.poner(checked ? dlgBarra.puestos.concat([filaBarra.modelData]) : dlgBarra.puestos.filter(i => i !== filaBarra.modelData)); checked = Qt.binding(() => filaBarra.puesto) }
+                }
+                Row {
+                    id: mandos
+                    anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                    visible: filaBarra.puesto
+                    Boton { text: "Antes"; icono: "go-up"; soloIcono: true; onClicked: dlgBarra.mover(filaBarra.modelData, -1) }
+                    Boton { text: "Después"; icono: "go-down"; soloIcono: true; onClicked: dlgBarra.mover(filaBarra.modelData, 1) }
+                }
+            }
+        }
+        botones: [
+            Boton { text: "Cerrar"; relleno: true; onClicked: dlgBarra.close() },
+            Boton { text: "Los de siempre"; onClicked: { dlgBarra.poner(barraMovil.deSiempre.split(" ")); dlgBarra.repasar() } }
+        ]
+    }
+
+    Dialogo {
+        id: dlgFicha // un snippet o una persona
+        property int tipo: 0
+        property int cual: -1
+        property bool borrando: false
+        property var campos: []
+        titulo: (tipo === 0 ? (cual < 0 ? "Nuevo snippet" : "Snippet") : cual < 0 ? "Nueva persona" : "Persona")
+        function pedir(que: int, indice: int) {
+            tipo = que
+            cual = indice
+            problema = ""
+            borrando = false
+            campos = [] // siempre campos nuevos
+            const c = ventana.boveda.datos.ficha(que, indice)
+            if (que === 0 && indice < 0 && ventana.editor)
+                c[1].valor = ventana.editor.selectedText
+            campos = c
+            open()
+        }
+        function guardar() {
+            const v = []
+            for (let i = 0; i < camposFicha.count; ++i)
+                v.push(camposFicha.itemAt(i).valor)
+            problema = ventana.boveda.datos.guardar(tipo, cual, v)
+            if (problema === "")
+                close()
+        }
+        onOpened: if (camposFicha.count > 0) camposFicha.itemAt(0).enfocar()
+        Flickable {
+            width: parent.width
+            height: Math.min(columnaFicha.height, ventana.height * 0.5)
+            contentHeight: columnaFicha.height
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar {}
+            Column {
+                id: columnaFicha
+                width: parent.width
+                spacing: 8
+                Repeater {
+                    id: camposFicha
+                    model: dlgFicha.campos
+                    Column {
+                        id: uno
+                        required property int index
+                        required property var modelData
+                        readonly property string valor: modelData.largo ? largo.text : corto.text
+                        function enfocar() { if (modelData.largo) largo.editor.forceActiveFocus(); else corto.forceActiveFocus() }
+                        width: columnaFicha.width
+                        spacing: 3
+                        Text { text: uno.modelData.nombre; font.pixelSize: 13; color: tema.tenue }
+                        Campo { id: corto; visible: !uno.modelData.largo; width: parent.width; text: uno.modelData.valor; onAccepted: dlgFicha.guardar() }
+                        CampoLargo { id: largo; visible: uno.modelData.largo; width: parent.width; text: uno.modelData.valor }
+                    }
+                }
+            }
+        }
+        Text {
+            visible: dlgFicha.tipo === 0
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: "{{cursor}} marca dónde queda el cursor al insertarlo, y {{date}} pone la fecha de hoy."
+            font.pixelSize: 13
+            color: tema.tenue
+        }
+        botones: [
+            Boton { text: "Guardar"; relleno: true; onClicked: dlgFicha.guardar() },
+            Boton {
+                visible: dlgFicha.cual >= 0
+                text: dlgFicha.borrando ? "Sí, borrar" : "Borrar"
+                onClicked: {
+                    if (!dlgFicha.borrando) {
+                        dlgFicha.borrando = true
+                        return
+                    }
+                    dlgFicha.problema = ventana.boveda.datos.borrar(dlgFicha.tipo, dlgFicha.cual)
+                    if (dlgFicha.problema === "")
+                        dlgFicha.close()
+                }
+            },
+            Boton { text: "Cancelar"; onClicked: dlgFicha.close() }
+        ]
     }
 
     Dialogo {
@@ -1166,7 +1411,8 @@ ApplicationWindow {
         closePolicy: eligiendo === "" ? Popup.CloseOnEscape : Popup.NoAutoClose
         function filtrar() {
             const q = filtroAtajos.displayText.trim()
-            filas = comandos.lista.filter(c => q === "" || ventana.boveda.puntos(q, c.nombre) >= 0)
+            filas = q === "" ? comandos.lista : comandos.lista.map(c => ({ c, n: ventana.boveda.puntos(q, c.nombre) })).filter(x => x.n >= 0).sort((a, b) => b.n - a.n).map(x => x.c)
+            listaAtajos.primera()
         }
         function tecla(e: var) {
             e.accepted = eligiendo !== ""
@@ -1197,30 +1443,36 @@ ApplicationWindow {
             comandos.enPausa = eligiendo !== ""
             if (eligiendo !== "")
                 captura.forceActiveFocus()
+            else if (visible)
+                listaAtajos.entrar()
         }
         onAboutToShow: { problema = ""; filtroAtajos.clear(); filtrar() }
+        onOpened: if (!tema.tactil) filtroAtajos.forceActiveFocus()
         onClosed: eligiendo = ""
         Item {
             id: captura
             Keys.onShortcutOverride: e => e.accepted = dlgAtajos.eligiendo !== ""
             Keys.onPressed: e => dlgAtajos.tecla(e)
         }
-        Campo { id: filtroAtajos; busca: true; width: parent.width; placeholderText: "Filtrar"; onDisplayTextChanged: dlgAtajos.filtrar() }
-        ListView {
+        Campo { id: filtroAtajos; busca: true; resultados: listaAtajos; width: parent.width; placeholderText: "Buscar una orden"; onDisplayTextChanged: dlgAtajos.filtrar(); onSalir: dlgAtajos.close() }
+        ListaBuscada {
+            id: listaAtajos
+            buscador: filtroAtajos
+            onElegidaFila: i => { dlgAtajos.problema = ""; dlgAtajos.eligiendo = dlgAtajos.filas[i].id }
             width: parent.width
             height: Math.min(contentHeight, ventana.height * 0.45)
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
             model: dlgAtajos.filas
-            ScrollBar.vertical: ScrollBar {}
-            delegate: Item {
+            delegate: Rectangle {
                 id: filaAtajo
+                required property int index
+                radius: 6
+                color: listaAtajos.senalada === index ? (listaAtajos.activeFocus ? tema.pulsado : tema.marcado) : "transparent"
                 required property var modelData
                 readonly property bool esperando: dlgAtajos.eligiendo === modelData.id
                 width: ListView.view.width
                 height: 40
                 Text {
-                    anchors { left: parent.left; right: boton.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    anchors { left: parent.left; leftMargin: 8; right: boton.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                     text: filaAtajo.modelData.nombre
                     elide: Text.ElideRight
                     font.pixelSize: 14

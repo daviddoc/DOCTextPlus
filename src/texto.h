@@ -17,3 +17,6 @@ QString leerTexto(const QString &archivo, bool *bien = nullptr);
 // Coincidencia aproximada: las letras de cada palabra, en orden. -1 si no coincide.
 // Los dos textos llegan ya pasados por sinTildes().
 int parecido(const QString &consulta, const QString &texto);
+
+// Mayúsculas y minúsculas: «mayusculas», «minusculas», «oracion» o «camel».
+QString cambiarLetras(const QString &texto, const QString &como);

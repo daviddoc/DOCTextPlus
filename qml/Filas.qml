@@ -1,24 +1,18 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// Lista de notas, resultados, etiquetas o encabezados.
-ListView {
+// Lista de notas, resultados, etiquetas, encabezados…
+ListaBuscada {
     id: lista
 
     property int notaActual: -1
-    property bool conCursor: false
-    signal elegida(string tipo, string titulo, int nota, int linea)
+    signal elegida(string tipo, string titulo, int nota, int linea, bool otra)
+    signal editar(string tipo, int linea) // un snippet o una persona
 
-    function elegirActual() {
-        if (currentItem)
-            currentItem.elegir()
-    }
-
-    clip: true
+    elegible: i => model.elegible(i)
+    onElegidaFila: (i, otra) => { const f = itemAtIndex(i); if (f) f.elegir(otra) }
+    onEditarFila: i => { const f = itemAtIndex(i); if (f && f.editable) editar(f.tipo, f.linea) }
     reuseItems: true
-    boundsBehavior: Flickable.StopAtBounds
-    highlightMoveDuration: 0
-    ScrollBar.vertical: ScrollBar {}
 
     // Si la lista cambia sola (al guardar, al llegar algo de OneDrive…), se queda por donde iba.
     property real previo: 0
@@ -28,6 +22,12 @@ ListView {
         function onCambio() {
             lista.forceLayout()
             lista.contentY = Math.max(lista.originY, Math.min(lista.previo, lista.originY + lista.contentHeight - lista.height))
+            if (!lista.activeFocus)
+                lista.marcada = Math.max(0, lista.siguiente(0, 1))
+            else if (lista.siguiente(0, 1) < 0)
+                lista.volver()
+            else
+                lista.marcada = Math.max(lista.siguiente(Math.min(lista.marcada, lista.count - 1), -1), lista.siguiente(0, 1))
         }
     }
 
@@ -43,26 +43,28 @@ ListView {
         required property int sangria
 
         readonly property bool pulsable: tipo !== "seccion" && tipo !== "aviso" && tipo !== "rota"
-        readonly property bool dosLineas: tipo === "nota" && detalle !== ""
+        readonly property bool dosLineas: (tipo === "nota" || tipo === "carpeta" || tipo === "snippet" || tipo === "persona") && detalle !== ""
+        readonly property bool editable: tipo === "snippet" || tipo === "persona"
 
-        function elegir() {
+        function elegir(otra: bool) {
             if (pulsable)
-                lista.elegida(tipo, titulo, nota, linea)
+                lista.elegida(tipo, titulo, nota, linea, otra)
         }
 
         width: lista.width
         height: (tipo === "linea" ? 26 : tipo === "seccion" ? 36 : dosLineas ? 44 : 30) + (tema.tactil ? 10 : 0)
         radius: 6
         color: raton.pressed && pulsable ? tema.borde
-             : (lista.conCursor && ListView.isCurrentItem) ? tema.marcado
+             : lista.senalada === index ? (lista.activeFocus ? tema.pulsado : tema.marcado)
              : (tipo === "nota" && nota === lista.notaActual) ? tema.marcado
              : raton.containsMouse && pulsable ? tema.sobre : "transparent"
 
+        Icono { id: dibujo; visible: fila.tipo === "carpeta"; x: 12; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 16; nombre: "folder"; color: tema.tenue }
         Text {
             id: texto
-            x: 14 + Math.min(fila.sangria, 5) * 14
+            x: (dibujo.visible ? 36 : 14) + Math.min(fila.sangria, 5) * 14
             y: fila.dosLineas ? 5 : (fila.height - height) / 2
-            width: fila.width - x - 14 - (cuenta.visible ? cuenta.width + 8 : 0)
+            width: fila.width - x - 14 - (cuenta.visible ? cuenta.width + 8 : 0) - (lapiz.visible ? lapiz.width : 0)
             text: fila.tipo === "linea" ? fila.titulo.replace(/\uE000/g, tema.enlace) : fila.titulo
             textFormat: fila.tipo === "linea" ? Text.StyledText : Text.PlainText
             elide: Text.ElideRight
@@ -100,10 +102,20 @@ ListView {
             id: raton
             anchors.fill: parent
             hoverEnabled: true
-            onClicked: {
-                lista.currentIndex = fila.index
-                fila.elegir()
+            onClicked: e => {
+                if (fila.pulsable)
+                    lista.marcada = fila.index
+                fila.elegir((e.modifiers & Qt.ControlModifier) !== 0)
             }
+        }
+        Boton {
+            id: lapiz
+            visible: fila.editable && (tema.tactil || raton.containsMouse || hovered || (lista.activeFocus && lista.senalada === fila.index))
+            anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+            text: "Editar (F2)"
+            icono: "document-edit"
+            soloIcono: true
+            onClicked: lista.editar(fila.tipo, fila.linea)
         }
     }
 }

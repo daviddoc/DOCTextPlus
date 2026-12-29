@@ -7,6 +7,7 @@
 #include "tema.h"
 
 #include <QClipboard>
+#include <QDate>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -51,13 +52,14 @@ import ")" + QUrl::fromLocalFile(QML).toEncoded() + R"("
 Item {
     id: raiz
     required property var sesion
+    required property var boveda
     property var opciones: ({ sangria: "2", nivel: "final", guias: true, listas: true, flechas: true })
     width: 700; height: 600
     Repeater { model: raiz.sesion.vistas
-        Vista { width: 700; height: 600; sesion: raiz.sesion; opciones: raiz.opciones; visible: vista.grupo !== null; z: vista.grupo && vista.grupo.enfocado ? 1 : 0 }
+        Vista { width: 700; height: 600; sesion: raiz.sesion; boveda: raiz.boveda; opciones: raiz.opciones; visible: vista.grupo !== null; z: vista.grupo && vista.grupo.enfocado ? 1 : 0 }
     }
 })", QUrl::fromLocalFile(QML "/prueba.qml"));
-        raiz.reset(qobject_cast<QQuickItem *>(c.createWithInitialProperties({{"sesion", QVariant::fromValue(&sesion)}})));
+        raiz.reset(qobject_cast<QQuickItem *>(c.createWithInitialProperties({{"sesion", QVariant::fromValue(&sesion)}, {"boveda", QVariant::fromValue(&boveda)}})));
         if (!raiz) {
             std::printf("%s\n", qPrintable(c.errorString()));
             std::exit(1);
@@ -342,6 +344,144 @@ int main(int argc, char *argv[])
         VER(s.con().endsWith(QStringLiteral("1. a\n2. \u2503\n3. b")) && s.margen(5) > 20);
         s.sesion.cerrar(s.sesion.activa());
         QTest::qWait(20);
+    }
+    { // Dar formato
+        s.nota("uno dos\ntres");
+        QMetaObject::invokeMethod(s.ed(), "select", Q_ARG(int, 4), Q_ARG(int, 7));
+        s.ay()->formato("negrita");
+        VER(s.texto() == "uno **dos**\ntres" && s.elegido() == "dos");
+        s.ay()->formato("negrita");
+        VER(s.texto() == "uno dos\ntres" && s.elegido() == "dos");
+        s.ay()->formato("mayusculas");
+        VER(s.texto() == "uno DOS\ntres");
+        s.en(2);
+        s.ay()->formato("titulo2");
+        VER(s.con() == QStringLiteral("## un\u2503o DOS\ntres"));
+        s.ay()->formato("titulo2");
+        s.ay()->formato("casilla");
+        VER(s.con() == QStringLiteral("- [ ] un\u2503o DOS\ntres"));
+        s.ay()->formato("casilla");
+        VER(s.texto() == "- [x] uno DOS\ntres");
+        s.ay()->formato("vinetas");
+        VER(s.texto() == "- uno DOS\ntres");
+        s.ay()->formato("numerada");
+        VER(s.texto() == "1. uno DOS\ntres");
+        s.ay()->formato("numerada");
+        s.ay()->formato("cita");
+        VER(s.con() == QStringLiteral("> un\u2503o DOS\ntres"));
+        s.ay()->formato("duplicar-linea");
+        VER(s.con() == QStringLiteral("> uno DOS\n> un\u2503o DOS\ntres"));
+        s.ay()->formato("borrar-linea");
+        s.ay()->formato("borrar-linea");
+        VER(s.con() == QStringLiteral("> uno DOS\u2503"));
+        for (int i = 0; i < 40; ++i)
+            s.deshacer();
+        VER(s.texto() == "uno dos\ntres");
+    }
+    { // Lo que se ofrece al escribir
+        QDir(caja.path()).mkpath(".doctext");
+        const auto pon = [&](const char *n, const char *t) { QFile f(caja.filePath(QString(".doctext/") + n)); if (f.open(QIODevice::WriteOnly)) f.write(t); };
+        pon("etiquetas.md", "- #Huerto·cur\n- #hoja\n");
+        pon("snippets.md", "# Snippets\n\nnota mía\n\n## Acta\n\n```\n# Acta {{date}}\n- {{cursor}}\nfin\n```\n\n## Firma\n\n```\nUn saludo\n```\n");
+        pon("personas.md", "| Nombre | Centro |\n| --- | --- |\n| Ana Ruiz | CEIP Uno |\n| Ana Ruiz | IES Dos |\n| Óscar Gil | |\n");
+        s.boveda.refrescar();
+        VER(s.boveda.datos()->snippets().size() == 2 && s.boveda.datos()->escribible() && s.boveda.datos()->donde().contains(QString::fromUtf8("bóveda")));
+        const auto ofrece = [&] { return s.ay()->sugiriendo() ? s.ay()->sugerencias()->filas().value(s.ay()->marcada()).titulo : QString(); };
+        s.nota("ver ");
+        s.en(4);
+        s.e("#hue");
+        VER(ofrece() == QString::fromUtf8("#Huerto·cur"));
+        s.t(Qt::Key_Return);
+        VER(s.texto() == QString::fromUtf8("ver #Huerto·cur") && !s.ay()->sugiriendo());
+        s.deshacer();
+        VER(s.texto().startsWith("ver"));
+        s.nota("");
+        s.e("con @ana");
+        VER(ofrece() == "@Ana Ruiz" && s.ay()->sugerencias()->cuantas() == 2);
+        s.t(Qt::Key_Down);
+        s.t(Qt::Key_Down);
+        s.t(Qt::Key_Tab);
+        VER(s.texto() == "con @Ana Ruiz (IES Dos)");
+        s.e(" y @oscg");
+        VER(ofrece() == QString::fromUtf8("@Óscar Gil"));
+        s.t(Qt::Key_Escape);
+        VER(!s.ay()->sugiriendo());
+        s.e("i");
+        VER(!s.ay()->sugiriendo()); // con Esc no vuelve para lo mismo
+        s.e(" @hoy");
+        s.t(Qt::Key_Return);
+        VER(s.texto().endsWith("@oscgi " + QDate::currentDate().toString(Qt::ISODate)));
+        s.nota("");
+        s.e("/ac");
+        VER(ofrece() == "Acta");
+        s.t(Qt::Key_Return);
+        VER(s.con() == "# Acta " + QDate::currentDate().toString(Qt::ISODate) + QStringLiteral("\n- \u2503\nfin"));
+        s.nota("");
+        s.e("/enc");
+        VER(ofrece() == "Encabezado 1");
+        s.t(Qt::Key_Down);
+        s.t(Qt::Key_Return);
+        s.e("x");
+        VER(s.texto() == "## x");
+        s.nota("");
+        s.e("/tabl");
+        s.t(Qt::Key_Return);
+        VER(s.texto().startsWith("| Columna 1") && s.elegido() == "Columna 1");
+        s.deshacer();
+        VER(!s.texto().contains("Columna"));
+        s.nota("a /usr y 1/2 ");
+        s.en(13);
+        s.e("http://x/y");
+        VER(!s.ay()->sugiriendo());
+        s.nota("");
+        s.e("@avi");
+        s.t(Qt::Key_Return);
+        VER(s.con() == QStringLiteral("> [!warning] Aviso\n> \u2503"));
+        s.nota("# Uno\n\n");
+        s.en(7);
+        s.e("[[n1");
+        VER(ofrece() == "n1" || ofrece().startsWith("n1"));
+        s.t(Qt::Key_Return);
+        VER(s.texto().startsWith("# Uno\n\n[[n1") && s.texto().endsWith("]]") && s.cursor() == s.texto().size());
+        s.e(" [[#u");
+        VER(ofrece() == "Uno");
+        s.t(Qt::Key_Return);
+        VER(s.texto().endsWith("]] [[#Uno]]"));
+        s.nota("```\n\n```");
+        s.en(4);
+        s.e("#hue");
+        VER(!s.ay()->sugiriendo());
+        s.nota("");
+        s.ay()->formato("wikilink");
+        VER(s.con() == QStringLiteral("[[\u2503]]") && s.ay()->sugiriendo());
+        s.t(Qt::Key_Down);
+        s.t(Qt::Key_Return);
+        VER(s.texto().count("]]") == 1 && s.cursor() == s.texto().size());
+
+        // Cambiar los datos sin tocar lo demás de sus archivos.
+        const auto lee = [&](const char *n) { QFile f(caja.filePath(QString(".doctext/") + n)); return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString(); };
+        Datos *d = s.boveda.datos();
+        VER(d->guardar(Datos::Snippets, 0, {"Acta nueva", "con ```\nbloque"}).isEmpty() && d->snippets().size() == 2 && d->snippets()[0].texto == "con ```\nbloque" && d->snippets()[1].nombre == "Firma");
+        VER(lee("snippets.md").startsWith(QString::fromUtf8("# Snippets\n\nnota mía\n\n## Acta nueva\n\n````\ncon")));
+        VER(d->guardar(Datos::Snippets, -1, {"Tres", "3"}).isEmpty() && d->snippets().size() == 3);
+        VER(d->borrar(Datos::Snippets, 1).isEmpty() && d->snippets().size() == 2 && d->snippets()[1].texto == "3");
+        VER(!d->guardar(Datos::Snippets, -1, {" ", "3"}).isEmpty());
+        VER(d->guardar(Datos::Personas, 2, {QString::fromUtf8("Óscar Gil"), "A|B"}).isEmpty() && d->personas().filas[2][1] == "A|B");
+        pon("personas.md", "| Nombre |\n| --- |\n| Otra |\n"); // cambia fuera entre medias
+        VER(!d->guardar(Datos::Personas, -1, {"Nueva"}).isEmpty() && d->personas().filas.size() == 1 && lee("personas.md").contains("Otra"));
+        VER(d->guardar(Datos::Personas, -1, {"Nueva"}).isEmpty() && d->personas().filas.size() == 2);
+        s.boveda.permitirEscribir(false);
+        VER(!d->escribible() && !d->guardar(Datos::Personas, -1, {"No"}).isEmpty());
+        s.boveda.permitirEscribir(true);
+        // Carpetas con «/»
+        QDir(caja.path()).mkpath("Proyectos/Huerto escolar");
+        QDir(caja.path()).mkpath("Actas");
+        s.boveda.refrescar();
+        VER(QTest::qWaitFor([&] { s.boveda.filtrarRapida("hues/"); return s.boveda.rapida()->cuantas() == 1; }, 3000));
+        VER(s.boveda.carpetaRapida(0) == "Proyectos/Huerto escolar");
+        s.boveda.filtrarRapida("/");
+        VER(s.boveda.rapida()->cuantas() == 3);
+        QFile::remove(caja.filePath(".doctext/etiquetas.md"));
     }
     if (Ayudas::puedePlegar()) {
         s.nota("# Uno\n\ntexto\n\n## Dos\n- a\n  - b\n  - c\n\n# Tres\n\n" + T);

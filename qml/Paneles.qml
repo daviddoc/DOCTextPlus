@@ -101,6 +101,7 @@ Item {
             numerar: paneles.numerar && paneles.ancha
             opciones: paneles.opciones
             comandos: paneles.comandos
+            boveda: paneles.boveda
             editable: paneles.boveda.escribible && !documento.soloLectura && !documento.externa
             onMenuPedido: paneles.menuTexto()
             onEnlacePulsado: posicion => paneles.enlacePulsado(posicion)

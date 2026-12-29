@@ -21,8 +21,7 @@ Popup {
         const antes = f.filter(x => x.r >= 0).sort((a, b) => a.r - b.r)
         cuantasRecientes = antes.length
         filas = antes.concat(f.filter(x => x.r < 0)).map(x => x.c)
-        lista.currentIndex = 0
-        lista.positionViewAtBeginning()
+        lista.primera()
     }
     function hacer(c: var) {
         close()
@@ -52,19 +51,15 @@ Popup {
             width: parent.width
             placeholderText: "Qué quieres hacer…"
             onDisplayTextChanged: paleta.filtrar()
-            onAccepted: paleta.hacer(paleta.filas[lista.currentIndex])
-            Keys.onDownPressed: lista.incrementCurrentIndex()
-            Keys.onUpPressed: lista.decrementCurrentIndex()
+            resultados: lista
         }
-        ListView {
+        ListaBuscada {
             id: lista
+            buscador: campo
+            onElegidaFila: i => paleta.hacer(paleta.filas[i])
             width: parent.width
             height: parent.height - campo.height - parent.spacing
-            clip: true
             model: paleta.filas
-            highlightMoveDuration: 0
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar {}
             delegate: Rectangle {
                 id: fila
                 required property int index
@@ -72,7 +67,7 @@ Popup {
                 width: ListView.view.width
                 height: tema.tactil ? 44 : 34
                 radius: 6
-                color: ListView.isCurrentItem ? tema.marcado : raton.containsMouse ? tema.sobre : "transparent"
+                color: lista.marcada === index ? (lista.activeFocus ? tema.pulsado : tema.marcado) : raton.containsMouse ? tema.sobre : "transparent"
                 Rectangle { // hasta aquí, lo reciente
                     visible: fila.index === paleta.cuantasRecientes - 1 && paleta.filas.length > paleta.cuantasRecientes
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }

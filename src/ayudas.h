@@ -1,7 +1,10 @@
 #pragma once
 
+#include "boveda.h"
 #include "editor.h"
+#include "lista.h"
 #include "listas.h"
+#include "sugerir.h"
 #include "tablas.h"
 
 #include <QPointer>
@@ -9,6 +12,8 @@
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QVariantList>
+
+
 
 // Lo que ayuda a escribir Markdown en un editor: tablas que se alinean, listas que siguen y se numeran solas,
 // plegado y dibujos de fondo (guías, llamadas). Hay uno por editor en pantalla.
@@ -18,6 +23,7 @@ class Ayudas : public QQuickItem
     Q_OBJECT
     Q_PROPERTY(QQuickItem *editor MEMBER m_editor)
     Q_PROPERTY(Editor *documento MEMBER m_nota)
+    Q_PROPERTY(Boveda *fuente MEMBER m_fuente) // de donde salen las notas, etiquetas, personas y snippets
     Q_PROPERTY(bool guias MEMBER m_guias NOTIFY cambioAjustes)
     Q_PROPERTY(bool numerar MEMBER m_numerar NOTIFY cambioAjustes)     // las listas numeradas, solas
     Q_PROPERTY(QString sangria MEMBER m_sangria NOTIFY cambioAjustes)  // "2", "4" o "tab"
@@ -35,6 +41,10 @@ class Ayudas : public QQuickItem
     Q_PROPERTY(bool filtrando MEMBER m_filtrando) // se está escribiendo el filtro
     Q_PROPERTY(QString cuentaFiltro READ cuentaFiltro NOTIFY cambioFiltro)
     Q_PROPERTY(QVariantList marcas READ marcas NOTIFY cambioMarcas) // [{ texto, x, y, alto, linea, plegado }]
+    Q_PROPERTY(bool sugiriendo READ sugiriendo NOTIFY cambioSugerencias)
+    Q_PROPERTY(Lista *sugerencias READ sugerencias CONSTANT)
+    Q_PROPERTY(int marcada READ marcada NOTIFY cambioSugerencias)
+    Q_PROPERTY(QRectF lugar READ lugar NOTIFY cambioSugerencias) // la letra desde la que se sugiere
 
 public:
     explicit Ayudas(QQuickItem *padre = nullptr);
@@ -65,6 +75,18 @@ public:
     Q_INVOKABLE bool plegar(int linea = -1); // o desplegar; sin línea, por el cursor
     Q_INVOKABLE void plegarTodo(bool si);
     Q_INVOKABLE bool hayTabla(int posicion) const;
+    // negrita, cursiva, tachado, resaltar, codigo, titulo1…, casilla, vinetas, numerada, cita, enlace…
+    Q_INVOKABLE bool formato(const QString &orden);
+    Q_INVOKABLE void insertar(const QString &texto, int atras = 0); // en lugar de la selección
+    Q_INVOKABLE void deshacer(bool rehacer = false);
+    Q_INVOKABLE void moverCursor(int paso);
+    bool sugiriendo() const { return m_sugiriendo; }
+    Lista *sugerencias() { return &m_sugerencias; }
+    int marcada() const { return m_marcada; }
+    QRectF lugar() const { return m_lugar; }
+    Q_INVOKABLE void mirarSugerencias(bool pedido = true);
+    Q_INVOKABLE void elegirSugerencia(int cual);
+    Q_INVOKABLE void cerrarSugerencias();
     void alinearYa(); // sin esperar a salir de la celda
 
     // Para quien dibuja el margen.
@@ -80,6 +102,7 @@ signals:
     void cambioFiltro();
     void cambioMarcas();
     void cambioPliegues();
+    void cambioSugerencias();
 
 protected:
     void componentComplete() override;
@@ -90,6 +113,7 @@ protected:
 private slots:
     void alMoverCursor();
     void alComponer();
+    void alComponerPalabra();
 
 private:
     struct Trazo {
@@ -124,6 +148,12 @@ private:
     void mirarTabla();
     bool intro(bool dentro);
     bool tabular(bool atras);
+    void cambiarLineas(const QList<listas::Cambio> &cambios);
+    void poner(int desde, int hasta, const QString &texto, int atras);
+    void envolver(const QString &marca);
+    static bool enCodigoLinea(const QTextBlock &b);
+    void moverSugerencia(int a);
+    bool teclaDeSugerencias(int tecla);
 
     QPointer<QQuickItem> m_editor;
     QPointer<Editor> m_nota;
@@ -147,6 +177,14 @@ private:
     bool m_filtrando = false;
     QTextCursor m_filtroEn;
     int m_vistas = 0, m_total = 0;
+
+    QPointer<Boveda> m_fuente;
+    Lista m_sugerencias;
+    QList<Sugerencia> m_elegibles;
+    bool m_sugiriendo = false, m_junto = false;
+    bool m_tecleado = false; // el cambio viene de escribir
+    int m_marcada = 0, m_sugDesde = -1, m_callado = -1;
+    QRectF m_lugar;
 
     QRectF m_tabla;
     bool m_tapa = false;

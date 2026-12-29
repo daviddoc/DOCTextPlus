@@ -508,3 +508,9 @@ QList<Resultado> Indice::buscar(const QString &consulta, const QHash<int, QStrin
     });
     return salida;
 }
+
+QString Indice::textoEnlace(int nota) const
+{
+    const QString &ruta = notas[nota].ruta, nombre = nombreDeNota(ruta), carpeta = carpetaDe(ruta);
+    return m_nombres.unico(nombre) || carpeta.isEmpty() ? nombre : carpeta + QLatin1Char('/') + nombre;
+}

@@ -1,10 +1,11 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 // Varias opciones en una barra; una está elegida.
 Rectangle {
     id: barra
-    property var opciones: [] // [{ texto, icono }]
+    property var opciones: [] // [{ texto, icono, solo }]; «solo»: el texto, en un letrero
     property int actual: 0
     signal elegida(int cual)
 
@@ -38,6 +39,7 @@ Rectangle {
                         color: opcion.esta ? tema.texto : tema.tenue
                     }
                     Text {
+                        visible: !opcion.modelData.solo
                         text: opcion.modelData.texto
                         width: Math.min(implicitWidth, opcion.width - 8 - (opcion.modelData.icono ? 22 : 0))
                         elide: Text.ElideRight
@@ -46,6 +48,9 @@ Rectangle {
                         color: opcion.esta ? tema.texto : tema.tenue
                     }
                 }
+                ToolTip.visible: !!modelData.solo && raton.containsMouse
+                ToolTip.delay: 500
+                ToolTip.text: modelData.texto
                 MouseArea { id: raton; anchors.fill: parent; hoverEnabled: true; onClicked: barra.elegida(opcion.index) }
             }
         }

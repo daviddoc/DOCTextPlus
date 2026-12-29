@@ -8,9 +8,9 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 
 1. **Guardar sin riesgo** (hecha).
 2. **Uso diario en escritorio** (en curso): pestañas, árbol de carpetas, paleta de comandos, atajos, panel derecho y paneles divididos, hechos; faltan lectura y buscar y reemplazar.
-3. **Escribir** (en curso): tablas, listas, títulos, llamadas y plegado, hechos; faltan snippets, personas, etiquetas y autocompletado, con la carpeta `.doctext`.
+3. **Escribir** (casi): tablas, listas, títulos, llamadas, plegado, snippets, personas, etiquetas y autocompletado, hechos; falta renombrar etiquetas en todas las notas.
 4. **Agenda y Procesos.**
-5. **Android** (primera versión hecha): archivos sueltos de otras apps y bóveda en una carpeta del dispositivo. Falta la barra de botones sobre el teclado.
+5. **Android** (primera versión hecha): archivos sueltos de otras apps y bóveda en una carpeta del dispositivo. También la barra de botones sobre el teclado.
 6. **El resto**: PDF, audio, exportar, tarjetas, temas y actualizaciones.
 
 ## Cómo cuida las notas
@@ -27,6 +27,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 - `./doctextplus [carpeta]`, o elegir la carpeta al abrir. Recuerda la última.
 - **Ctrl+P**: todas las órdenes. Los atajos se cambian en Ajustes; de entrada son los de DOCText.
 - **Ctrl+O**: abrir una nota escribiendo unas letras; con Ctrl+Intro, en otra pestaña.
+  Con una barra al final (`actas/`) busca solo carpetas, e Intro la abre en el árbol.
 - **Ctrl+S**: guardar. **Ctrl+N**: nota nueva. **F2**: renombrar o mover.
 - **Ctrl+W**, **Ctrl+Mayús+T**, **Ctrl+Tab**: cerrar, reabrir y cambiar de pestaña. **Ctrl+Alt+←/→**: atrás y adelante.
 - En el árbol, con ratón: arrastrar para mover, botón derecho para lo demás, y Ctrl+clic o botón central para abrir en otra pestaña.
@@ -35,6 +36,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 - **Alt+Z**: partir o no las líneas largas. Clic en un número de línea: seleccionarla.
 - El título de arriba es el nombre del archivo: al cambiarlo se renombra.
 - **Ctrl+Mayús+F**: buscar en todas. Vale `"frase exacta"`, `#etiqueta` y `ruta:carpeta`.
+- **Todos los buscadores** (paleta, notas, enlaces, esquema, etiquetas, snippets, personas y atajos) van igual: buscan al escribir, aunque falten letras. Intro elige el primero y ↓ baja a los resultados; allí, flechas, Inicio, Fin, RePág y AvPág, Intro para elegir, y Esc (o ↑ en el primero) para volver a lo escrito.
 - **Ctrl+clic** en un enlace `[[ ]]`: abrir esa nota.
 
 ## Escribir
@@ -44,6 +46,10 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 - **Listas**: Intro sigue la lista y en un elemento vacío sube un nivel. Tab y Mayús+Tab mueven el elemento con sus hijos, y **Alt+↑/↓** lo cambia de sitio. Las numeradas se numeran solas. **Mayús+Intro**: otra línea en el mismo elemento.
 - **Plegar** títulos y listas: flechas del margen o **Ctrl+Alt+[**. Hace falta Qt 6.11 o posterior; con uno más antiguo no aparece, ni tampoco el filtro de tablas.
 - En Ajustes → Escritura: nivel de los títulos (H1, H2…) a la izquierda o al final, qué pone Tab, numeración y guías de las listas.
+
+- Al escribir **`[[`**, **`#`**, **`@`** o **`/`** se ofrecen notas y sus títulos, etiquetas, personas y fechas («mañana», «en 3 semanas»), y bloques y snippets. Flechas, e Intro o Tab para elegir; Esc lo quita. **Ctrl+Espacio** lo pide.
+- **Snippets, etiquetas base y personas** salen de la carpeta `.doctext`, con los archivos de DOCText (`snippets.md`, `etiquetas.md`, `personas.md` o `personas.csv`). Se cambian desde el panel derecho (F2 o el lápiz) o abriendo el archivo.
+- **Barra de botones** encima del teclado del móvil. En Ajustes se eligen los botones y su orden, o que salga también en el ordenador.
 
 ## Archivos de fuera de la bóveda
 

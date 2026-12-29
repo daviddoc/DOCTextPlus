@@ -1,4 +1,5 @@
 #include "ayudas.h"
+#include "boveda.h"
 #include "texto.h"
 
 #include <QAbstractTextDocumentLayout>
@@ -13,6 +14,8 @@
 #include <QSGRectangleNode>
 #include <QTextLayout>
 #include <QVersionNumber>
+
+#include <utility>
 
 namespace {
 
@@ -91,6 +94,7 @@ void Ayudas::componentComplete()
     });
     connect(m_editor, SIGNAL(cursorPositionChanged()), this, SLOT(alMoverCursor()));
     connect(m_editor, SIGNAL(inputMethodComposingChanged()), this, SLOT(alComponer()));
+    connect(m_editor, SIGNAL(preeditTextChanged()), this, SLOT(alComponerPalabra()));
 }
 
 void Ayudas::ponerDesde(double y)
@@ -134,12 +138,26 @@ void Ayudas::cambiar(int desde, int hasta, const QString &nuevo, bool junto)
     QTextDocument *d = principal();
     if (!d)
         return;
-    const auto hacer = [&] { cambiarTrozo(d, desde, hasta, nuevo, junto); };
-    junto ? m_nota->completar(hacer) : hacer();
+    const auto hacer = [&] { cambiarTrozo(d, desde, hasta, nuevo, junto || m_junto); };
+    junto || m_junto ? m_nota->completar(hacer) : hacer();
+}
+
+bool Ayudas::enCodigoLinea(const QTextBlock &b) { return enCodigo(b); }
+
+void Ayudas::alComponerPalabra()
+{
+    if (componiendo() && !m_pendiente)
+        mirarSugerencias(false);
 }
 
 void Ayudas::aplicar(const QList<listas::Cambio> &cambios, bool junto)
 {
+    if (junto && m_junto && m_nota) {
+        m_junto = false;
+        m_nota->completar([&] { aplicar(cambios, true); });
+        m_junto = true;
+        return;
+    }
     QTextDocument *d = principal();
     if (!d || cambios.isEmpty())
         return;
@@ -234,6 +252,10 @@ void Ayudas::tras()
     mirarTabla();
     m_hechoHasta = -1;
     polish();
+    if (const bool tecleado = std::exchange(m_tecleado, false); tecleado && escrito)
+        mirarSugerencias(false);
+    else if (m_sugiriendo)
+        cerrarSugerencias();
 }
 
 void Ayudas::alComponer()
@@ -347,6 +369,8 @@ void Ayudas::alMoverCursor()
 {
     if (!m_doc || m_pendiente || m_propio)
         return; // se ha movido por escribir
+    if (!componiendo())
+        cerrarSugerencias();
     if (m_hayOcultos)
         verTodoLoDelCursor();
     alinearAlSalir(false);
@@ -634,7 +658,11 @@ bool Ayudas::eventFilter(QObject *quien, QEvent *evento)
             QMetaObject::invokeMethod(this, [this] { alinearAlSalir(false); }, Qt::QueuedConnection);
         }
         break;
+    case QEvent::InputMethod:
+        m_tecleado = true;
+        break;
     case QEvent::FocusOut:
+        cerrarSugerencias();
         if (const auto r = static_cast<QFocusEvent *>(evento)->reason(); r != Qt::PopupFocusReason && !m_filtrando) {
             m_pulsado = false;
             QMetaObject::invokeMethod(this, [this] {
@@ -647,9 +675,11 @@ bool Ayudas::eventFilter(QObject *quien, QEvent *evento)
         auto *t = static_cast<QKeyEvent *>(evento);
         if (!m_doc || !m_nota || m_nota->soloLectura() || componiendo())
             break;
-        if (const bool deshacer = t->matches(QKeySequence::Undo); deshacer || t->matches(QKeySequence::Redo)) {
-            if (const int donde = m_nota->deshacer(!deshacer); donde >= 0)
-                elegir(donde, donde);
+        if (m_sugiriendo && !(t->modifiers() & ~Qt::KeypadModifier) && teclaDeSugerencias(t->key()))
+            return true;
+        m_tecleado = (!t->text().isEmpty() && t->text().at(0).isPrint()) || (m_sugiriendo && t->key() == Qt::Key_Backspace);
+        if (const bool atras = t->matches(QKeySequence::Undo); atras || t->matches(QKeySequence::Redo)) {
+            deshacer(!atras);
             return true;
         }
         if (t->matches(QKeySequence::Paste)) {
@@ -686,7 +716,7 @@ void Ayudas::sangrar(bool dentro)
     if (!editable())
         return;
     tras();
-    const int a = desdeSel(), b = hastaSel(), c = cursor();
+    const int a = desdeSel(), b = hastaSel();
     const int la = m_doc->findBlock(a).blockNumber();
     int lb = m_doc->findBlock(b).blockNumber();
     if (lb > la && inicio(lb) == b)
@@ -716,21 +746,7 @@ void Ayudas::sangrar(bool dentro)
                 cambios.append({n, 0, quitar, QString()});
         }
     }
-    if (cambios.isEmpty())
-        return;
-    // Cada extremo de la selección sigue junto a la misma letra.
-    const auto sitio = [&](int p) {
-        const QTextBlock x = m_doc->findBlock(p);
-        return std::pair<int, int>(x.blockNumber(), x.length() - 1 - (p - x.position())); // contando desde el final
-    };
-    const auto pa = sitio(a), pb = sitio(b);
-    aplicar(cambios, false);
-    const auto donde = [&](std::pair<int, int> s) {
-        const QTextBlock x = m_doc->findBlockByNumber(s.first);
-        return x.position() + qMax(0, x.length() - 1 - s.second);
-    };
-    c == a ? elegir(donde(pb), donde(pa)) : elegir(donde(pa), donde(pb));
-    tras();
+    cambiarLineas(cambios);
 }
 
 bool Ayudas::intro(bool dentro)

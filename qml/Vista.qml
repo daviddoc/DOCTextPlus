@@ -13,6 +13,7 @@ Item {
     property bool numerar: true
     property var opciones: null  // las de escribir: { sangria, nivel, guias, listas, flechas }
     property var comandos: null
+    property var boveda: null
     property bool editable: true // se puede renombrar desde el título
     readonly property alias texto: editor
     readonly property alias linea: numeros.linea
@@ -182,6 +183,7 @@ Item {
             height: editor.height
             editor: raiz.texto
             documento: raiz.documento
+            fuente: raiz.boveda
             desde: carril.contentY - editor.y
             alto: carril.height
             sangria: raiz.opciones ? raiz.opciones.sangria : "2"
@@ -258,7 +260,7 @@ Item {
         ayudas: raiz.ayudas
         comandos: raiz.comandos
         tope: raiz.width - margen.width - 12
-        visible: ayudas.enTabla && raiz.comandos !== null && (editor.activeFocus || filtro || ratonEncima || menuVisto)
+        visible: ayudas.enTabla && !ayudas.sugiriendo && raiz.comandos !== null && (editor.activeFocus || filtro || ratonEncima || menuVisto)
         x: margen.width + Math.max(4, Math.min(editor.leftPadding - carril.contentX, raiz.width - margen.width - width - 8))
         y: {
             const alli = editor.y - carril.contentY + ayudas.tabla.y
@@ -269,5 +271,15 @@ Item {
         // Si tapa texto de la nota, casi transparente hasta que se acerca el ratón.
         opacity: tema.tactil || menuVisto || filtro || ratonEncima || (!ayudas.tapa && y > 4) ? 1 : 0.35
         onHecho: editor.forceActiveFocus()
+    }
+
+    Sugeridas {
+        ayudas: raiz.ayudas
+        visible: raiz.ayudas.sugiriendo
+        readonly property real linea: editor.y - carril.contentY + raiz.ayudas.lugar.y
+        readonly property bool debajo: linea + raiz.ayudas.lugar.height + height + 6 <= raiz.height || linea < raiz.height / 2
+        x: Math.max(8, Math.min(margen.width + raiz.ayudas.lugar.x - carril.contentX - 10, raiz.width - width - 8))
+        y: debajo ? linea + raiz.ayudas.lugar.height + 4 : linea - height - 4
+        z: 5
     }
 }

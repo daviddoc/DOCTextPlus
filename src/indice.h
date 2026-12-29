@@ -98,6 +98,7 @@ public:
 
     int numeroDe(const QString &ruta) const { return m_numero.value(ruta, -1); }
     QStringList rutas() const;
+    QString textoEnlace(int nota) const; // cómo se escribe un enlace a ella: el nombre, o la ruta si hay otra que se llama igual
 
 private:
     void anadir(Nota nota, const QStringList &etiquetasEscritas);

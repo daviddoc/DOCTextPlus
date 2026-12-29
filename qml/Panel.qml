@@ -10,7 +10,7 @@ Rectangle {
     property string rutaActual: ""
     property int pestana: 0
     readonly property alias arbol: arbol
-    signal abrirNota(int nota, int linea)
+    signal abrirNota(int nota, int linea, bool nueva)
     signal abrirArchivo()
     signal crear(bool carpeta)
     property bool menuAbierto: false
@@ -25,18 +25,28 @@ Rectangle {
         arbol.mostrar(arbol.marcada)
     }
 
+    // Una carpeta, abierta y a la vista, con el teclado en ella.
+    function irACarpeta(ruta: string) {
+        pestana = 0
+        boveda.arbol.mostrar(ruta)
+        boveda.arbol.desplegar(ruta)
+        arbol.senalar(ruta)
+        arbol.forceActiveFocus()
+    }
+
     function irABuscar(texto: string) {
         pestana = 1
         if (texto !== "") {
-            buscador.text = texto
+            escrito.text = texto
             espera.stop()
             lanzar()
         }
-        buscador.forceActiveFocus()
-        buscador.selectAll()
+        escrito.forceActiveFocus()
+        escrito.selectAll()
     }
 
-    function lanzar() { boveda.buscar(buscador.text) }
+    property bool alLlegar: false // se ha pulsado Intro antes de que haya resultados
+    function lanzar() { boveda.buscar(escrito.displayText) }
 
     color: tema.ventana
 
@@ -117,7 +127,7 @@ Rectangle {
             ColumnLayout {
                 spacing: 0
                 Campo {
-                    id: buscador
+                    id: escrito
                     busca: true
                     onLimpiado: { espera.stop(); panel.lanzar() }
                     onSalir: panel.salir()
@@ -126,12 +136,22 @@ Rectangle {
                     Layout.rightMargin: 8
                     Layout.bottomMargin: 6
                     placeholderText: "Buscar en todas las notas"
-                    onTextEdited: espera.restart()
-                    onAccepted: { espera.stop(); panel.lanzar() }
+                    onDisplayTextChanged: { panel.alLlegar = false; espera.restart() }
+                    resultados: encontradas
+                    conIntro: false
+                    onAccepted: {
+                        if (espera.running || panel.boveda.buscando) {
+                            panel.alLlegar = true
+                            espera.stop()
+                            panel.lanzar()
+                        } else {
+                            encontradas.elegirMarcada(false)
+                        }
+                    }
                     Timer { id: espera; interval: 200; onTriggered: panel.lanzar() }
                 }
                 Text {
-                    visible: buscador.text === ""
+                    visible: escrito.text === ""
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
@@ -141,12 +161,14 @@ Rectangle {
                     color: tema.tenue
                 }
                 Filas {
+                    id: encontradas
+                    buscador: escrito
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     model: panel.boveda.resultados
                     notaActual: panel.boveda.notaActual
                     opacity: panel.boveda.buscando ? 0.5 : 1
-                    onElegida: (tipo, titulo, nota, linea) => { if (nota >= 0) panel.abrirNota(nota, linea) }
+                    onElegida: (tipo, titulo, nota, linea, otra) => { if (nota >= 0) panel.abrirNota(nota, linea, otra) }
                 }
             }
         }
@@ -166,6 +188,12 @@ Rectangle {
 
     Connections {
         target: panel.boveda
-        function onAbierta() { buscador.clear() }
+        function onAbierta() { escrito.clear() }
+        function onCambioBuscando() {
+            if (!panel.boveda.buscando && panel.alLlegar) {
+                panel.alLlegar = false
+                encontradas.elegirMarcada(false)
+            }
+        }
     }
 }

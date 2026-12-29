@@ -4,6 +4,8 @@ import QtQuick.Controls.Basic
 TextField {
     id: campo
     property bool busca: false // de buscar o filtrar: con una x para limpiarlo, y Esc
+    property var resultados: null // su ListaBuscada
+    property bool conIntro: true          // Intro elige el primero
     signal limpiado()
     signal salir() // Esc sin nada escrito
 
@@ -11,6 +13,10 @@ TextField {
         clear()
         limpiado()
     }
+
+    function enfocarTodo() { forceActiveFocus(); selectAll() }
+    onAccepted: if (resultados && conIntro) resultados.elegirMarcada(false)
+    Keys.onDownPressed: e => { e.accepted = resultados !== null; if (resultados) resultados.entrar() }
 
     implicitHeight: tema.tactil ? 44 : 34
     font.pixelSize: tema.tactil ? 16 : 14

@@ -1,6 +1,9 @@
 // Compara tablas y listas con lo que hace DOCText. Recibe un JSON con casos resueltos por él.
+#include "datos.h"
 #include "listas.h"
+#include "sugerir.h"
 #include "tablas.h"
+#include "texto.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -73,6 +76,34 @@ int main(int argc, char **argv)
             for (const auto &x : tablas::deCsv(t))
                 a += QJsonArray::fromStringList(x);
             r = a;
+        }
+        const auto lista = [](const QStringList &x) { return QJsonArray::fromStringList(x); };
+        if (q == "etiquetas") {
+            r = lista(datos::leerEtiquetas(t));
+        } else if (q == "snippets") {
+            QJsonArray a;
+            for (const auto &x : datos::leerSnippets(t))
+                a += lista({x.nombre, x.texto});
+            r = a;
+        } else if (q == "personas" || q == "csvp") {
+            const auto p = q == "csvp" ? datos::leerPersonasCsv(t) : datos::leerPersonas(t);
+            QJsonArray f, g;
+            for (const auto &x : p.filas)
+                f += lista(x);
+            for (const auto &x : datos::paraArroba(p))
+                g += QJsonArray{x.nombre, x.insertar, x.detalle, x.fila};
+            r = QJsonArray{lista(p.campos), f, g};
+            // Escribir y volver a leer no cambia nada.
+            const auto otra = q == "csvp" ? datos::leerPersonasCsv(datos::escribirPersonas(p)) : datos::leerPersonas(datos::escribirPersonas(p));
+            if (otra.filas != p.filas || otra.campos != p.campos)
+                r = "no vuelve igual";
+        } else if (q == "fechas") {
+            QJsonArray a;
+            for (const auto &[n, d] : fechasPara(t, QDate::fromString(c["h"].toString(), Qt::ISODate)))
+                a += QJsonArray{n, d.toString(Qt::ISODate)};
+            r = a;
+        } else if (q == "letras") {
+            r = cambiarLetras(t, c["c"].toString());
         }
         const auto dic = [](const QJsonValue &x) { return QJsonDocument(QJsonArray{x}).toJson(QJsonDocument::Compact); };
         if (r == c["r"]) {

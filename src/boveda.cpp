@@ -12,6 +12,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QSet>
+#include <QTextDocument>
 #include <QThreadPool>
 
 #include <algorithm>
@@ -83,6 +84,18 @@ Boveda::Boveda(Sesion *sesion, QObject *padre)
         mostrarFicha();
         if (m_pendientes.removeAll(m_sesion->actual()->ruta()))
             emit cambioEstado();
+    });
+    connect(&m_datos, &Datos::cambio, this, [this] { mostrarFicha(); });
+    m_datos.ocupado = [this](const QString &a) { const Editor *e = m_sesion->documentos()->de(a); return e && e->sinGuardar(); };
+    connect(&m_datos, &Datos::escrito, this, [this](const QString &a, const QString &antes) {
+        if (!antes.trimmed().isEmpty())
+            m_sesion->entorno()->historialExternas->anotar(a, antes, true);
+        if (Editor *e = m_sesion->documentos()->de(a))
+            e->comprobarDisco();
+    });
+    connect(m_sesion, &Sesion::guardada, this, [this](const QString &r) {
+        if (esExterna(r) && r.startsWith(m_datos.carpeta() + QLatin1Char('/')))
+            mirarDatos();
     });
     // La memoria de las notas cerradas vuelve al sistema; si no, el programa se la queda por si acaso.
     m_recoger.setSingleShot(true);
@@ -160,6 +173,7 @@ void Boveda::abrirSinBoveda()
     m_arbol.ponerAbiertas({});
     m_sesion->ponerBoveda({}, false, false, nullptr, {});
     m_pendientes = m_sesion->entorno()->historialExternas->pendientes();
+    mirarDatos();
     poner(std::make_shared<Indice>());
     emit cambioMudanza();
     ponerEstado(QStringLiteral("lista"));
@@ -307,6 +321,7 @@ void Boveda::cargar(const QString &raiz)
             }
             m_sesion->ponerBoveda(raiz, m_escribible, esEjemplo(), m_historial,
                                   [this](const QString &r) { return m_indice && m_indice->numeroDe(r) >= 0; });
+            mirarDatos();
             m_arbol.ponerAbiertas(esEjemplo() ? QStringList() : ajustes().value(QStringLiteral("abiertas/") + QString::fromLatin1(raiz.toUtf8().toHex())).toStringList());
             m_filtroFicha.clear();
             m_porMostrar.clear();
@@ -341,6 +356,7 @@ void Boveda::permitirEscribir(bool si)
         con += m_raiz;
     a.setValue(QStringLiteral("escribir"), con);
     m_sesion->ponerPermiso(si);
+    mirarDatos();
     ponerResumen();
     emit cambioEstado();
 }
@@ -413,6 +429,7 @@ void Boveda::refrescar()
 {
     if (!m_indice || esEjemplo() || m_estado != QLatin1String("lista"))
         return;
+    mirarDatos();
     for (Editor *e : m_sesion->documentos()->lista())
         e->comprobarDisco();
     if (m_raiz.isEmpty())
@@ -886,6 +903,75 @@ QString Boveda::recuperarBorrada(int fila)
     return {};
 }
 
+void Boveda::filtrarRapida(const QString &texto)
+{
+    if (!m_indice || !texto.trimmed().endsWith(QLatin1Char('/'))) {
+        filtrar(m_rapida, texto, 50);
+        return;
+    }
+    const QString consulta = sinTildes(texto.trimmed().chopped(1)).simplified();
+    QList<std::pair<int, QString>> orden;
+    for (const QString &c : m_indice->carpetas) {
+        const QString ruta = c.mid(m_raiz.size() + 1);
+        if (ruta.isEmpty())
+            continue;
+        int n = 0;
+        if (!consulta.isEmpty()) {
+            n = parecido(consulta, sinTildes(ruta.mid(ruta.lastIndexOf(QLatin1Char('/')) + 1)));
+            n = n >= 0 ? n + 1000 : parecido(consulta, sinTildes(ruta));
+        }
+        if (n >= 0)
+            orden.append({n, ruta});
+    }
+    std::sort(orden.begin(), orden.end(), [](const auto &a, const auto &b) { return a.first != b.first ? a.first > b.first : a.second < b.second; });
+    if (orden.size() > 200)
+        orden.resize(200);
+    m_carpetasRapida.clear();
+    QList<Fila> filas;
+    for (const auto &[n, ruta] : std::as_const(orden)) {
+        filas.append({ruta.mid(ruta.lastIndexOf(QLatin1Char('/')) + 1), carpetaDe(ruta), QStringLiteral("carpeta"), -1, int(m_carpetasRapida.size())});
+        m_carpetasRapida += ruta;
+    }
+    m_rapida.poner(std::move(filas));
+}
+
+QString Boveda::abrirDatos(const QString &archivo)
+{
+    QString error;
+    const QString a = m_datos.archivo(archivo, &error);
+    return a.isEmpty() ? error : abrirExterna(a);
+}
+
+QVariantMap Boveda::snippet(int cual) const
+{
+    QString t = datos::expandir(m_datos.snippets().value(cual).texto, QDate::currentDate());
+    const auto i = t.indexOf(QLatin1String("{{cursor}}"));
+    if (i >= 0)
+        t.remove(i, 10);
+    return {{QStringLiteral("texto"), t}, {QStringLiteral("atras"), i >= 0 ? int(t.size() - i) : 0}};
+}
+
+QString Boveda::persona(int cual) const
+{
+    for (const datos::Persona &p : m_datos.arroba())
+        if (p.fila == cual)
+            return QLatin1Char('@') + p.insertar;
+    return {};
+}
+
+Sugerencias Boveda::sugerencias(Contexto c, const QString &ruta, const QTextDocument *texto) const
+{
+    c.nota = m_indice ? m_indice->numeroDe(ruta) : -1;
+    c.hora = QTime::currentTime().toString(QStringLiteral("HH:mm"));
+    if (c.antes.contains(QLatin1String("[[#"))) { // los de esta nota, tal como está ahora
+        Nota n;
+        QStringList nada;
+        analizarNota(texto->toPlainText(), n, nada);
+        c.titulos = n.encabezados;
+    }
+    return sugerir(c, m_indice.get(), m_todasEtiquetas, m_datos);
+}
+
 void Boveda::filtrar(Lista &lista, const QString &texto, int tope)
 {
     QList<Fila> filas;
@@ -956,6 +1042,21 @@ void Boveda::buscar(const QString &texto)
         }
         QString aviso = encontrados.isEmpty() ? tr("Nada")
             : tr("%1 en %2").arg(plural(veces, tr("vez"), tr("veces")), plural(int(encontrados.size()), tr("nota"), tr("notas")));
+        // Con las letras salteadas o a medias, los nombres que se parecen.
+        if (const QString q = sinTildes(texto).simplified(); q.size() > 1 && !q.contains(QLatin1Char('"')) && !q.contains(QLatin1Char('#')) && !q.contains(QLatin1Char(':'))) {
+            QSet<int> ya;
+            for (const Resultado &r : encontrados)
+                ya += r.nota;
+            QList<std::pair<int, int>> otras;
+            for (int i = 0; i < indice->notas.size(); ++i)
+                if (const int n = ya.contains(i) ? -1 : parecido(q, sinTildes(nombreDeNota(indice->notas[i].ruta))); n >= 0)
+                    otras.append({n, i});
+            std::stable_sort(otras.begin(), otras.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+            if (!otras.isEmpty())
+                filas.append({tr("Nombres parecidos"), {}, QStringLiteral("seccion")});
+            for (const auto &[n, i] : otras.mid(0, 10))
+                filas.append({nombreDeNota(indice->notas[i].ruta), carpetaDe(indice->notas[i].ruta), QStringLiteral("nota"), i});
+        }
         if (encontrados.size() > Tope)
             aviso += tr(" (se ven las %1 primeras)").arg(Tope);
         filas.prepend({aviso, {}, QStringLiteral("aviso")});
@@ -990,7 +1091,19 @@ void Boveda::mostrarFicha()
     const QString ruta = m_sesion->actual()->ruta();
     const Nota *actual = notaDeRuta(ruta);
     const QString consulta = sinTildes(m_filtroFicha).remove(QLatin1Char('#')).trimmed();
-    const auto vale = [&](const QString &texto) { return consulta.isEmpty() || sinTildes(texto).contains(consulta); };
+    // Todas las letras, en orden aunque no seguidas; lo más parecido, primero.
+    const auto puntos = [&](const QString &texto) { return consulta.isEmpty() ? 0 : parecido(consulta, sinTildes(texto)); };
+    struct Trozo { // una fila, con las que van debajo
+        int puntos;
+        QList<Fila> filas;
+    };
+    const auto juntar = [](QList<Trozo> t) {
+        std::stable_sort(t.begin(), t.end(), [](const Trozo &a, const Trozo &b) { return a.puntos > b.puntos; });
+        QList<Fila> r;
+        for (const Trozo &x : std::as_const(t))
+            r += x.filas;
+        return r;
+    };
     QList<Fila> filas;
     // Una sección con su cuenta; si queda vacía, se dice.
     const auto seccion = [&](const QString &titulo, const QString &nada, QList<Fila> dentro, qsizetype cuantas) {
@@ -1000,54 +1113,95 @@ void Boveda::mostrarFicha()
         filas += dentro;
     };
 
-    if (m_verFicha == Etiquetas) {
-        QList<Fila> suyas, todas;
+    if (m_verFicha == Snippets || m_verFicha == Personas) {
+        QList<Trozo> todos;
+        if (m_verFicha == Snippets) {
+            const auto &lista = m_datos.snippets();
+            for (int i = 0; i < lista.size(); ++i) {
+                int n = puntos(lista[i].nombre);
+                if (n < 0 && sinTildes(lista[i].texto).contains(consulta))
+                    n = 0; // por lo que lleva dentro
+                if (n < 0)
+                    continue;
+                const QString corto = lista[i].texto.simplified().left(90);
+                todos.append({n, {{lista[i].nombre, corto.isEmpty() ? tr("(vacío)") : corto, QStringLiteral("snippet"), -1, i}}});
+            }
+        } else {
+            const datos::Personas &p = m_datos.personas();
+            QList<datos::Persona> gente = m_datos.arroba();
+            std::stable_sort(gente.begin(), gente.end(), [](const auto &a, const auto &b) { return sinTildes(a.nombre) < sinTildes(b.nombre); });
+            for (const datos::Persona &x : std::as_const(gente)) {
+                int n = puntos(x.nombre);
+                n = n >= 0 ? n + 1000 : puntos(x.detalle);
+                if (n < 0 && sinTildes(p.filas[x.fila].join(QLatin1Char(' '))).contains(consulta))
+                    n = 0;
+                if (n >= 0)
+                    todos.append({n, {{x.nombre, x.detalle, QStringLiteral("persona"), -1, x.fila}}});
+            }
+        }
+        filas = juntar(std::move(todos));
+        if (filas.isEmpty())
+            filas.append({!consulta.isEmpty() ? tr("Nada con ese filtro.") : m_verFicha == Snippets ? tr("Aún no hay snippets. Se insertan escribiendo «/» en una nota.") : tr("Aún no hay personas. Se insertan escribiendo «@» en una nota."), {}, QStringLiteral("aviso")});
+    } else if (m_verFicha == Etiquetas) {
+        QList<Trozo> suyas, todas, libres;
         QStringList escritas = m_externas.value(ruta).etiquetas;
         if (valida(nota))
             for (int e : m_indice->notas[nota].etiquetas)
                 escritas += m_indice->etiquetas[e].texto;
+        const auto poner = [&](QList<Trozo> &donde, const QString &t, const QString &detalle) {
+            if (const int n = puntos(t); n >= 0)
+                donde.append({n, {{QLatin1Char('#') + t, detalle, QStringLiteral("etiqueta")}}});
+        };
         for (const QString &t : std::as_const(escritas))
-            if (vale(t))
-                suyas.append({QLatin1Char('#') + t, {}, QStringLiteral("etiqueta")});
-        for (const Etiqueta &e : std::as_const(m_todasEtiquetas))
-            if (vale(e.texto))
-                todas.append({QLatin1Char('#') + e.texto, QString::number(e.notas), QStringLiteral("etiqueta")});
-        const auto a = suyas.size(), b = todas.size();
-        seccion(tr("En esta nota"), tr("Esta nota no tiene etiquetas."), std::move(suyas), a);
-        seccion(tr("En la bóveda"), tr("No hay etiquetas."), std::move(todas), b);
+            poner(suyas, t, {});
+        QSet<QString> usadas;
+        for (const Etiqueta &e : std::as_const(m_todasEtiquetas)) {
+            usadas += e.clave;
+            poner(todas, e.texto, QString::number(e.notas));
+        }
+        for (const QString &t : m_datos.etiquetas())
+            if (!usadas.contains(t.toLower()))
+                poner(libres, t, {});
+        const auto a = suyas.size(), b = todas.size(), c = libres.size();
+        seccion(tr("En esta nota"), tr("Esta nota no tiene etiquetas."), juntar(std::move(suyas)), a);
+        seccion(tr("En la bóveda"), tr("No hay etiquetas."), juntar(std::move(todas)), b);
+        if (c)
+            seccion(tr("De la lista base, sin usar"), {}, juntar(std::move(libres)), c);
     } else if (!actual) {
         filas.append({tr("No hay ninguna nota abierta."), {}, QStringLiteral("aviso")});
     } else if (m_verFicha == Esquema) {
+        QList<Trozo> todos;
         for (const Encabezado &e : actual->encabezados)
-            if (vale(e.texto))
-                filas.append({e.texto, {}, QStringLiteral("titulo"), nota, e.linea, e.nivel - 1});
+            if (const int n = puntos(e.texto); n >= 0)
+                todos.append({n, {{e.texto, {}, QStringLiteral("titulo"), nota, e.linea, consulta.isEmpty() ? e.nivel - 1 : 0}}});
+        filas = juntar(std::move(todos));
         if (filas.isEmpty())
             filas.append({consulta.isEmpty() ? tr("Esta nota no tiene encabezados.") : tr("Nada con ese filtro."), {}, QStringLiteral("aviso")});
     } else {
         const Nota &n = *actual;
-        QList<Fila> entran, salen;
-        qsizetype cuantas = 0;
+        QList<Trozo> entran, salen;
+        const auto deNota = [&](const QString &r) { const int k = puntos(nombreDeNota(r)); return k >= 0 ? k + 1000 : puntos(r); };
         int previo = -1;
         QStringList lineas;
         for (const Entrante &e : n.entrantes) {
             const QString &ruta = m_indice->notas[e.origen].ruta;
-            if (!vale(ruta))
+            const int k = deNota(ruta);
+            if (k < 0)
                 continue;
             if (e.origen != previo) {
                 previo = e.origen;
-                ++cuantas;
                 lineas = textoDe(e.origen).split(QLatin1Char('\n'));
-                entran.append({nombreDeNota(ruta), carpetaDe(ruta), QStringLiteral("nota"), e.origen, e.linea});
+                entran.append({k, {{nombreDeNota(ruta), carpetaDe(ruta), QStringLiteral("nota"), e.origen, e.linea}}});
             }
-            entran.append({lineas.value(e.linea).trimmed().left(140).toHtmlEscaped(), {}, QStringLiteral("linea"), e.origen, e.linea, 1});
+            entran.last().filas.append({lineas.value(e.linea).trimmed().left(140).toHtmlEscaped(), {}, QStringLiteral("linea"), e.origen, e.linea, 1});
         }
         for (const Enlace &e : n.enlaces)
-            if (vale(e.texto))
-                salen.append({e.texto, e.destino < 0 ? tr("no existe") : carpetaDe(m_indice->notas[e.destino].ruta),
-                              e.destino < 0 ? QStringLiteral("rota") : QStringLiteral("nota"), e.destino});
-        const auto b = salen.size();
-        seccion(tr("Enlaces entrantes"), tr("Ninguna nota enlaza aquí."), std::move(entran), cuantas);
-        seccion(tr("Enlaces salientes"), tr("Esta nota no enlaza a otras."), std::move(salen), b);
+            if (const int k = puntos(e.texto); k >= 0)
+                salen.append({k, {{e.texto, e.destino < 0 ? tr("no existe") : carpetaDe(m_indice->notas[e.destino].ruta),
+                              e.destino < 0 ? QStringLiteral("rota") : QStringLiteral("nota"), e.destino}}});
+        const auto a = entran.size(), b = salen.size();
+        seccion(tr("Enlaces entrantes"), tr("Ninguna nota enlaza aquí."), juntar(std::move(entran)), a);
+        seccion(tr("Enlaces salientes"), tr("Esta nota no enlaza a otras."), juntar(std::move(salen)), b);
     }
     m_ficha.poner(std::move(filas));
 }

@@ -149,3 +149,43 @@ int parecido(const QString &consulta, const QString &texto)
     }
     return total;
 }
+
+QString cambiarLetras(const QString &texto, const QString &como)
+{
+    if (como == QLatin1String("mayusculas"))
+        return texto.toUpper();
+    QString r = texto.toLower();
+    if (como == QLatin1String("oracion")) {
+        bool toca = true; // la primera letra de cada frase
+        QChar punto;
+        for (QChar &c : r) {
+            if (c == QLatin1Char('.') || c == QLatin1Char('!') || c == QLatin1Char('?')) {
+                punto = c;
+            } else if (c.isSpace()) {
+                toca |= !punto.isNull() || c == QLatin1Char('\n');
+                punto = {};
+            } else {
+                punto = {};
+                if (toca && c.isLetter()) {
+                    c = c.toUpper();
+                    toca = false;
+                } else if (toca && c != QChar(0xBF) && c != QChar(0xA1)) {
+                    toca = false;
+                }
+            }
+        }
+    } else if (como == QLatin1String("camel")) {
+        QString s;
+        bool nueva = false;
+        for (const QChar c : std::as_const(r)) {
+            if (!c.isLetterOrNumber()) {
+                nueva = !s.isEmpty();
+                continue;
+            }
+            s += nueva ? c.toUpper() : c;
+            nueva = false;
+        }
+        return s;
+    }
+    return r;
+}

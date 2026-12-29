@@ -90,6 +90,7 @@ Rectangle {
                 onDisplayTextChanged: barra.ayudas.filtrar(displayText)
                 onActiveFocusChanged: barra.ayudas.filtrando = activeFocus
                 onSalir: { barra.cerrarFiltro(); barra.hecho() }
+                Keys.onDownPressed: barra.hecho() // a la tabla
                 Keys.onReturnPressed: barra.hecho()
                 Keys.onEnterPressed: barra.hecho()
             }
