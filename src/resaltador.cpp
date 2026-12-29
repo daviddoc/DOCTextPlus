@@ -98,7 +98,7 @@ void Resaltador::highlightBlock(const QString &texto)
     } else {
         const auto lista = m_reLista.match(texto);
         if (lista.hasMatch())
-            mezclar(0, int(lista.capturedLength(0)), m_lista);
+            mezclar(0, int(QString(QLatin1Char('.') + lista.captured(0)).trimmed().size()) - 1, m_lista); // sin el espacio: si no, Qt colorea también la palabra a medias
     }
     enLinea(texto);
 }

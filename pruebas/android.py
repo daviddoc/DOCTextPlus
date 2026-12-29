@@ -195,6 +195,21 @@ def prueba(nombre, ime):
 adb("install", "-r", "app.apk", falla=True)
 adb("install", "-r", "teclado.apk", falla=True)
 adb("shell", "appops", "set", P, "MANAGE_EXTERNAL_STORAGE", "allow")
+# El simulador dice tener teclado físico, y Leantype entonces esconde el suyo: fuera ese aparato.
+adb("root")
+time.sleep(3)
+adb("wait-for-device")
+for trozo in re.split(r"add device \d+: ", adb("shell", "getevent", "-pl"))[1:]:
+    if "KEY_Q" in trozo:
+        print("fuera", trozo.split("\n")[0:2], adb("shell", "rm", trozo.split("\n")[0].strip()))
+adb("shell", "stop; sleep 2; setprop sys.boot_completed 0; start")
+for _ in range(60):
+    time.sleep(3)
+    if adb("shell", "getprop", "sys.boot_completed").strip() == "1":
+        break
+time.sleep(10)
+print("config", re.findall(r"\S*keys\S*|\S*qwerty\S*", adb("shell", "am", "get-config")))
+adb("shell", "input", "keyevent", "82")
 adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
 adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")  # los avisos del propio simulador
 time.sleep(20)
