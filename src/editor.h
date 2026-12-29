@@ -47,6 +47,12 @@ public:
 
     // El TextEdit de la interfaz. Su documento es la única copia del texto abierto.
     void conectar(QObject *textEdit, QTextDocument *documento);
+    // Otro TextEdit con la misma nota (en otro panel): cada uno tiene su texto y se copian los cambios.
+    void anadirEspejo(QTextDocument *espejo);
+    void quitarEspejo(QTextDocument *espejo);
+    int deshacer(bool rehacer = false); // devuelve dónde ha sido el cambio; -1 si no había nada
+    // Cambia el texto como si lo hubiera escrito la persona: queda sin guardar y se puede deshacer.
+    void cambiarTexto(const QString &nuevo);
     void recargarPermiso();
 
     QString ruta() const { return m_ruta; }
@@ -106,11 +112,14 @@ private:
     void vigilar();
     bool fallar(const QString &error);
     void limpiar();
+    void reflejar(QTextDocument *desde);
     Historial *historial() const { return m_entorno->historial.get(); }
     void avisar() { emit cambioEstado(); }
 
     QPointer<QObject> m_textEdit;
     QPointer<QTextDocument> m_documento;
+    QList<QPointer<QTextDocument>> m_espejos;
+    bool m_reflejando = false;
     std::shared_ptr<Entorno> m_entorno;
     QString m_ruta, m_error, m_motivo;
     bool m_soloLectura = true, m_sinGuardar = false, m_conflicto = false, m_borrada = false;

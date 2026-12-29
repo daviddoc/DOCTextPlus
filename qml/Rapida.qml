@@ -30,6 +30,7 @@ Popup {
         spacing: 6
         Campo {
             id: campo
+            busca: true
             width: parent.width
             placeholderText: "Abrir nota… (Ctrl+Intro, en otra pestaña)"
             // También con lo que el teclado del móvil aún está componiendo.

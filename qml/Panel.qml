@@ -16,6 +16,7 @@ Rectangle {
     property bool menuAbierto: false
     signal menuBoveda()
     signal paletaPedida()
+    signal salir() // Esc: volver a la nota
 
     function irANotas() {
         pestana = 0
@@ -99,6 +100,9 @@ Rectangle {
                 spacing: 0
                 Campo {
                     id: buscador
+                    busca: true
+                    onLimpiado: { espera.stop(); panel.lanzar() }
+                    onSalir: panel.salir()
                     Layout.fillWidth: true
                     Layout.leftMargin: 8
                     Layout.rightMargin: 8

@@ -4,11 +4,16 @@ import QtQuick.Controls.Basic
 ListView {
     id: barra
 
-    required property var sesion
-    property int llevando: -1   // la que se arrastra
-    property int hueco: -1      // delante de cuál caería
+    required property var grupo
+    property bool apagada: false // el foco está en otro panel
+    property int cogida: -1     // la suya que se arrastra
+    property int hueco: -1      // delante de cuál caería la que se arrastra, suya o de otro panel
+    property int suya: -1       // si es de esta barra, cuál
     property real dedoX: 0
-    readonly property bool cambia: llevando >= 0 && hueco >= 0 && hueco !== llevando && hueco !== llevando + 1
+    readonly property bool cambia: hueco >= 0 && (suya < 0 || (hueco !== suya && hueco !== suya + 1))
+    signal elegida(int pestana)
+    signal arrastrada(int pestana, real x, real y) // en coordenadas del panel
+    signal soltada(bool vale)
     signal cerrarPedido(int pestana)
     signal menuPedido(int pestana)
 
@@ -16,11 +21,11 @@ ListView {
     boundsBehavior: Flickable.StopAtBounds
     clip: true
     spacing: 2
-    model: sesion
-    currentIndex: sesion.activa
+    model: grupo
+    currentIndex: grupo.activa
     highlightMoveDuration: 0
     keyNavigationEnabled: false
-    function ver() { positionViewAtIndex(sesion.activa, ListView.Contain) }
+    function ver() { positionViewAtIndex(grupo.activa, ListView.Contain) }
     onCountChanged: Qt.callLater(ver)
     onCurrentIndexChanged: Qt.callLater(ver)
 
@@ -31,7 +36,12 @@ ListView {
     }
 
     // Dónde caería, según la mitad de pestaña sobre la que se está.
-    function apuntar() {
+    function apuntar(en: real, cual: int) {
+        dedoX = en
+        suya = cual
+        calcular()
+    }
+    function calcular() {
         const x = contentX + dedoX
         let i = 0
         for (; i < count; ++i) {
@@ -41,6 +51,10 @@ ListView {
         }
         hueco = i
     }
+    function dejar() {
+        hueco = -1
+        suya = -1
+    }
     function lineaX(): real {
         const p = itemAtIndex(Math.min(hueco, count - 1))
         if (!p)
@@ -48,10 +62,10 @@ ListView {
         return (hueco >= count ? p.x + p.width : p.x) - contentX - (hueco === 0 ? 0 : 2.5)
     }
     Timer {
-        running: barra.llevando >= 0 && (barra.dedoX < 24 || barra.dedoX > barra.width - 24)
+        running: barra.hueco >= 0 && (barra.dedoX < 24 || barra.dedoX > barra.width - 24)
         interval: 30
         repeat: true
-        onTriggered: { barra.correr(barra.dedoX < 24 ? -10 : 10); barra.apuntar() }
+        onTriggered: { barra.correr(barra.dedoX < 24 ? -10 : 10); barra.calcular() }
     }
 
     delegate: Item {
@@ -66,14 +80,14 @@ ListView {
 
         width: Math.max(96, Math.min(210, nombre.implicitWidth + 48))
         height: barra.height
-        opacity: barra.llevando === index ? 0.45 : 1
+        opacity: barra.cogida === index ? 0.45 : 1
 
         Rectangle {
             width: parent.width
             y: 4
             height: parent.height + 6 // redonda solo por arriba
             radius: 8
-            color: pestana.activa ? tema.vista : raton.containsMouse ? tema.sobre : "transparent"
+            color: pestana.activa ? (barra.apagada ? tema.cabecera : tema.vista) : raton.containsMouse ? tema.sobre : "transparent"
         }
         Text {
             id: nombre
@@ -82,7 +96,7 @@ ListView {
             textFormat: Text.PlainText
             elide: Text.ElideRight
             font.pixelSize: 14
-            color: pestana.problema ? tema.negativo : pestana.activa || raton.containsMouse ? tema.texto : tema.tenue
+            color: pestana.problema ? tema.negativo : (pestana.activa && !barra.apagada) || raton.containsMouse ? tema.texto : tema.tenue
         }
         MouseArea {
             id: raton
@@ -91,32 +105,31 @@ ListView {
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
             property bool dedo: false
             property bool movida: false
-            property real inicio: 0
+            property point inicio
             preventStealing: !dedo
             onPressed: e => {
                 dedo = e.source !== undefined && e.source !== Qt.MouseEventNotSynthesized
                 movida = false
-                inicio = e.x
+                inicio = Qt.point(e.x, e.y)
             }
             onPressAndHold: if (dedo) barra.menuPedido(pestana.index)
             onPositionChanged: e => {
-                if (!pressed || dedo || !(pressedButtons & Qt.LeftButton) || barra.count < 2)
+                if (!pressed || dedo || !(pressedButtons & Qt.LeftButton) || barra.count < 1)
                     return
-                if (!movida && Math.abs(e.x - inicio) < 10)
+                if (!movida && Math.abs(e.x - inicio.x) + Math.abs(e.y - inicio.y) < 10)
                     return
                 movida = true
-                barra.dedoX = mapToItem(barra, e.x, 0).x
-                barra.llevando = pestana.index
-                barra.apuntar()
+                barra.cogida = pestana.index
+                const p = mapToItem(barra.parent.parent, e.x, e.y)
+                barra.arrastrada(pestana.index, p.x, p.y)
             }
             onReleased: soltar(true)
             onCanceled: soltar(false)
             function soltar(vale: bool) {
-                const de = barra.llevando, a = barra.hueco, si = vale && barra.cambia
-                barra.llevando = -1
-                barra.hueco = -1
-                if (si)
-                    barra.sesion.mover(de, a > de ? a - 1 : a)
+                if (barra.cogida < 0)
+                    return
+                barra.cogida = -1
+                barra.soltada(vale)
             }
             onClicked: e => {
                 if (movida)
@@ -126,9 +139,9 @@ ListView {
                 else if (e.button === Qt.RightButton)
                     barra.menuPedido(pestana.index)
                 else
-                    barra.sesion.activar(pestana.index)
+                    barra.elegida(pestana.index)
             }
-            ToolTip.visible: containsMouse && !pressed && barra.llevando < 0
+            ToolTip.visible: containsMouse && !pressed && barra.cogida < 0
             ToolTip.delay: 800
             ToolTip.text: pestana.ruta
         }
@@ -170,28 +183,5 @@ ListView {
         height: barra.height - 6
         radius: 1.5
         color: tema.acento
-    }
-    Rectangle { // la que se lleva, bajo el ratón
-        parent: barra
-        z: 11
-        visible: barra.llevando >= 0
-        x: Math.max(0, Math.min(barra.dedoX + 10, barra.width - width))
-        anchors.verticalCenter: parent.verticalCenter
-        width: Math.min(letrero.implicitWidth + 20, 210)
-        height: 24
-        radius: 6
-        color: tema.cabecera
-        border.color: tema.acento
-        opacity: 0.92
-        Text {
-            id: letrero
-            anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
-            verticalAlignment: Text.AlignVCenter
-            text: barra.llevando >= 0 ? barra.itemAtIndex(barra.llevando)?.titulo ?? "" : ""
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            font.pixelSize: 13
-            color: tema.texto
-        }
     }
 }

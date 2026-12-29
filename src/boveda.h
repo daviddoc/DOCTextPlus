@@ -75,8 +75,8 @@ public:
     Q_INVOKABLE QString rutaDe(int nota) const { return valida(nota) ? m_indice->notas[nota].ruta : QString(); }
     // Nota a la que lleva el enlace [[ ]] que hay en esa posición del texto; -1 si no hay.
     Q_INVOKABLE int enlaceEn(const QString &texto, int posicion) const;
-    // Encabezados que contienen esa línea de la nota actual, del más general al más concreto: [{texto, linea}].
-    Q_INVOKABLE QVariantList seccionesDe(int linea) const;
+    // Encabezados que contienen esa línea de la nota, del más general al más concreto: [{texto, linea}].
+    Q_INVOKABLE QVariantList seccionesDe(const QString &ruta, int linea) const;
     // Mira si algo ha cambiado en la carpeta (al volver a la ventana y cuando avisa el sistema).
     Q_INVOKABLE void refrescar();
 
@@ -113,7 +113,7 @@ private:
     QString destinoValido(const QString &escrita, QString *ruta) const;
     QString darDestino(const QString &ruta, const QString &escrita, QString *destino) const;
     QString choque(const QString &ruta, const QString &destino) const;
-    QString todoGuardado();
+    QString guardado(const QString &ruta);
     void ponerAlDia(); // como refrescar(), pero sin dejarlo para luego: la siguiente operación necesita la lista de verdad
     QString mudarA(const QString &ruta, const QString &destino, QStringList *fallos);
     bool esCarpeta(const QString &ruta) const;
@@ -155,7 +155,7 @@ private:
     QList<Etiqueta> m_todasEtiquetas;
     std::shared_ptr<std::atomic_bool> m_cancelarCarga, m_cancelarBusqueda;
     QFileSystemWatcher m_vigia;
-    QTimer m_calma;
+    QTimer m_calma, m_recoger;
     Lista m_rapida, m_resultados, m_ficha, m_afectadas, m_borradas;
     Arbol m_arbol;
     QStringList m_rutasBorradas;

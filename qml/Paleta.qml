@@ -48,6 +48,7 @@ Popup {
         spacing: 6
         Campo {
             id: campo
+            busca: true
             width: parent.width
             placeholderText: "Qué quieres hacer…"
             onDisplayTextChanged: paleta.filtrar()

@@ -22,6 +22,38 @@ QString textoCrudo(const QTextDocument *d)
     return s;
 }
 
+// Deja el documento con ese texto cambiando solo el trozo que es distinto.
+void ponerIgual(QTextDocument *d, const QString &nuevo)
+{
+    const QString viejo = textoCrudo(d);
+    qsizetype ini = 0, fin = 0;
+    const qsizetype tope = qMin(viejo.size(), nuevo.size());
+    while (ini < tope && viejo[ini] == nuevo[ini])
+        ++ini;
+    if (ini == viejo.size() && viejo.size() == nuevo.size())
+        return;
+    while (fin < tope - ini && viejo[viejo.size() - 1 - fin] == nuevo[nuevo.size() - 1 - fin])
+        ++fin;
+    // Sin partir un emoji por la mitad.
+    if (ini > 0 && viejo[ini - 1].isHighSurrogate())
+        --ini;
+    if (fin > 0 && viejo[viejo.size() - fin].isLowSurrogate())
+        --fin;
+    const qsizetype quitar = viejo.size() - fin - ini, poner = nuevo.size() - fin - ini;
+    QTextCursor c(d);
+    const bool juntos = quitar && poner; // si no, lo escrito seguido se deshace seguido
+    if (juntos)
+        c.beginEditBlock();
+    c.setPosition(int(ini));
+    c.setPosition(int(viejo.size() - fin), QTextCursor::KeepAnchor);
+    if (poner)
+        c.insertText(nuevo.mid(ini, poner));
+    else
+        c.removeSelectedText();
+    if (juntos)
+        c.endEditBlock();
+}
+
 } // namespace
 
 Editor::Editor(std::shared_ptr<Entorno> entorno, QObject *padre)
@@ -64,6 +96,7 @@ void Editor::conectar(QObject *textEdit, QTextDocument *documento)
     m_documento = documento;
     connect(documento, &QTextDocument::contentsChanged, this, [this] {
         m_contar.start();
+        reflejar(m_documento);
         if (!m_cargando && m_documento->isModified())
             tocada();
     });
@@ -146,28 +179,57 @@ void Editor::ponerTexto(const QString &texto)
 
 void Editor::reemplazar(const QString &nuevo)
 {
-    const QString viejo = texto();
-    qsizetype ini = 0, fin = 0;
-    const qsizetype tope = qMin(viejo.size(), nuevo.size());
-    while (ini < tope && viejo[ini] == nuevo[ini])
-        ++ini;
-    while (fin < tope - ini && viejo[viejo.size() - 1 - fin] == nuevo[nuevo.size() - 1 - fin])
-        ++fin;
-    // Sin partir un emoji por la mitad.
-    if (ini > 0 && viejo[ini - 1].isHighSurrogate())
-        --ini;
-    if (fin > 0 && viejo[viejo.size() - fin].isLowSurrogate())
-        --fin;
-    if (ini == viejo.size() && viejo.size() == nuevo.size())
-        return;
     m_cargando = true;
-    QTextCursor c(m_documento);
-    c.beginEditBlock();
-    c.setPosition(int(ini));
-    c.setPosition(int(viejo.size() - fin), QTextCursor::KeepAnchor);
-    c.insertText(nuevo.mid(ini, nuevo.size() - ini - fin));
-    c.endEditBlock();
+    ponerIgual(m_documento, nuevo);
     m_cargando = false;
+}
+
+void Editor::cambiarTexto(const QString &nuevo)
+{
+    ponerIgual(m_documento, nuevo);
+}
+
+// ---------- La misma nota en varios paneles ----------
+
+void Editor::anadirEspejo(QTextDocument *espejo)
+{
+    espejo->setUndoRedoEnabled(false); // deshacer lo lleva el principal
+    ponerIgual(espejo, texto());
+    m_espejos.append(espejo);
+    connect(espejo, &QTextDocument::contentsChanged, this, [this, espejo] { reflejar(espejo); });
+}
+
+void Editor::quitarEspejo(QTextDocument *espejo)
+{
+    espejo->disconnect(this);
+    m_espejos.removeAll(espejo);
+}
+
+// Lo que cambia en uno, en los demás. Solo se toca el trozo distinto, así que cada cual conserva su cursor.
+void Editor::reflejar(QTextDocument *desde)
+{
+    if (m_reflejando || m_espejos.isEmpty() || !m_documento)
+        return;
+    m_reflejando = true;
+    const QString t = textoCrudo(desde);
+    if (desde != m_documento)
+        ponerIgual(m_documento, t);
+    for (const auto &e : std::as_const(m_espejos))
+        if (e && e != desde)
+            ponerIgual(e, t);
+    m_reflejando = false;
+}
+
+int Editor::deshacer(bool rehacer)
+{
+    if (!m_documento || m_soloLectura || !(rehacer ? m_documento->isRedoAvailable() : m_documento->isUndoAvailable()))
+        return -1;
+    QTextCursor cursor(m_documento);
+    if (rehacer)
+        m_documento->redo(&cursor);
+    else
+        m_documento->undo(&cursor);
+    return qMin(cursor.position(), m_documento->characterCount() - 1);
 }
 
 void Editor::abrir(const QString &ruta)

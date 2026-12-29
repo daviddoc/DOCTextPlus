@@ -19,6 +19,8 @@
 #include <QTextDocument>
 
 #include <cstdio>
+#include <cstdlib>
+#include <functional>
 
 static int fallos = 0, hechas = 0;
 #define VER(x) do { ++hechas; if (!(x)) { ++fallos; std::printf("MAL linea %d  %s\n", __LINE__, #x); } } while (0)
@@ -53,14 +55,14 @@ Item {
     required property var sesion
     width: 400; height: 300
     Repeater {
-        model: raiz.sesion.documentos
+        model: raiz.sesion.vistas
         Flickable {
             id: zona
-            required property var documento
+            required property var vista
             width: 400; height: 300
             contentHeight: texto.height
             TextEdit { id: texto; width: 400; textFormat: TextEdit.PlainText; font.pixelSize: 17; wrapMode: TextEdit.Wrap }
-            Component.onCompleted: raiz.sesion.conectar(documento, texto, zona)
+            Component.onCompleted: raiz.sesion.conectar(vista, texto, zona)
         }
     }
 })", QUrl());
@@ -415,7 +417,7 @@ int main(int argc, char *argv[])
         const int n = s.sesion.cuantas();
         s.abrir("a.md");
         VER(s.sesion.cuantas() == n + 1 && s.ed().ruta() == "a.md");
-        VER(s.sesion.atascada() == "d.md" && !s.boveda.mudar("a.md", "z").isEmpty() && QFile::exists(t.filePath("a.md")));
+        VER(s.sesion.atascada() == "d.md" && !s.boveda.mudar("d.md", "z").isEmpty() && QFile::exists(t.filePath("d.md")));
         s.sesion.irA("d.md");
         VER(s.ed().conflicto() && s.ed().texto().endsWith("mio") && !s.sesion.cerrar(s.sesion.activa()) && ver(t.filePath("d.md")) == "suyo");
         s.ed().descartar();
@@ -529,6 +531,134 @@ int main(int argc, char *argv[])
         VER(s.boveda.crear("../fuera").isEmpty() && QFile::exists(t.filePath("fuera.md")));
         ESPERAR(s.boveda.notaDe("fuera.md") >= 0);
     }
+    { // Paneles: la misma nota en dos, deshacer desde cualquiera, llevar pestañas, y todo igual al volver a abrir.
+        QTemporaryDir t;
+        for (const char *n : {"a", "b", "c", "d"})
+            poner(t.filePath(QString(n) + ".md"), QByteArray(n) + " uno\ndos\n" + QByteArray(3000, 'x') + "\n");
+        const auto grupos = [](Caso &s) { return s.sesion.listaGrupos(); };
+        const auto texto = [](Caso &s, int i) { // el que enseña ese panel
+            for (int k = 0; k < s.sesion.vistas()->cuantos(); ++k)
+                if (auto *v = s.sesion.vistas()->data(s.sesion.vistas()->index(k), 0).value<QObject *>(); qobject_cast<VistaNota *>(v)->grupo() == s.sesion.listaGrupos()[i])
+                    return v;
+            return static_cast<QObject *>(nullptr);
+        };
+        {
+            Caso s(t.path());
+            QHash<QObject *, QQuickItem *> textos;
+            const auto buscar = [&] {
+                textos.clear();
+                std::function<void(QQuickItem *)> ir = [&](QQuickItem *i) {
+                    if (i->property("vista").isValid())
+                        for (QQuickItem *h : i->findChildren<QQuickItem *>())
+                            if (h->property("textDocument").isValid())
+                                textos.insert(i->property("vista").value<QObject *>(), h);
+                    for (QQuickItem *h : i->childItems())
+                        ir(h);
+                };
+                ir(qobject_cast<QQuickItem *>(s.interfaz.get()));
+            };
+            const auto doc = [&](int i) { buscar(); return textos.value(texto(s, i))->property("textDocument").value<QQuickTextDocument *>()->textDocument(); };
+            s.abrir("a.md");
+            s.sesion.dividir(nullptr, 1);
+            VER(grupos(s).size() == 2 && s.sesion.grupo() == grupos(s)[1] && s.sesion.vistas()->cuantos() == 2 && s.sesion.documentos()->rowCount() == 1);
+            VER(doc(0) != doc(1) && doc(0)->toRawText() == doc(1)->toRawText());
+            QTextCursor(doc(1)).insertText("Z");
+            QTextCursor(doc(1)).insertText("Y\n");
+            VER(s.ed().sinGuardar() && s.ed().texto().startsWith("Y\nZa uno") && doc(0)->toRawText() == doc(1)->toRawText());
+            // Al azar en los dos: siempre iguales.
+            std::srand(7);
+            for (int k = 0; k < 400; ++k) {
+                QTextCursor c(doc(k % 2));
+                const int n = doc(0)->characterCount() - 1, p = std::rand() % (n + 1);
+                c.setPosition(p);
+                if (std::rand() % 3 == 0)
+                    c.setPosition(qMin(n, p + std::rand() % 40), QTextCursor::KeepAnchor);
+                c.insertText(std::rand() % 4 ? QStringLiteral("ñ😀\nk") : QString());
+                if (doc(0)->toRawText() != doc(1)->toRawText()) { VER(!"distintos"); break; }
+            }
+            VER(s.ed().texto().size() == doc(1)->characterCount() - 1);
+            while (s.ed().deshacer() >= 0) {}
+            VER(s.ed().texto() == ver(t.filePath("a.md")) && doc(0)->toRawText() == doc(1)->toRawText());
+            VER(s.ed().deshacer(true) >= 0 && s.ed().texto() != ver(t.filePath("a.md")));
+            s.ed().deshacer();
+            // Recargar del disco llega a los dos.
+            VER(s.ed().guardar());
+            poner(t.filePath("a.md"), "de fuera");
+            ESPERAR(doc(0)->toRawText() == "de fuera" && doc(1)->toRawText() == "de fuera");
+            // Cerrar el panel de la vista principal: la otra sigue, con su historia.
+            QTextCursor(doc(1)).insertText("mas ");
+            s.sesion.enfocar(grupos(s)[0]);
+            VER(s.sesion.cerrar(0) && grupos(s).size() == 1 && s.sesion.vistas()->cuantos() == 1 && s.ed().texto() == "mas de fuera");
+            VER(s.ed().deshacer() >= 0 && s.ed().texto() == "de fuera");
+            // Dividir llevándose una pestaña, abajo; y otra vez a la derecha.
+            s.abrir("b.md", true);
+            s.abrir("c.md", true);
+            s.sesion.dividir(s.sesion.grupo(), 3, s.sesion.grupo(), 1);
+            VER(grupos(s).size() == 2 && s.ed().ruta() == "b.md" && s.sesion.cuantas() == 1 && grupos(s)[0]->cuantas() == 2);
+            VER(s.sesion.grupo()->zona() == QRectF(0, .5, 1, .5));
+            s.sesion.dividir(nullptr, 1);
+            VER(grupos(s).size() == 3 && s.sesion.grupo()->zona() == QRectF(.5, .5, .5, .5) && s.sesion.separadores().size() == 2);
+            s.sesion.moverSeparador(1, 0.25);
+            VER(s.sesion.grupo()->zona() == QRectF(.25, .5, .75, .5));
+            s.sesion.moverSeparador(0, -3);
+            VER(s.sesion.grupo()->zona().y() > 0.1);
+            // Abrir una que está en otro panel lleva a él.
+            s.abrir("c.md");
+            VER(s.sesion.grupo() == grupos(s)[0] && s.ed().ruta() == "c.md");
+            s.abrir("d.md", true);
+            s.sesion.llevar(grupos(s)[0], 0, grupos(s)[2], 0); // «a»
+            VER(s.ed().ruta() == "a.md" && s.sesion.cuantas() == 2 && s.sesion.activa() == 0 && grupos(s)[0]->cuantas() == 2);
+            VER(s.sesion.rutasDe({1}).isEmpty() && s.sesion.rutasDe({0}) == QStringList("a.md")); // «b» sigue en otro panel
+            s.sesion.enfocarSiguiente(1);
+            VER(s.sesion.grupo() == grupos(s)[0]);
+            s.sesion.apuntar();
+        }
+        {
+            Caso s(t.path());
+            VER(grupos(s).size() == 3 && s.sesion.grupo() == grupos(s)[0] && grupos(s)[2]->cuantas() == 2 && grupos(s)[2]->actual()->ruta() == "a.md");
+            VER(qAbs(grupos(s)[2]->zona().x() - .25) < 1e-6 && s.sesion.documentos()->rowCount() == 3); // solo las que se ven
+            // Borrar la nota de un panel lo cierra; juntar deja uno sin repetidas.
+            s.boveda.borrar("a.md", true);
+            VER(grupos(s).size() == 3 && s.sesion.documentos()->rowCount() == 2);
+            s.sesion.juntar();
+            VER(grupos(s).size() == 1 && s.sesion.cuantas() == 3 && s.sesion.grupo()->zona() == QRectF(0, 0, 1, 1) && s.sesion.vistas()->cuantos() == s.sesion.documentos()->rowCount());
+            s.sesion.llevarAlSiguiente();
+            VER(grupos(s).size() == 2 && s.sesion.cuantas() == 1);
+            s.boveda.mudar("b.md", "X/be");
+            VER(s.boveda.notaDe("X/be.md") >= 0);
+            while (s.sesion.cuantas()) s.sesion.cerrar(0);
+            VER(grupos(s).size() == 1 && s.sesion.vistas()->cuantos() == 0 && s.sesion.documentos()->rowCount() == 0);
+        }
+    }
+    { // Mover con otras notas sin guardar: solo se para la que lo está.
+        QTemporaryDir t;
+        poner(t.filePath("Sin.md"), "[[Destino]] y ya");
+        poner(t.filePath("Destino.md"), "d");
+        poner(t.filePath("Otra.md"), "ver [[Destino]]");
+        poner(t.filePath("Car/x.md"), "x");
+        Caso s(t.path());
+        s.sesion.ponerAutomatico(false);
+        s.abrir("Sin.md");
+        s.escribir(" cambio");
+        s.abrir("Otra.md", true);
+        VER(!s.boveda.mudar("Sin.md", "Car/Sin").isEmpty() && QFile::exists(t.filePath("Sin.md")));
+        VER(s.boveda.mudar("Destino.md", "Car/Meta").isEmpty() && ver(t.filePath("Otra.md")) == "ver [[Meta]]");
+        Editor *sin = s.sesion.documentos()->de("Sin.md");
+        VER(sin->texto() == "[[Meta]] y ya cambio" && sin->sinGuardar() && !sin->conflicto() && ver(t.filePath("Sin.md")) == "[[Destino]] y ya");
+        VER(s.boveda.deshacerMudanza().isEmpty() && sin->texto() == "[[Destino]] y ya cambio" && ver(t.filePath("Otra.md")) == "ver [[Destino]]");
+        VER(s.boveda.mudar("Destino.md", "Car/Meta").isEmpty());
+        // Una nota que se ha empezado a escribir después no se pisa al deshacer.
+        Editor *otra = s.sesion.documentos()->de("Otra.md");
+        s.sesion.irA("Otra.md");
+        s.escribir(" y sigo");
+        VER(s.boveda.deshacerMudanza().isEmpty() && otra->texto() == "ver [[Destino]] y sigo" && otra->sinGuardar() && !otra->conflicto());
+        VER(otra->guardar() && ver(t.filePath("Otra.md")) == "ver [[Destino]] y sigo");
+        VER(sin->guardar() && ver(t.filePath("Sin.md")) == "[[Destino]] y ya cambio");
+        s.sesion.irA("Sin.md");
+        s.escribir("!");
+        VER(s.boveda.mudar("Sin.md", "Car/Sin").contains("sin guardar") && s.boveda.mudar("Car", "Coche").isEmpty());
+        s.sesion.ponerAutomatico(true);
+    }
     { // Teclado en el árbol: vecina al borrar y búsqueda por palabras.
         Arbol a;
         a.poner({"│█│ 01 INBOX/n.md", "#-ABIERT---cur---ALFOMBRA.md", "z.md"}, {"│█│ 01 INBOX", "│█│ 02 ÁREAS"});
@@ -544,8 +674,8 @@ int main(int argc, char *argv[])
         Caso s(t.path());
         s.abrir("a.md");
         ESPERAR(s.boveda.notaActual() >= 0);
-        const auto textos = [&] { QStringList l; for (const QVariant &v : s.boveda.seccionesDe(4)) l += v.toMap()["texto"].toString(); return l; };
-        VER(textos() == QStringList({"Uno", "Dos", "Tres"}) && s.boveda.seccionesDe(5).size() == 2);
+        const auto textos = [&] { QStringList l; for (const QVariant &v : s.boveda.seccionesDe("a.md", 4)) l += v.toMap()["texto"].toString(); return l; };
+        VER(textos() == QStringList({"Uno", "Dos", "Tres"}) && s.boveda.seccionesDe("a.md", 5).size() == 2);
         s.boveda.verFicha(Boveda::Enlaces, {});
         VER(s.boveda.ficha()->cuantas() == 6); // dos secciones, b y su línea, y dos salientes
         s.boveda.verFicha(Boveda::Enlaces, "zzz");

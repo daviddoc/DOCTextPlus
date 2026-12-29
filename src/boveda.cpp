@@ -75,6 +75,11 @@ Boveda::Boveda(Sesion *sesion, QObject *padre)
         if (m_pendientes.removeAll(m_sesion->actual()->ruta()))
             emit cambioEstado();
     });
+    // La memoria de las notas cerradas vuelve al sistema; si no, el programa se la queda por si acaso.
+    m_recoger.setSingleShot(true);
+    connect(&m_recoger, &QTimer::timeout, this, [] { devolverMemoria(); });
+    connect(m_sesion, &Sesion::soltada, this, [this] { m_recoger.start(1500); });
+    connect(m_sesion, &Sesion::guardada, this, [this] { m_recoger.start(20000); }); // al parar de escribir
     connect(&m_arbol, &Arbol::cambioAbiertas, this, [this] {
         if (!esEjemplo() && !m_raiz.isEmpty())
             ajustes().setValue(QStringLiteral("abiertas/") + QString::fromLatin1(m_raiz.toUtf8().toHex()), m_arbol.abiertas());
@@ -488,14 +493,16 @@ QString Boveda::prepararMudanza(const QString &ruta, const QString &escrita)
     return {};
 }
 
-// Todo lo abierto, guardado antes: así se trabaja sobre lo que hay en el disco.
-QString Boveda::todoGuardado()
+// Lo que se va a mover tiene que estar guardado. Lo demás se guarda si se puede; lo que no, se queda como está.
+QString Boveda::guardado(const QString &ruta)
 {
-    if (const QString r = m_sesion->atascada(); !r.isEmpty())
-        return tr("Antes hay que guardar «%1».").arg(nombreDeNota(r));
-    for (Editor *e : m_sesion->documentos()->lista())
-        if (e->sinGuardar())
-            return tr("Antes hay que resolver los cambios de «%1».").arg(e->titulo());
+    const QStringList suyas = notasEn(ruta);
+    for (Editor *e : m_sesion->documentos()->lista()) {
+        e->dejar();
+        if (e->sinGuardar() && suyas.contains(e->ruta()))
+            return e->ruta() == ruta ? tr("«%1» está sin guardar: guárdala antes de moverla o cambiarle el nombre.").arg(e->titulo())
+                                     : tr("Dentro está «%1», que está sin guardar. Guárdala antes.").arg(e->titulo());
+    }
     return {};
 }
 
@@ -504,7 +511,7 @@ QString Boveda::mudar(const QString &ruta, const QString &escrita)
     QString destino;
     if (const QString e = darDestino(ruta, escrita, &destino); !e.isEmpty())
         return e;
-    if (const QString e = todoGuardado(); !e.isEmpty())
+    if (const QString e = guardado(ruta); !e.isEmpty())
         return e;
     QStringList fallos;
     if (const QString e = mudarA(ruta, destino, &fallos); !e.isEmpty())
@@ -524,12 +531,12 @@ QString Boveda::deshacerMudanza()
         return tr("Ya no está donde se dejó, así que no se puede deshacer.");
     if (const QString e = choque(u.hasta, u.desde); !e.isEmpty())
         return e;
-    if (const QString e = todoGuardado(); !e.isEmpty())
+    if (const QString e = guardado(u.hasta); !e.isEmpty())
         return e;
     // Las notas que nadie ha tocado desde entonces vuelven a su texto exacto.
     QList<Hecha::Nota> intactas;
     for (const Hecha::Nota &n : u.notas)
-        if (leerNota(m_raiz + QLatin1Char('/') + n.ruta).huella == n.huella)
+        if (const Editor *e = m_sesion->documentos()->de(n.ruta); !(e && e->sinGuardar()) && leerNota(m_raiz + QLatin1Char('/') + n.ruta).huella == n.huella)
             intactas += n;
     QStringList fallos;
     if (const QString e = mudarA(u.hasta, u.desde, &fallos); !e.isEmpty())
@@ -601,6 +608,17 @@ QString Boveda::mudarA(const QString &ruta, const QString &destino, QStringList 
     // Los enlaces. Cada nota se lee del disco en este momento, no de lo que se sabía.
     for (int i = 0; i < m.despues.size(); ++i) {
         const QString &r = m.despues[i];
+        // Con cambios sin guardar, el enlace se cambia en lo que se está escribiendo. Su archivo no se toca.
+        if (Editor *e = m_sesion->documentos()->de(r); e && e->sinGuardar()) {
+            const QString t = e->texto();
+            if (const auto cambios = cambiosDeEnlaces(t, i, m); !cambios.isEmpty()) {
+                if (e->soloLectura())
+                    *fallos += r;
+                else
+                    e->cambiarTexto(aplicar(t, cambios));
+            }
+            continue;
+        }
         const Contenido c = leerNota(m_raiz + QLatin1Char('/') + r);
         if (!c.legible)
             continue;
@@ -900,9 +918,9 @@ void Boveda::mostrarFicha()
     m_ficha.poner(std::move(filas));
 }
 
-QVariantList Boveda::seccionesDe(int linea) const
+QVariantList Boveda::seccionesDe(const QString &ruta, int linea) const
 {
-    const int nota = notaActual();
+    const int nota = notaDe(ruta);
     QList<const Encabezado *> pila;
     if (valida(nota))
         for (const Encabezado &e : m_indice->notas[nota].encabezados) {

@@ -7,7 +7,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 ## Etapas
 
 1. **Guardar sin riesgo** (hecha).
-2. **Uso diario en escritorio** (en curso): pestañas, árbol de carpetas, paleta de comandos, atajos y panel derecho, hechos; faltan paneles divididos, lectura y buscar y reemplazar.
+2. **Uso diario en escritorio** (en curso): pestañas, árbol de carpetas, paleta de comandos, atajos, panel derecho y paneles divididos, hechos; faltan lectura y buscar y reemplazar.
 3. **Escribir**: tablas, listas, snippets, personas, etiquetas y autocompletado, con la carpeta `.doctext`.
 4. **Agenda y Procesos.**
 5. **Android completo.** De momento abre una bóveda inventada (carpeta `ejemplo`) y no guarda.
@@ -31,6 +31,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 - **Ctrl+W**, **Ctrl+Mayús+T**, **Ctrl+Tab**: cerrar, reabrir y cambiar de pestaña. **Ctrl+Alt+←/→**: atrás y adelante.
 - En el árbol, con ratón: arrastrar para mover, botón derecho para lo demás, y Ctrl+clic o botón central para abrir en otra pestaña.
 - En el árbol, con teclado (**Ctrl+Mayús+E** para ir): flechas, Intro para abrir, F2, Supr, Ctrl+Z para deshacer el último movimiento, escribir para saltar a un nombre y Esc para volver a la nota.
+- **Ctrl+Alt+V** y **Ctrl+Alt+H**: dividir a la derecha y abajo. La misma nota puede verse en varios paneles. También vale arrastrar una pestaña a un borde, o a la barra de otro panel. **Ctrl+Alt+RePág/AvPág**: cambiar de panel.
 - **Alt+Z**: partir o no las líneas largas. Clic en un número de línea: seleccionarla.
 - El título de arriba es el nombre del archivo: al cambiarlo se renombra.
 - **Ctrl+Mayús+F**: buscar en todas. Vale `"frase exacta"`, `#etiqueta` y `ruta:carpeta`.

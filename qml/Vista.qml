@@ -2,11 +2,12 @@ import QtQuick
 import QtQuick.Controls.Basic
 import DOCText
 
-// Una nota abierta. Hay una por documento; solo se ve la de la pestaña activa.
+// Una nota en pantalla. Hay una por nota abierta, y otra más por cada panel en que se vea a la vez.
 Item {
-    id: vista
+    id: raiz
 
-    required property var documento
+    required property var vista
+    readonly property var documento: vista.documento
     required property var sesion
     property bool ajustar: true // partir las líneas largas
     property bool numerar: true
@@ -16,10 +17,11 @@ Item {
     signal menuPedido()
     signal enlacePulsado(int posicion)
     signal renombrar(string nombre)
+    signal enfocada()
 
-    visible: sesion.actual === documento
     clip: true
 
+    // Lleva el cursor a esa línea, la deja a la vista y la señala un momento.
     function irALinea(linea: int) {
         const t = editor.text
         let pos = 0
@@ -29,9 +31,16 @@ Item {
                 break
             pos = s + 1
         }
+        vista.sueltaLugar()
         editor.cursorPosition = pos
-        const y = editor.y + editor.positionToRectangle(pos).y
-        carril.contentY = Math.max(0, Math.min(y - 60, carril.contentHeight - carril.height))
+        centrar()
+        Qt.callLater(centrar) // recién abierta, aún puede estar cogiendo su tamaño
+        senal.restart()
+    }
+    function centrar() {
+        const r = editor.positionToRectangle(editor.cursorPosition), y = editor.y + r.y
+        if (y < carril.contentY + 20 || y + r.height > carril.contentY + carril.height - 40)
+            carril.contentY = Math.max(0, Math.min(y - carril.height / 3, carril.contentHeight - carril.height))
     }
 
     // Mantiene a la vista el cursor al escribir y cuando el teclado encoge la ventana.
@@ -53,27 +62,43 @@ Item {
     onHeightChanged: seguirCursor()
     onAjustarChanged: carril.contentX = 0
 
-    Component.onCompleted: sesion.conectar(documento, editor, carril)
+    Connections {
+        target: raiz.vista
+        function onVerCursor() { raiz.centrar(); Qt.callLater(raiz.centrar) }
+    }
+    Component.onCompleted: sesion.conectar(vista, editor, carril)
 
     Rectangle { // la línea del cursor
         x: margen.width
-        width: vista.width - x
+        width: raiz.width - x
         y: editor.y + numeros.lineaY - carril.contentY
         height: numeros.lineaAlto
         color: tema.lineaActiva
+        Rectangle { // «es aquí»
+            id: aqui
+            anchors.fill: parent
+            color: tema.acento
+            opacity: 0
+            SequentialAnimation {
+                id: senal
+                PropertyAction { target: aqui; property: "opacity"; value: 0.45 }
+                PauseAnimation { duration: 700 }
+                NumberAnimation { target: aqui; property: "opacity"; to: 0; duration: 900 }
+            }
+        }
     }
     Rectangle {
         id: margen
-        width: vista.numerar ? numeros.ancho : 0
+        width: raiz.numerar ? numeros.ancho : 0
         height: parent.height
         color: tema.ventana
-        visible: vista.numerar
+        visible: raiz.numerar
     }
     Numeros {
         id: numeros
         width: margen.width
         height: parent.height
-        visible: vista.numerar
+        visible: raiz.numerar
         editor: editor
         arriba: editor.y - carril.contentY
         color: tema.tenue
@@ -93,7 +118,7 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {}
-        ScrollBar.horizontal: ScrollBar { policy: vista.ajustar ? ScrollBar.AlwaysOff : ScrollBar.AsNeeded }
+        ScrollBar.horizontal: ScrollBar { policy: raiz.ajustar ? ScrollBar.AlwaysOff : ScrollBar.AsNeeded }
         contentWidth: editor.width
         contentHeight: editor.y + editor.height
 
@@ -107,10 +132,10 @@ Item {
             rightPadding: 16
             topPadding: 18
             bottomPadding: 6
-            text: vista.documento.titulo
+            text: raiz.documento.titulo
             textFormat: TextEdit.PlainText
             wrapMode: TextEdit.Wrap
-            readOnly: !vista.editable
+            readOnly: !raiz.editable
             selectByMouse: true
             font.family: tema.letraEditor
             font.pixelSize: 26
@@ -120,11 +145,11 @@ Item {
             selectedTextColor: tema.texto
             function dejar(vale: bool) {
                 const nuevo = text.replace(/\s*\n\s*/g, " ").trim()
-                text = Qt.binding(() => vista.documento.titulo)
-                if (vale && !readOnly && nuevo !== "" && nuevo !== vista.documento.titulo)
-                    vista.renombrar(nuevo)
+                text = Qt.binding(() => raiz.documento.titulo)
+                if (vale && !readOnly && nuevo !== "" && nuevo !== raiz.documento.titulo)
+                    raiz.renombrar(nuevo)
             }
-            onActiveFocusChanged: if (!activeFocus) dejar(true)
+            onActiveFocusChanged: if (activeFocus) raiz.enfocada(); else dejar(true)
             Keys.onPressed: e => {
                 if (e.key === Qt.Key_Escape)
                     dejar(false)
@@ -142,11 +167,11 @@ Item {
             y: titulo.height
             property real largo: 0 // la línea más larga
             onContentWidthChanged: largo = contentWidth
-            width: vista.ajustar ? carril.width : Math.max(carril.width, largo + 40)
+            width: raiz.ajustar ? carril.width : Math.max(carril.width, largo + 40)
             height: Math.max(implicitHeight, carril.height - y)
             textFormat: TextEdit.PlainText
-            readOnly: vista.documento.soloLectura
-            wrapMode: vista.ajustar ? TextEdit.Wrap : TextEdit.NoWrap
+            readOnly: raiz.documento.soloLectura
+            wrapMode: raiz.ajustar ? TextEdit.Wrap : TextEdit.NoWrap
             selectByMouse: true
             persistentSelection: true
             font.family: tema.letraEditor
@@ -158,19 +183,20 @@ Item {
             rightPadding: 16
             topPadding: 6
             bottomPadding: 40
-            onCursorRectangleChanged: vista.seguirCursor()
+            onActiveFocusChanged: if (activeFocus) raiz.enfocada()
+            onCursorRectangleChanged: raiz.seguirCursor()
             onCursorPositionChanged: numeros.recolocar()
 
             // Ctrl + clic en un enlace [[ ]] abre la nota.
             TapHandler {
                 acceptedModifiers: Qt.ControlModifier
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onTapped: punto => vista.enlacePulsado(editor.positionAt(punto.position.x, punto.position.y))
+                onTapped: punto => { raiz.enfocada(); raiz.enlacePulsado(editor.positionAt(punto.position.x, punto.position.y)) }
             }
             TapHandler {
                 acceptedButtons: Qt.RightButton
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onTapped: vista.menuPedido()
+                onTapped: { raiz.enfocada(); editor.forceActiveFocus(); raiz.menuPedido() }
             }
         }
     }

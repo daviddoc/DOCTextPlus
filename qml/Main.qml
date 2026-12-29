@@ -29,17 +29,9 @@ ApplicationWindow {
     palette.toolTipText: tema.texto
     palette.dark: tema.borde
 
-    // La vista (editor) de la pestaña activa.
-    readonly property var vista: {
-        const n = vistas.count
-        for (let i = 0; i < n; ++i) {
-            const v = vistas.itemAt(i)
-            if (v && v.documento === nota)
-                return v
-        }
-        return null
-    }
-    readonly property var editor: vista ? vista.texto : null
+    // La vista (editor) del panel que tiene el foco.
+    readonly property var vista: paneles.vista
+    readonly property var editor: paneles.editor
 
     // Hace algo que obliga a dejar unas notas (o todas, sin «rutas»). Si alguna no se puede guardar, pregunta antes.
     function dejarYLuego(rutas: var, accion: var) {
@@ -55,9 +47,11 @@ ApplicationWindow {
     }
 
     // Mensaje corto que se va solo; con «accion», un botón para deshacerlo.
-    function avisar(texto: string, accion: var) {
+    function avisar(texto: string, accion: var) { mostrarAviso(texto, accion || null, false) }
+    function mostrarAviso(texto: string, accion: var, grave: bool) {
         nube.texto = texto
-        nube.accion = accion || null
+        nube.grave = grave
+        nube.accion = accion
         nube.visible = texto !== ""
         apagar.restart()
     }
@@ -102,8 +96,19 @@ ApplicationWindow {
         const donde = ruta.includes("/") ? ruta.slice(0, ruta.lastIndexOf("/") + 1) : ""
         intentar(ruta, donde + nombre.replace(/\//g, " "))
     }
-    function fallo(e: string) { if (e !== "") avisar(e) }
+    function fallo(e: string) { if (e !== "") mostrarAviso(e, null, true) }
     function deshacerMudanza() { fallo(boveda.deshacerMudanza()) }
+
+    // En otro panel a la derecha; si ya hay alguno a ese lado, también se parte este.
+    function abrirAlLado(ruta: string) {
+        if (sesion.cuantas === 0) {
+            abrirRuta(ruta, false, true)
+            return
+        }
+        sesion.abrir(ruta, true)
+        sesion.dividir(sesion.grupo, 1, sesion.grupo, sesion.activa)
+        enfocar()
+    }
 
     // Mover o renombrar: si cambia enlaces de otras notas, lo enseña antes.
     function mover(ruta: string, carpeta: string) {
@@ -114,7 +119,7 @@ ApplicationWindow {
     function intentar(ruta: string, destino: string) {
         const e = boveda.prepararMudanza(ruta, destino)
         if (e !== "")
-            avisar(e)
+            fallo(e)
         else if (boveda.afectadas.cuantas > 0)
             dlgMover.preguntar(ruta, destino)
         else
@@ -143,7 +148,7 @@ ApplicationWindow {
 
     function abrirNota(n: int, linea: int, nueva: bool) {
         abrirRuta(boveda.rutaDe(n), nueva, true)
-        if (linea >= 0 && vista)
+        if (linea >= 0 && vista && vista.documento.ruta === boveda.rutaDe(n))
             vista.irALinea(linea)
     }
 
@@ -186,7 +191,7 @@ ApplicationWindow {
     }
     Connections {
         target: ventana.sesion
-        function onAparte(titulo) { ventana.avisar("«" + titulo + "» no se ha podido guardar: sigue abierta en su pestaña.") }
+        function onAparte(titulo) { ventana.fallo("«" + titulo + "» no se ha podido guardar: sigue abierta en su pestaña.") }
         function onCambioActual() { if (!panel.arbol.activeFocus) ventana.enfocar() }
     }
     Connections {
@@ -209,7 +214,7 @@ ApplicationWindow {
                 { id: "buscar-global", nombre: "Buscar en todas las notas", atajo: "Ctrl+Shift+F", cuando: hay, hacer: () => ventana.buscar() },
                 { id: "mostrar-archivos", nombre: "Ir al árbol de notas", atajo: "Ctrl+Shift+E", cuando: hay, hacer: () => { ventana.panelVisto = true; if (!ventana.ancha) cajon.open(); panel.irANotas() } },
                 { id: "explorador", nombre: "Mostrar u ocultar el panel izquierdo", atajo: "Ctrl+Alt+B", cuando: hay, hacer: () => ventana.alternarIzquierda() },
-                { id: "panel-derecho", nombre: "Mostrar u ocultar el panel derecho", cuando: hay, hacer: () => ventana.alternarDerecha() },
+                { id: "panel-derecho", nombre: "Mostrar u ocultar el panel derecho", atajo: "Ctrl+Alt+R", cuando: hay, hacer: () => ventana.alternarDerecha() },
                 { id: "ver-enlaces", nombre: "Ver los enlaces de la nota", cuando: abierta, hacer: () => ventana.verDerecha(0) },
                 { id: "ver-esquema", nombre: "Ver el esquema de la nota", cuando: abierta, hacer: () => ventana.verDerecha(1) },
                 { id: "ver-etiquetas", nombre: "Ver las etiquetas", cuando: hay, hacer: () => ventana.verDerecha(2) },
@@ -234,6 +239,13 @@ ApplicationWindow {
                 { id: "pestana-anterior", nombre: "Pestaña anterior", atajo: "Ctrl+Shift+Tab", cuando: () => s.cuantas > 1, hacer: () => s.siguiente(-1) },
                 { id: "atras", nombre: "Atrás: nota anterior en esta pestaña", atajo: "Ctrl+Alt+Left", cuando: () => s.puedeAtras, hacer: () => s.navegar(-1) },
                 { id: "adelante", nombre: "Adelante: nota siguiente en esta pestaña", atajo: "Ctrl+Alt+Right", cuando: () => s.puedeAdelante, hacer: () => s.navegar(1) },
+                { id: "dividir-derecha", nombre: "Dividir a la derecha", atajo: "Ctrl+Alt+V", cuando: () => ventana.abierta && ventana.ancha, hacer: () => s.dividir(s.grupo, 1) },
+                { id: "dividir-abajo", nombre: "Dividir abajo", atajo: "Ctrl+Alt+H", cuando: () => ventana.abierta && ventana.ancha, hacer: () => s.dividir(s.grupo, 3) },
+                { id: "panel-siguiente", nombre: "Ir al panel siguiente", atajo: "Ctrl+Alt+PgDown", cuando: () => s.grupos.cuantos > 1, hacer: () => s.enfocarSiguiente(1) },
+                { id: "panel-anterior", nombre: "Ir al panel anterior", atajo: "Ctrl+Alt+PgUp", cuando: () => s.grupos.cuantos > 1, hacer: () => s.enfocarSiguiente(-1) },
+                { id: "mover-pestana-panel", nombre: "Mover la pestaña al panel siguiente", atajo: "Ctrl+Alt+M", cuando: () => ventana.abierta && ventana.ancha, hacer: () => s.llevarAlSiguiente() },
+                { id: "cerrar-panel", nombre: "Cerrar este panel", cuando: () => s.grupos.cuantos > 1, hacer: () => ventana.cerrarPestanas(ventana.todasMenos(-1)) },
+                { id: "juntar-paneles", nombre: "Juntar todos los paneles", cuando: () => s.grupos.cuantos > 1, hacer: () => s.juntar() },
                 { id: "cambiar-boveda", nombre: "Cambiar de bóveda", atajo: "Ctrl+Alt+O", cuando: hay, hacer: () => { cajon.close(); ventana.eligiendo = true } },
                 { id: "recargar", nombre: "Volver a mirar los archivos de la bóveda", cuando: hay, hacer: () => b.refrescar() },
                 { id: "ajustes", nombre: "Ajustes", atajo: "Ctrl+,", hacer: () => dlgAjustes.open() },
@@ -360,6 +372,7 @@ ApplicationWindow {
         onAbrirNota: (n, linea) => ventana.abrirNota(n, linea, false)
         onAbrirRapida: rapida.open()
         onPaletaPedida: paleta.open()
+        onSalir: ventana.enfocar()
         onMenuBoveda: menuBoveda.popup(panel, 8, tema.tactil ? 54 : 42)
         onCrear: carpeta => dlgNueva.pedir("", carpeta)
         Connections {
@@ -384,6 +397,7 @@ ApplicationWindow {
         visible: ventana.hayBoveda
         boveda: ventana.boveda
         onAbrirNota: (n, linea) => { cajonDerecho.close(); ventana.abrirNota(n, linea, false) }
+        onSalir: { cajonDerecho.close(); ventana.enfocar() }
         onBuscarEtiqueta: etiqueta => { cajonDerecho.close(); ventana.panelVisto = true; if (!ventana.ancha) cajon.open(); panel.irABuscar(etiqueta) }
     }
     onCabeDerechaChanged: if (cabeDerecha) cajonDerecho.close()
@@ -399,49 +413,10 @@ ApplicationWindow {
 
     // ---------- Centro ----------
 
-    Column {
+    Column { // avisos que se quedan
         id: cabecera
         anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; top: parent.top }
         visible: ventana.hayBoveda
-        Rectangle {
-            width: parent.width
-            height: tema.tactil ? 50 : 40
-            color: tema.ventana
-            Row {
-                id: izquierdos
-                anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
-                Boton { text: "Panel izquierdo"; icono: "sidebar-expand-left"; soloIcono: true; activo: ventana.ancha && ventana.panelVisto; onClicked: ventana.alternarIzquierda() }
-                Boton { text: "Atrás"; icono: "go-previous"; soloIcono: true; enabled: ventana.sesion.puedeAtras; onClicked: ventana.sesion.navegar(-1) }
-                Boton { text: "Adelante"; icono: "go-next"; soloIcono: true; visible: ventana.ancha; enabled: ventana.sesion.puedeAdelante; onClicked: ventana.sesion.navegar(1) }
-            }
-            Pestanas {
-                anchors { left: izquierdos.right; leftMargin: 6; right: derechos.left; rightMargin: 6; top: parent.top; bottom: parent.bottom }
-                sesion: ventana.sesion
-                onCerrarPedido: i => ventana.cerrarPestanas([i])
-                onMenuPedido: i => { menuPestana.pestana = i; menuPestana.popup() }
-            }
-            Row {
-                id: derechos
-                anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                Boton { id: botonMenu; text: "Menú de la nota"; icono: "view-more-horizontal"; soloIcono: true; mudo: menuNota.visible; onClicked: menuNota.popup(botonMenu, 0, botonMenu.height + 2) }
-                Boton { text: "Panel derecho"; icono: "sidebar-expand-right"; soloIcono: true; activo: ventana.cabeDerecha && ventana.derechaVista; onClicked: ventana.alternarDerecha() }
-            }
-        }
-        Ubicacion {
-            id: ubicacion
-            width: parent.width
-            visible: ventana.abierta && ventana.ancha
-            ruta: ventana.nota.ruta
-            property int version: 0 // el índice ha cambiado
-            secciones: { version; return ventana.vista ? ventana.boveda.seccionesDe(ventana.vista.linea) : [] }
-            onCarpetaPulsada: carpeta => { ventana.panelVisto = true; panel.pestana = 0; panel.arbol.senalar(carpeta) }
-            onNotaPulsada: { ventana.panelVisto = true; panel.pestana = 0; panel.arbol.senalar(ventana.nota.ruta) }
-            onSeccionPulsada: linea => { ventana.vista.irALinea(linea); ventana.enfocar() }
-            Connections {
-                target: ventana.boveda
-                function onCambioIndice() { ++ubicacion.version }
-            }
-        }
         Franja {
             visible: ventana.nota.conflicto || ventana.nota.borradaFuera
             grave: true
@@ -481,23 +456,33 @@ ApplicationWindow {
             onOtraPulsada: ventana.avisoLectura = false
         }
     }
-    Item {
-        id: zona
+    Paneles {
+        id: paneles
         anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; top: cabecera.bottom; bottom: pie.top }
-        Repeater {
-            id: vistas
-            model: ventana.sesion.documentos
-            Vista {
-                anchors.fill: parent
-                sesion: ventana.sesion
-                ajustar: ventana.ajustar
-                numerar: ventana.numerar && ventana.ancha
-                editable: ventana.boveda.escribible && !documento.soloLectura
-                onMenuPedido: menu.popup()
-                onEnlacePulsado: posicion => ventana.seguirEnlace(posicion, true)
-                onRenombrar: nombre => ventana.renombrarA(documento.ruta, nombre)
-            }
+        visible: ventana.hayBoveda
+        sesion: ventana.sesion
+        boveda: ventana.boveda
+        ancha: ventana.ancha
+        ajustar: ventana.ajustar
+        numerar: ventana.numerar
+        izquierdaVista: ventana.ancha && ventana.panelVisto
+        derechaVista: ventana.cabeDerecha && ventana.derechaVista
+        menuAbierto: menuNota.visible
+        onAlternarIzquierda: ventana.alternarIzquierda()
+        onAlternarDerecha: ventana.alternarDerecha()
+        onMenuNota: boton => menuNota.popup(boton, 0, boton.height + 2)
+        onMenuPestana: i => { menuPestana.pestana = i; menuPestana.popup() }
+        onMenuTexto: menu.popup()
+        onCerrarPedido: i => ventana.cerrarPestanas([i])
+        onCarpetaPulsada: ruta => {
+            ventana.panelVisto = true
+            if (!ventana.ancha)
+                cajon.open()
+            panel.pestana = 0
+            panel.arbol.senalar(ruta)
         }
+        onEnlacePulsado: posicion => ventana.seguirEnlace(posicion, true)
+        onRenombrar: (ruta, nombre) => ventana.renombrarA(ruta, nombre)
     }
     Rectangle { // lo que se sabe de la nota
         id: pie
@@ -568,6 +553,10 @@ ApplicationWindow {
         Opcion { text: "Renombrar o mover…"; atajo: ventana.teclasDe("renombrar"); enabled: ventana.abierta && ventana.boveda.escribible && !ventana.nota.soloLectura; onTriggered: dlgRenombrar.pedir(ventana.nota.ruta, false) }
         Opcion { text: "Versiones anteriores…"; enabled: ventana.abierta && !ventana.boveda.esEjemplo; onTriggered: dlgVersiones.open() }
         Opcion { text: "Borrar la nota…"; enabled: ventana.abierta && ventana.boveda.escribible; onTriggered: dlgBorrar.pedir(ventana.nota.ruta) }
+        Opcion { text: "Dividir a la derecha"; atajo: ventana.teclasDe("dividir-derecha"); enabled: ventana.abierta && ventana.ancha; onTriggered: ventana.sesion.dividir(ventana.sesion.grupo, 1) }
+        Opcion { text: "Dividir abajo"; atajo: ventana.teclasDe("dividir-abajo"); enabled: ventana.abierta && ventana.ancha; onTriggered: ventana.sesion.dividir(ventana.sesion.grupo, 3) }
+        Opcion { text: "Cerrar este panel"; enabled: paneles.varios; onTriggered: ventana.cerrarPestanas(ventana.todasMenos(-1)) }
+        Opcion { text: "Juntar todos los paneles"; enabled: paneles.varios; onTriggered: ventana.sesion.juntar() }
         Opcion { text: ventana.ajustar ? "No partir las líneas largas" : "Partir las líneas largas"; atajo: ventana.teclasDe("ajuste-linea"); onTriggered: ventana.ponerAjuste(!ventana.ajustar) }
         Opcion { text: ventana.numerar ? "Ocultar los números de línea" : "Mostrar los números de línea"; onTriggered: ventana.ponerNumeros(!ventana.numerar) }
         Opcion { text: "Ajustes…"; atajo: ventana.teclasDe("ajustes"); onTriggered: dlgAjustes.open() }
@@ -591,6 +580,7 @@ ApplicationWindow {
         onAboutToShow: ventana.desdeArbol = true
         onClosed: Qt.callLater(() => { if (!dlgNueva.visible && !dlgRenombrar.visible && !dlgBorrar.visible) ventana.volverAlArbol() })
         Opcion { text: "Abrir en otra pestaña"; atajo: "Ctrl+Intro"; enabled: !menuArbol.esCarpeta; onTriggered: { ventana.desdeArbol = false; ventana.abrirRuta(menuArbol.ruta, true, true) } }
+        Opcion { text: "Abrir en un panel a la derecha"; enabled: !menuArbol.esCarpeta && ventana.ancha; onTriggered: { ventana.desdeArbol = false; ventana.abrirAlLado(menuArbol.ruta) } }
         Opcion { text: "Nueva nota aquí…"; enabled: ventana.boveda.escribible; onTriggered: dlgNueva.pedir(menuArbol.dentro, false) }
         Opcion { text: "Nueva carpeta aquí…"; enabled: ventana.boveda.escribible; onTriggered: dlgNueva.pedir(menuArbol.dentro, true) }
         Opcion { text: "Renombrar o mover…"; atajo: "F2"; enabled: ventana.boveda.escribible && menuArbol.ruta !== ""; onTriggered: dlgRenombrar.pedir(menuArbol.ruta, menuArbol.esCarpeta) }
@@ -603,6 +593,9 @@ ApplicationWindow {
         Opcion { text: "Cerrar"; atajo: ventana.teclasDe("cerrar-pestana"); onTriggered: ventana.cerrarPestanas([menuPestana.pestana]) }
         Opcion { text: "Cerrar las demás"; enabled: ventana.sesion.cuantas > 1; onTriggered: ventana.cerrarPestanas(ventana.todasMenos(menuPestana.pestana)) }
         Opcion { text: "Cerrar las de la derecha"; enabled: menuPestana.pestana < ventana.sesion.cuantas - 1; onTriggered: ventana.cerrarPestanas(ventana.todasMenos(-1).filter(i => i > menuPestana.pestana)) }
+        Opcion { text: "Dividir a la derecha"; atajo: ventana.teclasDe("dividir-derecha"); enabled: ventana.ancha; onTriggered: { ventana.sesion.activar(menuPestana.pestana); ventana.sesion.dividir(ventana.sesion.grupo, 1) } }
+        Opcion { text: "Dividir abajo"; atajo: ventana.teclasDe("dividir-abajo"); enabled: ventana.ancha; onTriggered: { ventana.sesion.activar(menuPestana.pestana); ventana.sesion.dividir(ventana.sesion.grupo, 3) } }
+        Opcion { text: "Mover al panel siguiente"; atajo: ventana.teclasDe("mover-pestana-panel"); enabled: ventana.ancha; onTriggered: { ventana.sesion.activar(menuPestana.pestana); ventana.sesion.llevarAlSiguiente() } }
         Opcion { text: "Duplicar"; onTriggered: { ventana.sesion.activar(menuPestana.pestana); ventana.sesion.duplicar() } }
         Opcion { text: "Reabrir la última cerrada"; atajo: ventana.teclasDe("reabrir-pestana"); enabled: ventana.sesion.puedeReabrir; onTriggered: ventana.sesion.reabrir() }
     }
@@ -612,14 +605,15 @@ ApplicationWindow {
         id: nube
         property string texto: ""
         property var accion: null
+        property bool grave: false
+        readonly property color letra: grave ? "#ffffff" : "#141618"
         z: 50
         visible: false
-        anchors { bottom: parent.bottom; bottomMargin: 40; horizontalCenter: zona.horizontalCenter }
-        width: contenidoNube.width + 28
-        height: Math.max(40, mensaje.height + 20)
+        anchors { bottom: parent.bottom; bottomMargin: 40; horizontalCenter: paneles.horizontalCenter }
+        width: contenidoNube.width + 32
+        height: Math.max(46, mensaje.height + 24)
         radius: 8
-        color: tema.cabecera
-        border.color: tema.borde
+        color: grave ? tema.negativo : tema.acento
         MouseArea { anchors.fill: parent; onClicked: nube.visible = false }
         Row {
             id: contenidoNube
@@ -628,27 +622,27 @@ ApplicationWindow {
             Text {
                 id: mensaje
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, Math.max(120, zona.width - 60 - (botonNube.visible ? botonNube.width : 0)))
+                width: Math.min(implicitWidth, Math.max(120, paneles.width - 60 - (botonNube.visible ? botonNube.width : 0)))
                 text: nube.texto
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                font.pixelSize: 14
-                color: tema.texto
+                font.pixelSize: 15
+                font.weight: Font.Medium
+                color: nube.letra
             }
-            Boton { id: botonNube; anchors.verticalCenter: parent.verticalCenter; visible: nube.accion !== null; text: "Deshacer"; activo: true; onClicked: { nube.visible = false; nube.accion() } }
+            Rectangle {
+                id: botonNube
+                anchors.verticalCenter: parent.verticalCenter
+                visible: nube.accion !== null
+                width: letraNube.implicitWidth + 28
+                height: tema.tactil ? 40 : 30
+                radius: 6
+                color: sobreNube.containsMouse ? "#2a2e32" : "#141618"
+                Text { id: letraNube; anchors.centerIn: parent; text: "Deshacer"; font.pixelSize: 14; font.bold: true; color: "#fcfcfc" }
+                MouseArea { id: sobreNube; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { nube.visible = false; nube.accion() } }
+            }
         }
         Timer { id: apagar; interval: nube.accion ? 10000 : 5000; onTriggered: nube.visible = false }
-    }
-
-    Text {
-        anchors.centerIn: zona
-        width: zona.width - 40
-        visible: ventana.hayBoveda && !ventana.abierta && !inicio.visible
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.Wrap
-        text: ventana.ancha ? "Elige una nota del árbol o pulsa Ctrl+O" : "Abre el panel de la izquierda para elegir una nota"
-        font.pixelSize: 15
-        color: tema.tenue
     }
 
     // Pantalla de inicio: elegir la carpeta.
@@ -976,7 +970,7 @@ ApplicationWindow {
             Keys.onShortcutOverride: e => e.accepted = dlgAtajos.eligiendo !== ""
             Keys.onPressed: e => dlgAtajos.tecla(e)
         }
-        Campo { id: filtroAtajos; width: parent.width; placeholderText: "Filtrar"; onDisplayTextChanged: dlgAtajos.filtrar() }
+        Campo { id: filtroAtajos; busca: true; width: parent.width; placeholderText: "Filtrar"; onDisplayTextChanged: dlgAtajos.filtrar() }
         ListView {
             width: parent.width
             height: Math.min(contentHeight, ventana.height * 0.45)

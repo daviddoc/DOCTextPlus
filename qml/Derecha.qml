@@ -10,6 +10,7 @@ Rectangle {
     property int cual: prefs.valor("derecha", 0)
     signal abrirNota(int nota, int linea)
     signal buscarEtiqueta(string etiqueta)
+    signal salir()
 
     function ver(n: int) {
         cual = n
@@ -34,6 +35,8 @@ Rectangle {
         }
         Campo {
             id: filtro
+            busca: true
+            onSalir: panel.salir()
             Layout.fillWidth: true
             Layout.margins: 8
             placeholderText: ["Filtrar enlaces…", "Filtrar el esquema…", "Filtrar etiquetas…"][panel.cual]
