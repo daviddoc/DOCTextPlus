@@ -6,7 +6,8 @@ Popup {
     id: rapida
 
     required property var boveda
-    signal abrirNota(int nota, int linea)
+    signal abrirNota(int nota, int linea, bool nueva)
+    property bool nueva: false
 
     x: (parent.width - width) / 2
     y: Math.min(60, parent.height * 0.06)
@@ -15,10 +16,11 @@ Popup {
     padding: 8
     modal: true
     focus: true
-    background: Rectangle { color: "#1f2329"; radius: 8; border.color: "#343a43" }
+    background: Rectangle { color: tema.cabecera; radius: 8; border.color: tema.borde }
 
     onAboutToShow: {
         campo.clear()
+        nueva = false
         boveda.filtrarRapida("")
         lista.currentIndex = 0
     }
@@ -29,13 +31,20 @@ Popup {
         Campo {
             id: campo
             width: parent.width
-            placeholderText: "Abrir nota…"
+            placeholderText: "Abrir nota… (Ctrl+Intro, en otra pestaña)"
             // También con lo que el teclado del móvil aún está componiendo.
             onDisplayTextChanged: {
                 rapida.boveda.filtrarRapida(displayText)
                 lista.currentIndex = 0
             }
-            onAccepted: lista.elegirActual()
+            onAccepted: { rapida.nueva = false; lista.elegirActual() }
+            Keys.onPressed: e => {
+                if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && (e.modifiers & Qt.ControlModifier)) {
+                    rapida.nueva = true
+                    lista.elegirActual()
+                    e.accepted = true
+                }
+            }
             Keys.onDownPressed: lista.incrementCurrentIndex()
             Keys.onUpPressed: lista.decrementCurrentIndex()
         }
@@ -47,7 +56,7 @@ Popup {
             conCursor: true
             onElegida: (tipo, titulo, nota, linea) => {
                 rapida.close()
-                rapida.abrirNota(nota, -1)
+                rapida.abrirNota(nota, -1, rapida.nueva)
             }
         }
     }

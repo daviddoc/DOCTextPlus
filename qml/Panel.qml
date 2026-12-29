@@ -8,9 +8,19 @@ Rectangle {
 
     required property var boveda
     property int notaActual: -1
+    property string rutaActual: ""
     property int pestana: 0
     signal abrirNota(int nota, int linea)
+    signal abrirRuta(string ruta, bool nueva)
+    signal menuPedido(string ruta, bool carpeta)
+    signal mover(string ruta, string carpeta)
     signal cambiarBoveda()
+
+    function irANotas() {
+        pestana = 0
+        arbol.revelar()
+        filtro.forceActiveFocus()
+    }
 
     function irABuscar(texto: string) {
         pestana = 1
@@ -34,7 +44,7 @@ Rectangle {
             abrirNota(nota, linea)
     }
 
-    color: "#1b1e23"
+    color: tema.ventana
 
     ColumnLayout {
         anchors.fill: parent
@@ -44,13 +54,15 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 0
             Repeater {
-                model: ["Notas", "Buscar", "Etiquetas", "Ficha"]
+                model: [["Notas", "view-list-tree"], ["Buscar", "edit-find"], ["Etiquetas", "tag"], ["Ficha", "documentinfo"]]
                 Boton {
                     required property int index
-                    required property string modelData
+                    required property var modelData
                     Layout.fillWidth: true
                     implicitWidth: 60
-                    text: modelData
+                    text: modelData[0]
+                    icono: modelData[1]
+                    soloIcono: true
                     activo: panel.pestana === index
                     onClicked: panel.pestana = index
                 }
@@ -71,9 +83,22 @@ Rectangle {
                     placeholderText: "Filtrar notas"
                     onDisplayTextChanged: panel.boveda.filtrarNotas(displayText)
                 }
+                Arbol {
+                    id: arbol
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    visible: filtro.displayText === ""
+                    modelo: panel.boveda.arbol
+                    rutaActual: panel.rutaActual
+                    conPermiso: panel.boveda.escribible
+                    onAbrir: (ruta, nueva) => panel.abrirRuta(ruta, nueva)
+                    onMenuPedido: (ruta, carpeta) => panel.menuPedido(ruta, carpeta)
+                    onMover: (ruta, carpeta) => panel.mover(ruta, carpeta)
+                }
                 Filas {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    visible: filtro.displayText !== ""
                     model: panel.boveda.notas
                     notaActual: panel.notaActual
                     onElegida: (tipo, titulo, nota, linea) => panel.elegir(tipo, titulo, nota, linea)
@@ -98,7 +123,7 @@ Rectangle {
                     text: "Da igual con tildes o sin ellas. También vale \"frase exacta\", #etiqueta y ruta:carpeta."
                     wrapMode: Text.Wrap
                     font.pixelSize: 13
-                    color: "#8b929b"
+                    color: tema.tenue
                 }
                 Filas {
                     Layout.fillWidth: true
@@ -135,11 +160,11 @@ Rectangle {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 48
-            color: "#1f2329"
+            color: tema.cabecera
             Column {
                 anchors { left: parent.left; leftMargin: 14; right: cambiar.left; verticalCenter: parent.verticalCenter }
-                Text { width: parent.width; text: panel.boveda.nombre; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 13; font.bold: true; color: "#e6e8eb" }
-                Text { width: parent.width; text: panel.boveda.resumen; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 12; color: "#8b929b" }
+                Text { width: parent.width; text: panel.boveda.nombre; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 13; font.bold: true; color: tema.texto }
+                Text { width: parent.width; text: panel.boveda.resumen; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 12; color: tema.tenue }
             }
             Boton {
                 id: cambiar

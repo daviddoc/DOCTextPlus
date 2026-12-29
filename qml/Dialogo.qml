@@ -19,7 +19,7 @@ Popup {
     modal: true
     focus: true
     closePolicy: Popup.CloseOnEscape
-    background: Rectangle { color: "#1f2329"; radius: 8; border.color: "#343a43" }
+    background: Rectangle { color: tema.ventana; radius: 8; border.color: tema.borde }
 
     contentItem: Column {
         spacing: 12
@@ -30,7 +30,7 @@ Popup {
             wrapMode: Text.Wrap
             font.pixelSize: 19
             font.bold: true
-            color: "#e6e8eb"
+            color: tema.texto
         }
         Text {
             width: parent.width
@@ -39,7 +39,7 @@ Popup {
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             font.pixelSize: 15
-            color: "#aab0b8"
+            color: tema.tenue
         }
         Column { id: hueco; width: parent.width; spacing: 10 }
         Text {
@@ -49,7 +49,7 @@ Popup {
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             font.pixelSize: 14
-            color: "#f08c8c"
+            color: tema.negativo
         }
         Flow { id: fila; width: parent.width; spacing: 8 }
     }

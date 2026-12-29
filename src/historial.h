@@ -22,6 +22,7 @@ public:
     bool anotar(const QString &ruta, const QString &texto, bool siempre = false,
                 const QDateTime &ahora = QDateTime::currentDateTime());
     QList<Version> versiones(const QString &ruta) const; // la más reciente, primero
+    QStringList conHistorial() const; // rutas de todas las notas que tienen versiones
     static QString leer(const QString &archivo, bool *bien = nullptr);
     void mover(const QString &desde, const QString &hasta);
 

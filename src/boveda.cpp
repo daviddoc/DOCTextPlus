@@ -2,7 +2,9 @@
 #include "enlaces.h"
 #include "texto.h"
 
+#include <QDateTime>
 #include <QDir>
+#include <QDirIterator>
 #include <QLocale>
 #include <QFile>
 #include <QFileInfo>
@@ -45,7 +47,7 @@ QString conMarcas(const LineaEncontrada &l)
     int pos = 0;
     for (auto [a, largo] : l.marcas) {
         s += l.texto.mid(pos, a - pos).toHtmlEscaped();
-        s += QLatin1String("<font color=\"#38bdf8\"><b>") + l.texto.mid(a, largo).toHtmlEscaped() + QLatin1String("</b></font>");
+        s += QStringLiteral("<font color=\"\uE000\"><b>") + l.texto.mid(a, largo).toHtmlEscaped() + QLatin1String("</b></font>");
         pos = a + largo;
     }
     return s + l.texto.mid(pos).toHtmlEscaped();
@@ -53,9 +55,9 @@ QString conMarcas(const LineaEncontrada &l)
 
 } // namespace
 
-Boveda::Boveda(Editor *editor, QObject *padre)
+Boveda::Boveda(Sesion *sesion, QObject *padre)
     : QObject(padre)
-    , m_editor(editor)
+    , m_sesion(sesion)
     , m_cancelarCarga(std::make_shared<std::atomic_bool>(false))
     , m_cancelarBusqueda(std::make_shared<std::atomic_bool>(false))
 {
@@ -63,12 +65,18 @@ Boveda::Boveda(Editor *editor, QObject *padre)
     m_calma.setInterval(800); // OneDrive suele traer varios archivos seguidos
     connect(&m_calma, &QTimer::timeout, this, &Boveda::refrescar);
     connect(&m_vigia, &QFileSystemWatcher::directoryChanged, this, [this] { m_calma.start(); });
-    connect(m_editor, &Editor::guardada, this, [this](const QString &r) { releer({r}); });
-    connect(m_editor, &Editor::cambiadaFuera, this, [this](const QString &r) { releer({r}); });
-    connect(m_editor, &Editor::creada, this, [this] { refrescar(); });
-    connect(m_editor, &Editor::cambioNota, this, [this] {
+    connect(m_sesion, &Sesion::guardada, this, [this](const QString &r) { releer({r}); });
+    connect(m_sesion, &Sesion::cambiadaFuera, this, [this](const QString &r) { releer({r}); });
+    connect(m_sesion, &Sesion::creada, this, [this] { refrescar(); });
+    connect(m_sesion, &Sesion::cambioActual, this, [this] {
         emit cambioIndice();
         mostrarFicha();
+        if (m_pendientes.removeAll(m_sesion->actual()->ruta()))
+            emit cambioEstado();
+    });
+    connect(&m_arbol, &Arbol::cambioAbiertas, this, [this] {
+        if (!esEjemplo() && !m_raiz.isEmpty())
+            ajustes().setValue(QStringLiteral("abiertas/") + QString::fromLatin1(m_raiz.toUtf8().toHex()), m_arbol.abiertas());
     });
 }
 
@@ -166,7 +174,9 @@ void Boveda::cargar(const QString &raiz)
                 m_escribible = a.value(QStringLiteral("escribir")).toStringList().contains(raiz);
                 QThreadPool::globalInstance()->start([h = m_historial] { h->podar(); });
             }
-            m_editor->ponerBoveda(raiz, m_escribible, esEjemplo(), m_historial);
+            m_sesion->ponerBoveda(raiz, m_escribible, esEjemplo(), m_historial,
+                                  [this](const QString &r) { return m_indice && m_indice->numeroDe(r) >= 0; });
+            m_arbol.ponerAbiertas(esEjemplo() ? QStringList() : ajustes().value(QStringLiteral("abiertas/") + QString::fromLatin1(raiz.toUtf8().toHex())).toStringList());
             m_filtroNotas.clear();
             m_filtroEtiquetas.clear();
             m_consulta.clear();
@@ -178,6 +188,7 @@ void Boveda::cargar(const QString &raiz)
                         m_pendientes += r;
             ponerEstado(QStringLiteral("lista"));
             emit abierta();
+            m_sesion->restaurar();
             devolverMemoria();
         }, Qt::QueuedConnection);
     });
@@ -187,7 +198,7 @@ void Boveda::permitirEscribir(bool si)
 {
     if (esEjemplo() || m_raiz.isEmpty() || si == m_escribible)
         return;
-    if (!si && !m_editor->dejar())
+    if (!si && !m_sesion->atascada().isEmpty())
         return;
     m_escribible = si;
     QSettings a = ajustes();
@@ -196,7 +207,7 @@ void Boveda::permitirEscribir(bool si)
     if (si)
         con += m_raiz;
     a.setValue(QStringLiteral("escribir"), con);
-    m_editor->ponerPermiso(si);
+    m_sesion->ponerPermiso(si);
     ponerResumen();
     emit cambioEstado();
 }
@@ -206,6 +217,7 @@ void Boveda::poner(std::shared_ptr<const Indice> indice)
 {
     m_indice = std::move(indice);
     m_todasEtiquetas = m_indice->resumenEtiquetas();
+    ponerArbol();
     filtrarNotas(m_filtroNotas);
     filtrarEtiquetas(m_filtroEtiquetas);
     m_aviso.clear();
@@ -266,7 +278,8 @@ void Boveda::refrescar()
 {
     if (!m_indice || esEjemplo() || m_estado != QLatin1String("lista"))
         return;
-    m_editor->comprobarDisco();
+    for (Editor *e : m_sesion->documentos()->lista())
+        e->comprobarDisco();
     if (m_refrescando) {
         m_otraVez = true;
         return;
@@ -299,43 +312,83 @@ void Boveda::refrescar()
 
 int Boveda::notaActual() const
 {
-    return m_indice && m_editor->abierta() ? m_indice->numeroDe(m_editor->ruta()) : -1;
+    return m_indice ? m_indice->numeroDe(m_sesion->actual()->ruta()) : -1;
 }
 
-void Boveda::abrirNota(int nota)
+int Boveda::puntos(const QString &consulta, const QString &texto) const
 {
-    if (!valida(nota))
-        return;
-    const QString ruta = m_indice->notas[nota].ruta;
-    m_editor->abrir(ruta);
-    if (m_pendientes.removeAll(ruta))
-        emit cambioEstado();
+    return parecido(sinTildes(consulta).simplified(), sinTildes(texto));
+}
+
+void Boveda::ponerArbol()
+{
+    QStringList carpetas;
+    for (const QString &c : m_indice->carpetas)
+        carpetas += c.mid(m_indice->raiz.size() + 1);
+    m_arbol.poner(m_indice->rutas(), carpetas);
 }
 
 // ---------- Operaciones ----------
+
+bool Boveda::esCarpeta(const QString &ruta) const
+{
+    return !ruta.isEmpty() && m_indice->numeroDe(ruta) < 0 && QFileInfo(m_raiz + QLatin1Char('/') + ruta).isDir();
+}
+
+QStringList Boveda::notasEn(const QString &ruta) const
+{
+    if (m_indice->numeroDe(ruta) >= 0)
+        return {ruta};
+    QStringList r;
+    for (const Nota &n : m_indice->notas)
+        if (n.ruta.startsWith(ruta + QLatin1Char('/')))
+            r += n.ruta;
+    return r;
+}
 
 QString Boveda::destinoValido(const QString &escrita, QString *ruta) const
 {
     if (!m_escribible)
         return tr("La bóveda está abierta en solo lectura.");
-    QString r = limpiarRuta(escrita);
-    if (esMarkdown(r))
-        r = limpiarRuta(r.left(r.lastIndexOf(QLatin1Char('.'))));
-    if (r.isEmpty())
+    *ruta = limpiarRuta(escrita);
+    if (ruta->isEmpty())
         return tr("Escribe un nombre.");
-    *ruta = r + QStringLiteral(".md");
+    return {};
+}
+
+QString Boveda::darDestino(const QString &ruta, const QString &escrita, QString *destino) const
+{
+    if (const QString e = destinoValido(escrita, destino); !e.isEmpty())
+        return e;
+    const bool carpeta = !ruta.isEmpty() && esCarpeta(ruta);
+    if (!carpeta) {
+        if (esMarkdown(*destino))
+            *destino = limpiarRuta(destino->left(destino->lastIndexOf(QLatin1Char('.'))));
+        if (destino->isEmpty())
+            return tr("Escribe un nombre.");
+        *destino += ruta.isEmpty() ? QStringLiteral(".md") : ruta.mid(ruta.lastIndexOf(QLatin1Char('.'))); // conserva «.markdown»
+    }
+    if (!ruta.isEmpty() && *destino == ruta)
+        return tr("Es el nombre que ya tiene.");
+    if (carpeta && destino->startsWith(ruta + QLatin1Char('/')))
+        return tr("Una carpeta no se puede meter dentro de sí misma.");
     // OneDrive y Windows no distinguen mayúsculas: «nota» y «Nota» chocarían.
+    const auto choca = [&](const QString &r) { return r != ruta && r.compare(*destino, Qt::CaseInsensitive) == 0; };
     for (const Nota &n : m_indice->notas)
-        if (n.ruta != m_renombrando && n.ruta.compare(*ruta, Qt::CaseInsensitive) == 0)
+        if (choca(n.ruta))
             return tr("Ya existe una nota con ese nombre.");
+    for (const QString &c : m_indice->carpetas)
+        if (choca(c.mid(m_raiz.size() + 1)))
+            return tr("Ya existe una carpeta con ese nombre.");
+    if (QFileInfo::exists(m_raiz + QLatin1Char('/') + *destino) && destino->compare(ruta, Qt::CaseInsensitive) != 0)
+        return tr("Ya existe algo con ese nombre.");
     return {};
 }
 
 QString Boveda::crear(const QString &escrita)
 {
     QString ruta;
-    m_renombrando.clear();
-    if (const QString e = destinoValido(escrita, &ruta); !e.isEmpty())
+    if (const QString e = darDestino({}, escrita, &ruta); !e.isEmpty())
         return e;
     QString error;
     if (!crearArchivo(m_raiz + QLatin1Char('/') + ruta, {}, &error))
@@ -352,29 +405,30 @@ QString Boveda::crear(const QString &escrita)
     return {};
 }
 
-QString Boveda::prepararRenombrar(const QString &escrita)
+QString Boveda::crearCarpeta(const QString &escrita)
 {
-    m_afectadas.poner({});
     QString ruta;
-    m_renombrando = m_editor->ruta();
     if (const QString e = destinoValido(escrita, &ruta); !e.isEmpty())
         return e;
-    const int nota = notaActual();
-    if (nota < 0)
-        return tr("No hay ninguna nota abierta.");
-    const QString actual = m_editor->ruta();
-    if (esMarkdown(actual) && !actual.endsWith(QLatin1String(".md")))
-        ruta = ruta.left(ruta.size() - 3) + actual.mid(actual.lastIndexOf(QLatin1Char('.'))); // conserva «.markdown»
-    if (ruta == actual)
-        return tr("Es el nombre que ya tiene.");
-    const QString destino = m_raiz + QLatin1Char('/') + ruta;
-    if (QFile::exists(destino) && ruta.compare(actual, Qt::CaseInsensitive) != 0)
-        return tr("Ya existe una nota con ese nombre.");
-    const Mudanza m(m_indice->rutas(), nota, ruta, m_raiz);
+    for (const QString &c : m_indice->carpetas)
+        if (c.mid(m_raiz.size() + 1).compare(ruta, Qt::CaseInsensitive) == 0)
+            return tr("Ya existe una carpeta con ese nombre.");
+    if (QFileInfo::exists(m_raiz + QLatin1Char('/') + ruta) || !QDir().mkpath(m_raiz + QLatin1Char('/') + ruta))
+        return tr("No se puede crear la carpeta.");
+    m_arbol.desplegar(carpetaDe(ruta));
+    refrescar();
+    return {};
+}
+
+QString Boveda::prepararMudanza(const QString &ruta, const QString &escrita)
+{
+    m_afectadas.poner({});
+    QString destino;
+    if (const QString e = darDestino(ruta, escrita, &destino); !e.isEmpty())
+        return e;
+    const Mudanza m(m_indice->rutas(), ruta, destino, m_raiz);
     QList<Fila> filas;
     for (int i = 0; i < m_indice->notas.size(); ++i) {
-        if (i != nota && m_indice->notas[i].enlaces.isEmpty())
-            continue; // sin enlaces no hay nada que cambiar
         const auto n = cambiosDeEnlaces(textoDe(i), i, m).size();
         if (n)
             filas.append({nombreDeNota(m_indice->notas[i].ruta), plural(int(n), tr("enlace"), tr("enlaces")), QStringLiteral("aviso"), i});
@@ -383,45 +437,64 @@ QString Boveda::prepararRenombrar(const QString &escrita)
     return {};
 }
 
-QString Boveda::renombrar(const QString &escrita)
+QString Boveda::mudar(const QString &ruta, const QString &escrita)
 {
-    if (const QString e = prepararRenombrar(escrita); !e.isEmpty())
+    QString destino;
+    if (const QString e = darDestino(ruta, escrita, &destino); !e.isEmpty())
         return e;
-    if (m_editor->soloLectura())
-        return tr("Esta nota es de solo lectura.");
-    if (!m_editor->guardar())
-        return m_editor->error();
-    QString ruta;
-    destinoValido(escrita, &ruta);
-    const QString actual = m_editor->ruta();
-    ruta = ruta.left(ruta.size() - 3) + actual.mid(actual.lastIndexOf(QLatin1Char('.')));
-    const int nota = notaActual();
-    const Mudanza m(m_indice->rutas(), nota, ruta, m_raiz);
-    const QString desde = m_raiz + QLatin1Char('/') + actual, hasta = m_raiz + QLatin1Char('/') + ruta;
+    // Todo lo abierto, guardado antes: así se trabaja sobre lo que hay en el disco.
+    if (const QString r = m_sesion->atascada(); !r.isEmpty())
+        return tr("Antes hay que guardar «%1».").arg(nombreDeNota(r));
+    for (Editor *e : m_sesion->documentos()->lista())
+        if (e->sinGuardar())
+            return tr("Antes hay que resolver los cambios de «%1».").arg(e->titulo());
 
+    const bool carpeta = esCarpeta(ruta);
+    const Mudanza m(m_indice->rutas(), ruta, destino, m_raiz);
+    const QString desde = m_raiz + QLatin1Char('/') + ruta, hasta = m_raiz + QLatin1Char('/') + destino;
     if (!QDir().mkpath(QFileInfo(hasta).absolutePath()))
         return tr("No se puede crear la carpeta.");
-    // QFile::rename no pisa un archivo que exista. Cambiar solo mayúsculas va en dos pasos.
-    if (actual.compare(ruta, Qt::CaseInsensitive) == 0) {
-        const QString paso = hasta + QStringLiteral(".renombrando");
-        if (!QFile::rename(desde, paso))
-            return tr("No se puede renombrar la nota.");
-        if (!QFile::rename(paso, hasta)) {
-            QFile::rename(paso, desde);
-            return tr("No se puede renombrar la nota.");
-        }
-    } else if (!QFile::rename(desde, hasta)) {
-        return tr("No se puede renombrar la nota.");
+    // En Windows no se puede mover una carpeta que se está vigilando.
+    if (carpeta) {
+        QStringList dentro;
+        for (const QString &c : m_vigia.directories())
+            if (c == desde || c.startsWith(desde + QLatin1Char('/')))
+                dentro += c;
+        if (!dentro.isEmpty())
+            m_vigia.removePaths(dentro);
     }
-    m_historial->mover(actual, ruta);
-    m_editor->renombrada(ruta);
+    // rename() no pisa nada que exista. Cambiar solo mayúsculas va en dos pasos.
+    const auto renombrar = [&](const QString &a, const QString &b) { return carpeta ? QDir().rename(a, b) : QFile::rename(a, b); };
+    bool bien = false;
+    if (ruta.compare(destino, Qt::CaseInsensitive) == 0) {
+        const QString paso = hasta + QStringLiteral(".renombrando");
+        bien = renombrar(desde, paso);
+        if (bien && !renombrar(paso, hasta)) {
+            renombrar(paso, desde);
+            bien = false;
+        }
+    } else {
+        bien = renombrar(desde, hasta);
+    }
+    if (!bien) {
+        vigilar();
+        return carpeta ? tr("No se puede mover la carpeta. ¿La está usando otro programa?") : tr("No se puede renombrar la nota.");
+    }
 
-    // Los enlaces de las demás. Cada nota se lee del disco en este momento, no de lo que se sabía.
+    QHash<QString, QString> cambiadas;
+    for (int i = 0; i < m.antes.size(); ++i)
+        if (m.seMuda(i)) {
+            cambiadas.insert(m.antes[i], m.despues[i]);
+            m_historial->mover(m.antes[i], m.despues[i]);
+        }
+    if (carpeta)
+        m_arbol.renombrada(ruta, destino);
+    m_sesion->renombradas(cambiadas);
+
+    // Los enlaces. Cada nota se lee del disco en este momento, no de lo que se sabía.
     QStringList fallos;
-    for (int i = 0; i < m_indice->notas.size(); ++i) {
-        const QString r = m.despues[i];
-        if (i != nota && m_indice->notas[i].enlaces.isEmpty())
-            continue;
+    for (int i = 0; i < m.despues.size(); ++i) {
+        const QString &r = m.despues[i];
         const Contenido c = leerNota(m_raiz + QLatin1Char('/') + r);
         if (!c.legible)
             continue;
@@ -429,8 +502,7 @@ QString Boveda::renombrar(const QString &escrita)
         if (cambios.isEmpty())
             continue;
         QString error;
-        const QByteArray original = codificar(c.texto, c.formato);
-        if (!c.utf8 || huellaDe(original) != c.huella) {
+        if (!c.utf8 || huellaDe(codificar(c.texto, c.formato)) != c.huella) {
             fallos += r;
             continue;
         }
@@ -438,46 +510,120 @@ QString Boveda::renombrar(const QString &escrita)
         if (!escribirSeguro(m_raiz + QLatin1Char('/') + r, codificar(aplicar(c.texto, cambios), c.formato), &error))
             fallos += r;
     }
-    m_editor->comprobarDisco(); // por si la propia nota también tenía enlaces que cambiar
-    refrescar();
+    refrescar(); // también relee las notas abiertas
     if (!fallos.isEmpty())
-        return tr("La nota se ha renombrado, pero no se han podido actualizar los enlaces de: %1").arg(fallos.join(QStringLiteral(", ")));
+        return tr("Hecho, pero no se han podido actualizar los enlaces de: %1").arg(fallos.join(QStringLiteral(", ")));
     return {};
 }
 
-int Boveda::cuantasEnlazan() const
+QVariantMap Boveda::resumenDe(const QString &ruta) const
 {
-    const int n = notaActual();
-    if (n < 0)
-        return 0;
+    QVariantMap r;
+    if (!m_indice)
+        return r;
+    const QStringList notas = notasEn(ruta);
+    const QSet<QString> dentro(notas.cbegin(), notas.cend());
     QSet<int> origenes;
-    for (const Entrante &e : m_indice->notas[n].entrantes)
-        origenes.insert(e.origen);
-    return int(origenes.size());
+    for (const QString &n : notas)
+        for (const Entrante &e : m_indice->notas[m_indice->numeroDe(n)].entrantes)
+            if (!dentro.contains(m_indice->notas[e.origen].ruta))
+                origenes.insert(e.origen);
+    int archivos = 0;
+    if (esCarpeta(ruta)) {
+        QDirIterator it(m_raiz + QLatin1Char('/') + ruta, QDir::Files | QDir::Hidden | QDir::System, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            it.next();
+            ++archivos;
+        }
+        archivos -= int(notas.size());
+    }
+    r.insert(QStringLiteral("carpeta"), esCarpeta(ruta));
+    r.insert(QStringLiteral("notas"), int(notas.size()));
+    r.insert(QStringLiteral("otros"), archivos);
+    r.insert(QStringLiteral("enlazan"), int(origenes.size()));
+    return r;
 }
 
-QString Boveda::borrar(bool paraSiempre)
+QString Boveda::borrar(const QString &ruta, bool paraSiempre)
 {
-    if (!m_escribible || !m_editor->abierta())
+    if (!m_escribible)
         return tr("La bóveda está abierta en solo lectura.");
-    const QString ruta = m_editor->ruta();
+    if (ruta.isEmpty())
+        return tr("No hay nada que borrar.");
+    const bool carpeta = esCarpeta(ruta);
+    const QStringList notas = notasEn(ruta);
+    if (!carpeta && notas.isEmpty())
+        return tr("Ya no existe.");
+    // Una versión de cada nota en el historial antes que nada: la del disco y, si es distinta, la de la pantalla.
+    for (const QString &n : notas) {
+        const Contenido c = leerNota(m_raiz + QLatin1Char('/') + n);
+        if (c.existe && (!c.legible || !m_historial->anotar(n, c.texto, true)))
+            return tr("No se ha podido guardar una copia de «%1» antes de borrar, así que no se borra nada.").arg(nombreDeNota(n));
+        if (Editor *e = m_sesion->documentos()->de(n); e && e->sinGuardar())
+            m_historial->anotar(n, e->texto(), true);
+    }
     const QString archivo = m_raiz + QLatin1Char('/') + ruta;
-    // Una versión en el historial antes que nada: la del disco y, si es distinta, la de la pantalla.
-    const Contenido c = leerNota(archivo);
-    if (c.existe) {
-        if (!c.legible || !m_historial->anotar(ruta, c.texto, true))
-            return tr("No se ha podido guardar una copia antes de borrar, así que no se borra.");
-        if (m_editor->sinGuardar())
-            m_historial->anotar(ruta, m_editor->texto(), true);
+    if (carpeta)
+        for (const QString &c : m_vigia.directories())
+            if (c == archivo || c.startsWith(archivo + QLatin1Char('/')))
+                m_vigia.removePath(c);
+    if (QFileInfo::exists(archivo)) {
         if (paraSiempre) {
-            if (!QFile::remove(archivo))
-                return tr("No se puede borrar la nota.");
+            if (!(carpeta ? QDir(archivo).removeRecursively() : QFile::remove(archivo))) {
+                refrescar();
+                return carpeta ? tr("No se ha podido borrar toda la carpeta.") : tr("No se puede borrar la nota.");
+            }
         } else if (!aLaPapelera(archivo)) {
+            vigilar();
             return QStringLiteral("sin papelera");
         }
     }
-    m_historial->quitarRecuperacion(ruta);
-    m_editor->cerrar();
+    for (const QString &n : notas)
+        m_historial->quitarRecuperacion(n);
+    m_sesion->olvidar(notas);
+    refrescar();
+    return {};
+}
+
+void Boveda::cargarBorradas()
+{
+    QList<Fila> filas;
+    m_rutasBorradas.clear();
+    if (m_historial) {
+        QList<std::pair<QDateTime, QString>> lista;
+        for (const QString &r : m_historial->conHistorial())
+            if (m_indice->numeroDe(r) < 0)
+                lista.append({m_historial->versiones(r).first().fecha, r});
+        std::sort(lista.begin(), lista.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+        const QLocale es(QLocale::Spanish);
+        for (const auto &[fecha, r] : std::as_const(lista)) {
+            m_rutasBorradas += r;
+            filas.append({nombreDeNota(r), es.toString(fecha, QStringLiteral("d MMM yyyy, H:mm")), QStringLiteral("version")});
+        }
+    }
+    m_borradas.poner(std::move(filas));
+}
+
+QString Boveda::textoDeBorrada(int fila) const
+{
+    if (!m_historial || fila < 0 || fila >= m_rutasBorradas.size())
+        return {};
+    const auto v = m_historial->versiones(m_rutasBorradas[fila]);
+    return v.isEmpty() ? QString() : Historial::leer(v.first().archivo);
+}
+
+QString Boveda::recuperarBorrada(int fila)
+{
+    if (!m_escribible)
+        return tr("La bóveda está abierta en solo lectura.");
+    if (!m_historial || fila < 0 || fila >= m_rutasBorradas.size())
+        return tr("Elige una nota.");
+    const QString ruta = m_rutasBorradas[fila];
+    QString destino, error;
+    if (const QString e = darDestino({}, ruta, &destino); !e.isEmpty())
+        return e;
+    if (!crearArchivo(m_raiz + QLatin1Char('/') + ruta, textoDeBorrada(fila).toUtf8(), &error))
+        return error;
     refrescar();
     return {};
 }
@@ -548,8 +694,9 @@ void Boveda::buscar(const QString &texto)
     ponerBuscando(true);
     // Lo que se está escribiendo aún puede no estar en el disco.
     QHash<int, QString> cambiadas;
-    if (const int n = notaActual(); n >= 0)
-        cambiadas.insert(n, m_editor->texto());
+    for (Editor *e : m_sesion->documentos()->lista())
+        if (const int n = m_indice->numeroDe(e->ruta()); n >= 0 && (e->sinGuardar() || esEjemplo()))
+            cambiadas.insert(n, e->texto());
     QThreadPool::globalInstance()->start([this, texto, cancelar, indice = m_indice, cambiadas] {
         const auto encontrados = indice->buscar(texto, cambiadas, *cancelar);
         QList<Fila> filas;
@@ -629,7 +776,8 @@ QString Boveda::textoDe(int nota) const
 {
     if (!valida(nota))
         return {};
-    return nota == notaActual() ? m_editor->texto() : leerTexto(m_indice->archivo(nota));
+    const Editor *e = m_sesion->documentos()->de(m_indice->notas[nota].ruta);
+    return e ? e->texto() : leerTexto(m_indice->archivo(nota));
 }
 
 int Boveda::enlaceEn(const QString &texto, int posicion) const

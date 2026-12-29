@@ -7,13 +7,25 @@
 #include <QFileSystemWatcher>
 #include <QObject>
 #include <QPointer>
+#include <QTextDocument>
 #include <QTimer>
 
 #include <memory>
 
-class QTextDocument;
 
-// La nota abierta: la carga, la guarda y vigila si cambia desde fuera.
+
+// Lo que comparten todas las notas abiertas de una bóveda.
+struct Entorno {
+    QString raiz;
+    bool permiso = false; // si se puede escribir en la bóveda
+    bool memoria = false; // la de ejemplo: los cambios no van al disco
+    bool automatico = true;
+    std::shared_ptr<Historial> historial;
+    QHash<QString, QString> enMemoria;
+    QFileSystemWatcher vigia; // uno para todas: el sistema limita cuántos puede haber
+};
+
+// Una nota abierta: la carga, la guarda y vigila si cambia desde fuera.
 // Regla: antes de escribir se comprueba que el disco sigue como lo dejamos. Si no, no se escribe.
 class Editor : public QObject
 {
@@ -26,19 +38,16 @@ class Editor : public QObject
     Q_PROPERTY(bool borradaFuera READ borradaFuera NOTIFY cambioEstado)
     Q_PROPERTY(QString estado READ estado NOTIFY cambioEstado) // para enseñarlo: «Guardado», «Sin guardar»…
     Q_PROPERTY(QString error READ error NOTIFY cambioEstado)
-    Q_PROPERTY(bool automatico READ automatico WRITE ponerAutomatico NOTIFY cambioAjustes)
     Q_PROPERTY(Lista *diferencias READ diferencias CONSTANT)
     Q_PROPERTY(Lista *versiones READ versiones CONSTANT)
 
 public:
-    explicit Editor(QObject *padre = nullptr);
+    explicit Editor(std::shared_ptr<Entorno> entorno, QObject *padre = nullptr);
+    ~Editor() override;
 
     // El TextEdit de la interfaz. Su documento es la única copia del texto abierto.
     void conectar(QObject *textEdit, QTextDocument *documento);
-
-    // «permiso»: si se puede escribir en la bóveda. «memoria»: de ejemplo, los cambios no van al disco.
-    void ponerBoveda(const QString &raiz, bool permiso, bool memoria, std::shared_ptr<Historial> historial);
-    void ponerPermiso(bool si);
+    void recargarPermiso();
 
     QString ruta() const { return m_ruta; }
     QString titulo() const;
@@ -48,14 +57,13 @@ public:
     bool borradaFuera() const { return m_borrada; }
     QString estado() const;
     QString error() const { return m_error; }
-    bool automatico() const { return m_automatico; }
-    void ponerAutomatico(bool si);
+    void cambiaAutomatico();
     Lista *diferencias() { return &m_diferencias; }
     Lista *versiones() { return &m_versiones; }
+    QTextDocument *documento() const { return m_documento; }
     bool abierta() const { return !m_ruta.isEmpty(); }
 
     void abrir(const QString &ruta);
-    void cerrar(); // sin preguntar ni guardar
     void renombrada(const QString &nueva);
 
     Q_INVOKABLE QString texto() const;
@@ -80,13 +88,12 @@ public:
 signals:
     void cambioNota();
     void cambioEstado();
-    void cambioAjustes();
     void guardada(const QString &ruta);      // se ha escrito en el disco
     void cambiadaFuera(const QString &ruta); // se ha recargado del disco
     void creada(const QString &ruta);
 
 private:
-    QString archivo() const { return m_raiz + QLatin1Char('/') + m_ruta; }
+    QString archivo() const { return m_entorno->raiz + QLatin1Char('/') + m_ruta; }
     void tocada();
     void ponerTexto(const QString &texto);        // sin poder deshacer: nota nueva
     void reemplazar(const QString &texto);        // solo lo que cambia, y se puede deshacer
@@ -94,19 +101,19 @@ private:
     void marcarGuardada(const QByteArray &huella);
     void vigilar();
     bool fallar(const QString &error);
+    void limpiar();
+    Historial *historial() const { return m_entorno->historial.get(); }
     void avisar() { emit cambioEstado(); }
 
     QPointer<QObject> m_textEdit;
     QPointer<QTextDocument> m_documento;
-    QString m_raiz, m_ruta, m_error, m_motivo;
-    bool m_permiso = false, m_memoria = false;
+    std::shared_ptr<Entorno> m_entorno;
+    QString m_ruta, m_error, m_motivo;
     bool m_soloLectura = true, m_sinGuardar = false, m_conflicto = false, m_borrada = false;
-    bool m_automatico = true, m_cargando = false, m_recuperada = false;
+    bool m_cargando = false, m_recuperada = false, m_aparcada = false;
     Formato m_formato;
     QByteArray m_huella; // la del disco la última vez que lo leímos o escribimos
-    std::shared_ptr<Historial> m_historial;
-    QHash<QString, QString> m_enMemoria;
     QTimer m_espera, m_mirar;
-    QFileSystemWatcher m_vigia;
+    QString m_vigilado;
     Lista m_diferencias, m_versiones;
 };

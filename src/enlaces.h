@@ -14,13 +14,18 @@ struct Cambio {
 
 struct Mudanza {
     QStringList antes;    // rutas de todas las notas
-    QStringList despues;  // las mismas, con la nueva ruta en su sitio
-    int movida = -1;
+    QStringList despues;  // las mismas, con las rutas nuevas en su sitio
     Nombres nombresAntes;
     Nombres nombresDespues;
     QString raiz;         // para comprobar si existe un adjunto
+    QString carpetaAntes, carpetaDespues; // si lo que se muda es una carpeta entera
 
-    Mudanza(const QStringList &rutas, int nota, const QString &rutaNueva, const QString &raizBoveda);
+    // «desde» y «hasta»: una nota (con extensión) o una carpeta.
+    Mudanza(const QStringList &rutas, const QString &desde, const QString &hasta, const QString &raizBoveda);
+
+    bool seMuda(int nota) const { return antes[nota] != despues[nota]; }
+    QString nueva(const QString &ruta) const; // dónde queda un archivo cualquiera
+    bool existe(const QString &ruta) const;   // en su sitio de antes o en el de después
 };
 
 QList<Cambio> cambiosDeEnlaces(const QString &texto, int nota, const Mudanza &m);

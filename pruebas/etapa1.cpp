@@ -58,6 +58,7 @@ static void disco()
     VER(!crearArchivo(a, "pisa", &error) && ver(a) == "dos");
     VER(crearArchivo(t.filePath("x/y/z.md"), "nuevo", &error) && ver(t.filePath("x/y/z.md")) == "nuevo");
 
+    VER(!aLaPapelera(t.filePath("no existe")));
     VER(limpiarRuta("Carpeta/Mi nota") == "Carpeta/Mi nota");
     VER(limpiarRuta("../../etc/passwd") == "etc/passwd");
     VER(limpiarRuta("a:b*c?") == "a b c");
@@ -100,7 +101,7 @@ static void historial()
 
 static QString mover(const QStringList &rutas, int nota, const QString &nueva, int en, const QString &texto, const QString &raiz = {})
 {
-    const Mudanza m(rutas, nota, nueva, raiz);
+    const Mudanza m(rutas, rutas[nota], nueva, raiz);
     return aplicar(texto, cambiosDeEnlaces(texto, en, m));
 }
 
@@ -119,6 +120,16 @@ static void enlaces()
     QTemporaryDir t;
     poner(t.filePath("A/B/img/f 1.png"), "x");
     VER(mover(r, 2, "Honda.md", 2, "![](img/f%201.png) ![](img/no.png)", t.path()) == "![](A/B/img/f%201.png) ![](img/no.png)");
+    // Una carpeta entera, con sus notas y sus adjuntos.
+    poner(t.filePath("A/f.png"), "x");
+    const auto carpeta = [&](int en, const QString &texto) {
+        return aplicar(texto, cambiosDeEnlaces(texto, en, Mudanza(r, "A", "Z/Y", t.path())));
+    };
+    VER(carpeta(0, "[[Otra]] [[A/Otra|x]] [[A/B/Honda#t]] [m](A/Otra.md)") == "[[Otra]] [[Z/Y/Otra|x]] [[Z/Y/B/Honda#t]] [m](Z/Y/Otra.md)");
+    VER(carpeta(0, "![](A/f.png) ![[A/f.png]] ![[f.png]] ![[A/no.png]]") == "![](Z/Y/f.png) ![[Z/Y/f.png]] ![[f.png]] ![[A/no.png]]");
+    VER(carpeta(1, "[m](B/Honda.md) ![](f.png) ![](B/img/f%201.png)") == "[m](B/Honda.md) ![](f.png) ![](B/img/f%201.png)"); // lo de dentro sigue igual
+    VER(carpeta(1, "[m](../Nota.md)") == "[m](../../Nota.md)");
+    VER(carpeta(4, "[m](../A/Otra.md)") == "[m](../Z/Y/Otra.md)");
     // Si el nombre nuevo tapa a otra nota, los enlaces a la otra pasan a llevar la ruta.
     VER(mover(r, 0, "Honda.md", 1, "[[Honda]]") == "[[A/B/Honda]]");
     VER(mover(r, 0, "Rep.md", 1, "[[Nota]] [[Rep]]") == "[[Rep]] [[C/Rep]]");
@@ -156,7 +167,7 @@ static void enlacesAlAzar()
             default: lineas += "[[" + sinTildes(nombreDeNota(d)) + "]]";
             }
         }
-        const Mudanza m(rutas, mov, nueva, {});
+        const Mudanza m(rutas, rutas[mov], nueva, {});
         const QString antes = lineas.join('\n');
         const QStringList despues = aplicar(antes, cambiosDeEnlaces(antes, en, m)).split('\n');
         for (int k = 0; k < 8; ++k) {

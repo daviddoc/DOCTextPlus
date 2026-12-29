@@ -23,7 +23,7 @@ jobs:
       - name: Qt del sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ libgl-dev qt6-base-dev qt6-declarative-dev
+          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ libgl-dev qt6-base-dev qt6-declarative-dev libqt6svg6-dev
       - name: Compilar
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -39,7 +39,7 @@ jobs:
       - name: Preparar
         run: |
           mkdir -p dist/DOCTextPlus
-          cp build/doctextplus scripts/medir-memoria.sh dist/DOCTextPlus/
+          cp -r build/doctextplus scripts/medir-memoria.sh LICENCIAS.md licencias dist/DOCTextPlus/
           tar -C dist -czf DOCTextPlus-linux.tar.gz DOCTextPlus
       - uses: actions/upload-artifact@v4
         with:
@@ -81,7 +81,7 @@ jobs:
           cp "$(find build -name doctextplus.exe | head -1)" dist/DOCTextPlus/DOCTextPlus.exe
           "C:/Qt/$QT_VERSION/msvc2022_64/bin/windeployqt.exe" --release --no-translations --no-opengl-sw --no-compiler-runtime --qmldir qml dist/DOCTextPlus/DOCTextPlus.exe
           for f in msvcp140 msvcp140_1 msvcp140_2 vcruntime140 vcruntime140_1; do cp "/c/Windows/System32/$f.dll" dist/DOCTextPlus/; done
-          cp scripts/medir-memoria.ps1 scripts/medir-memoria.bat dist/DOCTextPlus/
+          cp -r scripts/medir-memoria.ps1 scripts/medir-memoria.bat LICENCIAS.md licencias dist/DOCTextPlus/
           du -sh dist/DOCTextPlus
       # Arranca sin el Qt de la máquina en el PATH: si falta alguna biblioteca, falla aquí.
       - name: Probar que arranca y se puede medir
@@ -125,7 +125,7 @@ jobs:
       - name: Qt para Linux (herramientas) y para Android
         run: |
           pipx install "aqtinstall==3.3.0"
-          aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O "$RUNNER_TEMP/Qt" --archives qtbase qtdeclarative icu
+          aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O "$RUNNER_TEMP/Qt" --archives qtbase qtdeclarative qtsvg icu
           aqt install-qt linux android "$QT_VERSION" android_arm64_v8a -O "$RUNNER_TEMP/Qt"
       - name: Compilar
         run: |

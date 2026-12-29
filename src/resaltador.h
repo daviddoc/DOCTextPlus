@@ -19,6 +19,7 @@ private:
 
     // Añade un formato sin borrar el que ya hubiera (negrita dentro de un título).
     void mezclar(int inicio, int longitud, const QTextCharFormat &formato);
+    void ponerColores();
     void enLinea(const QString &texto);
 
     int m_tamanoBase;

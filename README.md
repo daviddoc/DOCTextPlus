@@ -6,8 +6,8 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 
 ## Etapas
 
-1. **Guardar sin riesgo** (en pruebas).
-2. **Uso diario en escritorio**: pestañas, paneles, árbol de carpetas, lectura, buscar y reemplazar, atajos.
+1. **Guardar sin riesgo** (hecha).
+2. **Uso diario en escritorio** (en curso): pestañas, árbol de carpetas, paleta de comandos y atajos, hechos; faltan paneles, lectura y buscar y reemplazar.
 3. **Escribir**: tablas, listas, snippets, personas, etiquetas y autocompletado, con la carpeta `.doctext`.
 4. **Agenda y Procesos.**
 5. **Android completo.** De momento abre una bóveda inventada (carpeta `ejemplo`) y no guarda.
@@ -25,8 +25,11 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 ## Usar
 
 - `./doctextplus [carpeta]`, o elegir la carpeta al abrir. Recuerda la última.
+- **Ctrl+P**: todas las órdenes. Los atajos se cambian en Ajustes; de entrada son los de DOCText.
+- **Ctrl+O**: abrir una nota escribiendo unas letras; con Ctrl+Intro, en otra pestaña.
 - **Ctrl+S**: guardar. **Ctrl+N**: nota nueva. **F2**: renombrar o mover.
-- **Ctrl+O**: abrir una nota escribiendo unas letras.
+- **Ctrl+W**, **Ctrl+Mayús+T**, **Ctrl+Tab**: cerrar, reabrir y cambiar de pestaña. **Ctrl+Alt+←/→**: atrás y adelante.
+- En el árbol: arrastrar para mover, botón derecho para lo demás, y Ctrl+clic o botón central para abrir en otra pestaña.
 - **Ctrl+Mayús+F**: buscar en todas. Vale `"frase exacta"`, `#etiqueta` y `ruta:carpeta`.
 - **Ctrl+clic** en un enlace `[[ ]]`: abrir esa nota.
 
@@ -54,3 +57,7 @@ En Windows, `medir-memoria.bat` o `medir-memoria.bat DOCText`. Ahí se mide el �
 ## Pruebas
 
 `cmake -DPRUEBAS=ON` y `ctest`. `etapa1` prueba la lectura, el guardado, el historial y los enlaces; `sesion`, el editor entero con cambios desde fuera, conflictos y errores. `volcar` escribe en JSON lo que entiende el índice, para compararlo con DOCText.
+
+## Licencias
+
+Iconos y colores de Breeze (KDE) y letra DejaVu Sans Mono: ver [LICENCIAS.md](LICENCIAS.md).

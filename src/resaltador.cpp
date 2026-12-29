@@ -1,6 +1,6 @@
 #include "resaltador.h"
+#include "tema.h"
 
-#include <QColor>
 #include <QFont>
 
 Resaltador::Resaltador(QTextDocument *documento, int tamanoBase)
@@ -16,15 +16,25 @@ Resaltador::Resaltador(QTextDocument *documento, int tamanoBase)
     , m_reEnlace(QStringLiteral(R"(!?\[\[[^\]\n]+\]\])"))
     , m_reEtiqueta(QStringLiteral(R"((?<![\p{L}\p{N}_#/&\\])#(?=[^#]*[^#0-9\s])[^\s\x{2000}-\x{206F}'!"#$%&()*+,.:;<=>?@^`{|}~\[\]\\]+)"))
 {
-    m_simbolo.setForeground(QColor(0x7a, 0x80, 0x88));
+    connect(Tema::actual(), &Tema::cambio, this, [this] {
+        ponerColores();
+        rehighlight();
+    });
+    ponerColores();
+}
+
+void Resaltador::ponerColores()
+{
+    const Tema *t = Tema::actual();
+    m_simbolo.setForeground(t->tenue());
     m_negrita.setFontWeight(QFont::Bold);
     m_cursiva.setFontItalic(true);
-    m_codigo.setFontFamilies({QStringLiteral("monospace")});
-    m_codigo.setForeground(QColor(0xe5, 0xc0, 0x7b));
-    m_lista.setForeground(QColor(0x38, 0xbd, 0xf8));
+    m_codigo.setFontFamilies({t->letraEditor()});
+    m_codigo.setForeground(t->neutro());
+    m_lista.setForeground(t->acento());
     m_lista.setFontWeight(QFont::Bold);
-    m_enlace.setForeground(QColor(0x38, 0xbd, 0xf8));
-    m_etiqueta.setForeground(QColor(0x8f, 0xd6, 0xa4));
+    m_enlace.setForeground(t->enlace());
+    m_etiqueta.setForeground(t->positivo());
 }
 
 void Resaltador::mezclar(int inicio, int longitud, const QTextCharFormat &formato)

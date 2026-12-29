@@ -126,16 +126,43 @@ bool crearArchivo(const QString &archivo, const QByteArray &datos, QString *erro
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
 // Qt se rinde si no puede crear una papelera en el mismo disco (otra partición, NTFS, red…).
 // La norma de freedesktop permite usar la personal, copiando el archivo: es la que enseña Dolphin.
+
+// Copia un archivo o una carpeta y comprueba lo copiado. No sigue enlaces simbólicos: si hay alguno, no copia.
+static bool copiarTodo(const QString &desde, const QString &hasta)
+{
+    const QFileInfo info(desde);
+    if (info.isSymLink())
+        return false;
+    if (!info.isDir()) {
+        if (!QFile::copy(desde, hasta))
+            return false;
+        QFile a(desde), b(hasta);
+        if (!a.open(QIODevice::ReadOnly) || !b.open(QIODevice::ReadOnly) || a.size() != b.size())
+            return false;
+        while (!a.atEnd())
+            if (const QByteArray trozo = a.read(1 << 20); trozo.isEmpty() || trozo != b.read(1 << 20))
+                return false;
+        return true;
+    }
+    if (!QDir().mkdir(hasta))
+        return false;
+    const auto dentro = QDir(desde).entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+    for (const QFileInfo &e : dentro)
+        if (!copiarTodo(e.filePath(), hasta + QLatin1Char('/') + e.fileName()))
+            return false;
+    return true;
+}
+
+static bool quitarTodo(const QString &que)
+{
+    return QFileInfo(que).isDir() ? QDir(que).removeRecursively() : QFile::remove(que);
+}
+
 static bool aLaPapeleraPersonal(const QString &archivo)
 {
     const QFileInfo info(archivo);
-    QFile origen(archivo);
-    if (!info.isFile() || !origen.open(QIODevice::ReadOnly))
+    if (!info.exists())
         return false;
-    const QByteArray datos = origen.readAll();
-    if (origen.error() != QFileDevice::NoError)
-        return false;
-    origen.close();
     const QString base = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/Trash");
     const QFileDevice::Permissions soloYo = QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner;
     for (const char *c : {"", "/files", "/info"}) {
@@ -145,7 +172,8 @@ static bool aLaPapeleraPersonal(const QString &archivo)
     }
     for (int i = 1; i < 1000; ++i) {
         const QString nombre = i == 1 ? info.fileName()
-            : QStringLiteral("%1 %2.%3").arg(info.completeBaseName()).arg(i).arg(info.suffix());
+            : info.isDir() || info.suffix().isEmpty() ? QStringLiteral("%1 %2").arg(info.fileName()).arg(i)
+                           : QStringLiteral("%1 %2.%3").arg(info.completeBaseName()).arg(i).arg(info.suffix());
         // La ficha se crea primero y sin pisar: así reserva el nombre.
         QFile ficha(base + QStringLiteral("/info/") + nombre + QStringLiteral(".trashinfo"));
         if (!ficha.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
@@ -156,12 +184,16 @@ static bool aLaPapeleraPersonal(const QString &archivo)
         const QByteArray texto = "[Trash Info]\nPath=" + QUrl::toPercentEncoding(info.absoluteFilePath(), "/")
             + "\nDeletionDate=" + QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss")).toLatin1() + "\n";
         const QString destino = base + QStringLiteral("/files/") + nombre;
-        const bool bien = ficha.write(texto) == texto.size() && ficha.flush()
-            && !QFileInfo::exists(destino) && crearArchivo(destino, datos, nullptr) && leerNota(destino).huella == huellaDe(datos);
-        if (bien && QFile::remove(archivo))
-            return true;
-        if (bien)
-            QFile::remove(destino); // no se ha podido quitar de su sitio: todo como estaba
+        if (QFileInfo::exists(destino)) {
+            ficha.remove();
+            continue;
+        }
+        const bool copiado = ficha.write(texto) == texto.size() && ficha.flush() && copiarTodo(archivo, destino);
+        if (copiado) {
+            quitarTodo(archivo);
+            return !QFileInfo::exists(archivo); // si algo se resiste, queda también en la papelera
+        }
+        quitarTodo(destino);
         ficha.remove();
         return false;
     }

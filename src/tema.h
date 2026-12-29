@@ -1,0 +1,61 @@
+#pragma once
+
+#include <QColor>
+#include <QObject>
+#include <QQuickImageProvider>
+
+// Colores de Breeze (KDE), en oscuro y en claro. En QML se usa como «tema».
+class Tema : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(bool claro READ claro WRITE ponerClaro NOTIFY cambio)
+#define COLOR(n) Q_PROPERTY(QColor n READ n NOTIFY cambio)
+    COLOR(vista) COLOR(ventana) COLOR(cabecera) COLOR(texto) COLOR(tenue) COLOR(acento) COLOR(enlace)
+    COLOR(negativo) COLOR(neutro) COLOR(positivo) COLOR(borde) COLOR(sobre) COLOR(pulsado) COLOR(marcado)
+    COLOR(seleccion) COLOR(sobreAcento) COLOR(fondoNegativo) COLOR(fondoPositivo)
+#undef COLOR
+    Q_PROPERTY(QString letraEditor READ letraEditor CONSTANT)
+
+public:
+    explicit Tema(QObject *padre = nullptr);
+    static Tema *actual(); // el del programa, o uno oscuro si no hay (pruebas)
+
+    bool claro() const { return m_claro; }
+    void ponerClaro(bool si);
+    QString letraEditor() const { return QStringLiteral("DejaVu Sans Mono"); }
+
+    QColor vista() const { return m_claro ? QColor(255, 255, 255) : QColor(20, 22, 24); }
+    QColor ventana() const { return m_claro ? QColor(239, 240, 241) : QColor(32, 35, 38); }
+    QColor cabecera() const { return m_claro ? QColor(222, 224, 226) : QColor(41, 44, 48); }
+    QColor texto() const { return m_claro ? QColor(35, 38, 41) : QColor(252, 252, 252); }
+    QColor tenue() const { return m_claro ? QColor(112, 125, 138) : QColor(161, 169, 177); }
+    QColor acento() const { return QColor(61, 174, 233); }
+    QColor enlace() const { return m_claro ? QColor(41, 128, 185) : QColor(29, 153, 243); }
+    QColor negativo() const { return QColor(218, 68, 83); }
+    QColor neutro() const { return QColor(246, 116, 0); }
+    QColor positivo() const { return QColor(39, 174, 96); }
+    // Derivados
+    QColor borde() const { return mezcla(ventana(), texto(), 0.2); }
+    QColor sobre() const { return mezcla(ventana(), acento(), 0.15); }
+    QColor pulsado() const { return mezcla(ventana(), acento(), 0.35); }
+    QColor marcado() const { return mezcla(ventana(), acento(), 0.28); }
+    QColor seleccion() const { return m_claro ? QColor(163, 212, 250) : QColor(30, 87, 116); } // las alternas de Breeze: se lee mejor el formato
+    QColor sobreAcento() const { return m_claro ? QColor(255, 255, 255) : QColor(20, 22, 24); }
+    QColor fondoNegativo() const { return mezcla(ventana(), negativo(), 0.3); }
+    QColor fondoPositivo() const { return mezcla(ventana(), positivo(), 0.25); }
+
+signals:
+    void cambio();
+
+private:
+    static QColor mezcla(const QColor &a, const QColor &b, double cuanto);
+    bool m_claro = false;
+};
+
+// Iconos de Breeze teñidos del color que toque: «image://icono/<nombre>/<color>».
+class Iconos : public QQuickImageProvider
+{
+public:
+    Iconos() : QQuickImageProvider(QQuickImageProvider::Pixmap) {}
+    QPixmap requestPixmap(const QString &id, QSize *tamano, const QSize &pedido) override;
+};

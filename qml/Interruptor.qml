@@ -10,7 +10,7 @@ Switch {
         text: interruptor.text
         wrapMode: Text.Wrap
         font.pixelSize: 15
-        color: interruptor.enabled ? "#e6e8eb" : "#666c75"
+        color: interruptor.enabled ? tema.texto : tema.tenue
         verticalAlignment: Text.AlignVCenter
     }
     indicator: Rectangle {
@@ -18,14 +18,14 @@ Switch {
         width: 44
         height: 24
         radius: 12
-        color: interruptor.checked ? "#1d9fd6" : "#343a43"
+        color: interruptor.checked ? tema.acento : tema.borde
         Rectangle {
             x: interruptor.checked ? 22 : 2
             y: 2
             width: 20
             height: 20
             radius: 10
-            color: "#e6e8eb"
+            color: "white"
         }
     }
 }

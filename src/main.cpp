@@ -1,11 +1,13 @@
 #include "boveda.h"
-#include "editor.h"
-#include "resaltador.h"
+#include "selector.h"
+#include "sesion.h"
+#include "teclas.h"
+#include "tema.h"
 
-#include <QFont>
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
-#include <QQuickTextDocument>
+#include <QQmlContext>
 #include <QUrl>
 #include <QVariantMap>
 
@@ -16,25 +18,25 @@ int main(int argc, char *argv[])
     QGuiApplication::setApplicationDisplayName(QStringLiteral("DOCText Plus"));
     QGuiApplication::setDesktopFileName(QStringLiteral("es.doc.doctextplus"));
 
-    Editor editorNota;
-    Boveda boveda(&editorNota);
+    QGuiApplication::setApplicationVersion(QStringLiteral(VERSION_APP));
+    for (const char *f : {"", "-Bold", "-Oblique", "-BoldOblique"})
+        QFontDatabase::addApplicationFont(QStringLiteral(":/recursos/fuentes/DejaVuSansMono%1.ttf").arg(QLatin1String(f)));
+
+    Tema tema;
+    Sesion sesion;
+    Boveda boveda(&sesion);
+    Selector selector;
+    Teclas teclas;
     QQmlApplicationEngine motor;
+    motor.addImageProvider(QStringLiteral("icono"), new Iconos);
+    motor.rootContext()->setContextProperty(QStringLiteral("tema"), &tema);
     motor.setInitialProperties({{QStringLiteral("boveda"), QVariant::fromValue(&boveda)},
-                                {QStringLiteral("nota"), QVariant::fromValue(&editorNota)}});
+                                {QStringLiteral("sesion"), QVariant::fromValue(&sesion)},
+                                {QStringLiteral("selector"), QVariant::fromValue(&selector)},
+                                {QStringLiteral("teclas"), QVariant::fromValue(&teclas)}});
     motor.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
     if (motor.rootObjects().isEmpty())
         return 1;
-
-    QObject *editor = motor.rootObjects().constFirst()->findChild<QObject *>(QStringLiteral("editor"));
-    if (!editor)
-        return 1;
-    auto *documento = editor->property("textDocument").value<QQuickTextDocument *>();
-    if (!documento)
-        return 1;
-    // El documento es el dueño del resaltador y lo borra al cerrarse.
-    new Resaltador(documento->textDocument(), editor->property("font").value<QFont>().pixelSize());
-
-    editorNota.conectar(editor, documento->textDocument());
 
     // DOCText Plus [carpeta]
     boveda.abrirInicial(QGuiApplication::arguments().value(1));

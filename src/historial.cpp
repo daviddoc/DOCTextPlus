@@ -82,6 +82,17 @@ QList<Historial::Version> Historial::versiones(const QString &ruta) const
     return listar(carpeta(ruta));
 }
 
+QStringList Historial::conHistorial() const
+{
+    QStringList salida;
+    const auto carpetas = QDir(m_raiz).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QFileInfo &c : carpetas)
+        if (!listar(c.filePath()).isEmpty())
+            if (const QByteArray r = leerBytes(c.filePath() + QStringLiteral("/ruta.txt")); !r.isEmpty())
+                salida += QString::fromUtf8(r);
+    return salida;
+}
+
 QString Historial::leer(const QString &archivo, bool *bien)
 {
     bool abierto = false;

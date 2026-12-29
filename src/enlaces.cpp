@@ -42,15 +42,29 @@ QString paraMd(QString ruta)
 
 } // namespace
 
-Mudanza::Mudanza(const QStringList &rutas, int nota, const QString &rutaNueva, const QString &raizBoveda)
+Mudanza::Mudanza(const QStringList &rutas, const QString &desde, const QString &hasta, const QString &raizBoveda)
     : antes(rutas)
-    , despues(rutas)
-    , movida(nota)
     , nombresAntes(rutas)
     , raiz(raizBoveda)
 {
-    despues[nota] = rutaNueva;
+    if (!rutas.contains(desde)) {
+        carpetaAntes = desde;
+        carpetaDespues = hasta;
+    }
+    for (const QString &r : rutas)
+        despues += r == desde ? hasta : nueva(r);
     nombresDespues = Nombres(despues);
+}
+
+QString Mudanza::nueva(const QString &ruta) const
+{
+    return !carpetaAntes.isEmpty() && ruta.startsWith(carpetaAntes + QLatin1Char('/')) ? carpetaDespues + ruta.mid(carpetaAntes.size()) : ruta;
+}
+
+bool Mudanza::existe(const QString &ruta) const
+{
+    return !ruta.isEmpty() && !ruta.startsWith(QLatin1String(".."))
+        && (QFileInfo(raiz + QLatin1Char('/') + ruta).isFile() || QFileInfo(raiz + QLatin1Char('/') + nueva(ruta)).isFile());
 }
 
 QList<Cambio> cambiosDeEnlaces(const QString &texto, int nota, const Mudanza &m)
@@ -69,12 +83,19 @@ QList<Cambio> cambiosDeEnlaces(const QString &texto, int nota, const Mudanza &m)
         const QString dentro = c.captured(1);
         const QString destino = dentro.section(QLatin1Char('|'), 0, 0);
         const auto viejo = m.nombresAntes.buscar(destino, carpetaAntes);
-        if (viejo.nota < 0)
+        if (viejo.nota < 0) {
+            // Un adjunto escrito con su ruta: ![[Carpeta/foto.png]]
+            const QString archivo = destino.section(QLatin1Char('#'), 0, 0).trimmed();
+            if (archivo.contains(QLatin1Char('/')) && m.nueva(archivo) != archivo && m.existe(archivo)) {
+                const qsizetype en = c.capturedStart(1) + dentro.indexOf(archivo);
+                cambios.append({en, en + archivo.size(), m.nueva(archivo)});
+            }
             continue;
+        }
         const auto nuevo = m.nombresDespues.buscar(destino, carpetaDespues);
         const bool porRuta = destino.contains(QLatin1Char('/'));
         // Si la nota no se mueve y el enlace sigue llevando a ella, no se toca.
-        if (viejo.nota != m.movida && nuevo.nota == viejo.nota)
+        if (!m.seMuda(viejo.nota) && nuevo.nota == viejo.nota)
             continue;
         const QString &ruta = m.despues[viejo.nota];
         QString escrito = porRuta || !m.nombresDespues.unico(nombreDeNota(ruta)) ? sinExt(ruta) : nombreDeNota(ruta);
@@ -105,22 +126,26 @@ QList<Cambio> cambiosDeEnlaces(const QString &texto, int nota, const Mudanza &m)
             const bool eraRelativa = !carpetaAntes.isEmpty()
                 && sinTildes(sinExt(unir(carpetaAntes, limpioDestino))) == sinTildes(sinExt(m.antes[viejo]));
             const QString despues = eraRelativa || carpetaAntes.isEmpty() ? relativa(carpetaDespues, m.despues[viejo]) : m.despues[viejo];
-            if (viejo != m.movida && nota != m.movida
+            if (!m.seMuda(viejo) && !m.seMuda(nota)
                 && m.nombresDespues.buscar(limpioDestino, carpetaDespues).nota == viejo)
                 continue;
             if (QUrl::fromPercentEncoding(despues.toUtf8()) == limpioDestino)
                 continue;
             escrito = paraMd(despues);
-        } else if (nota == m.movida && carpetaAntes != carpetaDespues) {
-            // Un adjunto con ruta relativa: si estaba ahí, se corrige el camino desde la carpeta nueva.
-            const QString real = unir(carpetaAntes, destino);
-            if (real.startsWith(QLatin1String("..")) || !QFileInfo::exists(m.raiz + QLatin1Char('/') + real))
-                continue;
-            escrito = paraMd(relativa(carpetaDespues, real));
         } else {
-            continue;
+            // Un adjunto: con ruta desde la nota o, si no, desde la bóveda.
+            const QString relativo = unir(carpetaAntes, destino);
+            if (m.existe(relativo)) {
+                if (m.nueva(relativo) == relativo && carpetaAntes == carpetaDespues)
+                    continue;
+                escrito = paraMd(relativa(carpetaDespues, m.nueva(relativo)));
+            } else if (m.nueva(destino) != destino && m.existe(destino)) {
+                escrito = paraMd(m.nueva(destino));
+            } else {
+                continue;
+            }
         }
-        if (escrito != previo)
+        if (escrito != previo && QUrl::fromPercentEncoding(escrito.toUtf8()) != QDir::cleanPath(destino))
             cambios.append({c.capturedStart(1), c.capturedEnd(1), escrito});
     }
     std::sort(cambios.begin(), cambios.end(), [](const Cambio &a, const Cambio &b) { return a.desde < b.desde; });
