@@ -11,6 +11,7 @@ Item {
     readonly property string clase: f ? f.clase : "tarea"
     readonly property color tinte: raiz.colores[clase] || tema.acento
     readonly property bool senalada: !!f && raiz.marcada === f.ln && raiz.conTeclas && !tema.tactil
+    readonly property bool elegida: !!f && !!raiz.elegidas[f.ln]
     readonly property bool llevada: !!f && raiz.llevada !== null && raiz.llevada.ln === f.ln
     readonly property bool sinCabeza: compacta && !!f && f.hora === "" && f.proyecto === "" // el dibujo, junto al texto
     readonly property real alto: lleno.item ? lleno.item.alto : 0
@@ -58,8 +59,8 @@ Item {
         radius: 10
         transform: Translate { x: fila.corrida }
         color: raton.containsMouse && !fila.senalada ? Qt.tint(base, Qt.rgba(tema.acento.r, tema.acento.g, tema.acento.b, 0.12)) : base
-        readonly property color base: fila.clase === "evento" ? fila.raiz.fondoEvento : fila.raiz.fondoFila
-        border.width: fila.senalada ? 2 : 0
+        readonly property color base: fila.elegida ? tema.marcado : fila.clase === "evento" ? fila.raiz.fondoEvento : fila.raiz.fondoFila
+        border.width: fila.senalada || fila.elegida ? 2 : 0
         border.color: tema.acento
         Item { // la franja de color
             width: 5
@@ -94,6 +95,8 @@ Item {
                 fila.raiz.enfocar()
                 if (e.button === Qt.RightButton)
                     fila.raiz.abrirMenu(fila.f)
+                else if ((e.modifiers & Qt.ControlModifier) || fila.raiz.cuantas > 0)
+                    fila.raiz.alternar(fila.f.ln)
                 else
                     fila.raiz.editar(fila.f.ln)
             }

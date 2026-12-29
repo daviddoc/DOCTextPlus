@@ -56,7 +56,7 @@ ApplicationWindow {
     readonly property var vista: paneles.vista
     readonly property var editor: paneles.editor
     readonly property alias ordenes: comandos
-    readonly property bool leyendo: vista !== null && (vista.puesto === 2 || vista.enAgenda) // no se ve el editor
+    readonly property bool leyendo: vista !== null && (vista.puesto === 2 || vista.enPropia) // no se ve el editor
     function ponerModo(modo: int) { if (modo !== 1 || ancha) paneles.ponerModo(sesion.grupo, modo) }
 
     // Hace algo que obliga a dejar unas notas (o todas, sin «rutas»). Si alguna no se puede guardar, pregunta antes.
@@ -250,13 +250,7 @@ ApplicationWindow {
             vista.irALinea(linea)
     }
 
-    // La agenda, abierta y a la vista; «hacer» recibe su vista. Lo que ya ha pasado no está en la lista: se enseña en el texto.
-    function enAgenda(hacer: var, linea: var) {
-        const ruta = boveda.agenda()
-        if (ruta === "") {
-            avisar("No hay ninguna agenda: una nota con «proyectos:» en sus propiedades y los apartados «## Tareas» y «## Calendario».")
-            return
-        }
+    function abrirLaDe(ruta: string) {
         if (nota.ruta !== ruta) {
             if (sesion.abierta(ruta))
                 sesion.irA(ruta)
@@ -265,6 +259,47 @@ ApplicationWindow {
             else
                 abrirRuta(ruta, sesion.cuantas > 0, false)
         }
+    }
+    // Los procesos, igual que la agenda.
+    function enProcesos(hacer: var) {
+        const ruta = boveda.procesos()
+        if (ruta === "") {
+            avisar("No hay ninguna nota de procesos: una con las tablas de centros o de actividades.")
+            return
+        }
+        abrirLaDe(ruta)
+        let veces = 0
+        const probar = () => {
+            const v = vista
+            if (v && v.documento.ruta === ruta && v.procesos.es) {
+                v.pideTexto = false
+                if (v.procesosVista) {
+                    v.procesosVista.enfocar()
+                    hacer(v.procesosVista)
+                    return
+                }
+            }
+            if (++veces < 40)
+                esperaAgenda.luego(probar)
+        }
+        probar()
+    }
+    function verProcesos() {
+        if (vista && vista.procesos.es && !vista.agenda.es) {
+            vista.pideTexto = !vista.pideTexto
+            Qt.callLater(enfocar)
+        } else {
+            enProcesos(p => p.enfocar())
+        }
+    }
+    // La agenda, abierta y a la vista; «hacer» recibe su vista. Lo que ya ha pasado no está en la lista: se enseña en el texto.
+    function enAgenda(hacer: var, linea: var) {
+        const ruta = boveda.agenda()
+        if (ruta === "") {
+            avisar("No hay ninguna agenda: una nota con «proyectos:» en sus propiedades y los apartados «## Tareas» y «## Calendario».")
+            return
+        }
+        abrirLaDe(ruta)
         let veces = 0
         const probar = () => {
             const v = vista
@@ -648,7 +683,7 @@ ApplicationWindow {
                 { id: "letra-mayor", nombre: "Letra más grande", atajo: "Ctrl++", hacer: () => ventana.cambiarLetra(1) },
                 { id: "letra-menor", nombre: "Letra más pequeña", atajo: "Ctrl+-", hacer: () => ventana.cambiarLetra(-1) },
                 { id: "letra-normal", nombre: "Letra de tamaño normal", atajo: "Ctrl+0", hacer: () => ventana.cambiarLetra(0) },
-                { id: "buscar-global", nombre: "Buscar en todo: notas y agenda", atajo: "Ctrl+Shift+F", cuando: hay, hacer: () => ventana.buscar() },
+                { id: "buscar-global", nombre: "Buscar en todo: notas, agenda y procesos", atajo: "Ctrl+Shift+F", cuando: hay, hacer: () => ventana.buscar() },
                 { id: "mostrar-archivos", nombre: "Ir al árbol de notas", atajo: "Ctrl+Shift+E", cuando: hay, hacer: () => { ventana.panelVisto = true; if (!ventana.ancha) cajon.open(); panel.irANotas() } },
                 { id: "explorador", nombre: "Mostrar u ocultar el panel izquierdo", atajo: "Ctrl+Alt+B", cuando: hay, hacer: () => ventana.alternarIzquierda() },
                 { id: "panel-derecho", nombre: "Mostrar u ocultar el panel derecho", atajo: "Ctrl+Alt+R", cuando: hay, hacer: () => ventana.alternarDerecha() },
@@ -669,6 +704,8 @@ ApplicationWindow {
                 { id: "agenda-ano", nombre: "Agenda: año", cuando: hay, hacer: () => ventana.enAgenda(a => a.ver("ano")) },
                 { id: "agenda-tablero", nombre: "Agenda: tablero", cuando: hay, hacer: () => ventana.enAgenda(a => a.ver("tablero")) },
                 { id: "agenda-categorias", nombre: "Agenda: categorías", cuando: hay, hacer: () => ventana.enAgenda(a => a.abrirCategorias("")) },
+                { id: "procesos", nombre: "Procesos: abrirlos, o cambiar entre procesos y texto", atajo: "Ctrl+Alt+P", cuando: hay, hacer: () => ventana.verProcesos() },
+                { id: "procesos-ajustes", nombre: "Procesos: ajustes, bloques plegados y desplegados", cuando: hay, hacer: () => ventana.enProcesos(p => p.ajustes()) },
                 { id: "agenda-anadir", nombre: "Agenda: añadir una tarea o un evento", atajo: "Ctrl+Alt+Q", cuando: hay, hacer: () => ventana.enAgenda(a => a.anadir("")) },
                 { id: "adjuntar", nombre: "Adjuntar archivos a la nota", atajo: "Ctrl+Alt+F", cuando: () => prosa() && !ventana.nota.externa, hacer: () => ventana.pedirAdjuntos() },
                 { id: "copiar-enlace", nombre: "Copiar el enlace a esta nota", cuando: () => ventana.abierta && !ventana.nota.externa, hacer: () => ventana.copiarEnlace(ventana.nota.ruta) },
@@ -1000,6 +1037,7 @@ ApplicationWindow {
         onAplicarPedido: ventana.dlg(cReemplazar).open()
         onDeshacerPedido: ventana.fallo(ventana.boveda.deshacerCambios())
         onAbrirArchivo: ventana.pedirArchivo()
+        onAbrirProceso: linea => { cajon.close(); ventana.enProcesos(p => p.irA(linea)) }
         onAbrirAgenda: linea => { cajon.close(); ventana.enAgenda(a => a.mirarLn(linea), linea) }
         onElegirBoveda: ventana.pedirBoveda()
         onPaletaPedida: ventana.dlg(cPaleta).open()
@@ -1110,7 +1148,7 @@ ApplicationWindow {
     Paneles {
         id: paneles
         onBuscarPedido: texto => { ventana.verIzquierda(); if (panel.reemplazando) panel.ponerReemplazar(false); panel.irABuscar(texto) }
-        onAviso: (texto, conDeshacer, grave) => ventana.mostrarAviso(texto, conDeshacer ? () => { if (ventana.vista && ventana.vista.enAgenda) ventana.vista.agenda.deshacer() } : null, grave, "")
+        onAviso: (texto, conDeshacer, grave) => ventana.mostrarAviso(texto, conDeshacer ? () => { if (ventana.vista && ventana.vista.enPropia) (ventana.vista.enAgenda ? ventana.vista.agenda : ventana.vista.procesos).deshacer() } : null, grave, "")
         anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; top: cabecera.bottom; bottom: barraMovil.top }
         visible: ventana.hayBoveda
         sesion: ventana.sesion
@@ -1155,7 +1193,7 @@ ApplicationWindow {
     Rectangle { // lo que se sabe de la nota
         id: pie
         anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; bottom: parent.bottom }
-        visible: ventana.hayBoveda && ventana.abierta && !(tema.tactil && (barraMovil.visible || (ventana.vista && ventana.vista.enAgenda))) // con el teclado abierto, sitio para la nota; en la agenda, para sus vistas
+        visible: ventana.hayBoveda && ventana.abierta && !(tema.tactil && (barraMovil.visible || (ventana.vista && ventana.vista.enPropia))) // con el teclado abierto, sitio para la nota; en la agenda, para sus vistas
         height: visible ? (tema.tactil ? 34 : 26) : 0
         color: tema.ventana
         Rectangle { width: parent.width; height: 1; color: tema.borde; opacity: 0.6 }
@@ -1746,6 +1784,7 @@ ApplicationWindow {
                 onToggled: tema.claro = checked
             }
             Boton { text: "Bóvedas…"; onClicked: { dlgAjustes.close(); ventana.dlg(cBovedas).open() } }
+            Boton { visible: ventana.vista !== null && ventana.boveda.procesos() !== ""; text: "Procesos: bloques plegados…"; onClicked: { dlgAjustes.close(); ventana.enProcesos(p => p.ajustes()) } }
             Boton { text: "Escritura: tablas, listas y títulos…"; onClicked: { dlgAjustes.close(); ventana.dlg(cEscritura).open() } }
             Boton { text: "Barra de botones…"; onClicked: { dlgAjustes.close(); ventana.dlg(cBarra).open() } }
             Boton { text: "Snippets, etiquetas y personas…"; onClicked: { dlgAjustes.close(); ventana.dlg(cDatos).open() } }

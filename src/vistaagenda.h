@@ -91,6 +91,7 @@ public:
     Q_INVOKABLE QVariantMap guardar(const QVariantMap &datos); // el de «ln», o uno nuevo (varios, con «dias»)
     Q_INVOKABLE QVariantMap accion(int ln, const QString &que, const QString &valor = {}, const QString &otro = {});
     Q_INVOKABLE QVariantMap convertir(int ln); // de tarea a evento y al revés
+    Q_INVOKABLE QVariantMap enVarias(const QVariantList &lineas, const QString &que, const QString &valor = {});
     Q_INVOKABLE QVariantMap atrasadasAHoy();
     // Arrastrar: «dia:2026-12-29», hoy, tarea, evento, espera, difusion o «cat:Nombre».
     Q_INVOKABLE QVariantMap soltar(int ln, const QString &destino);

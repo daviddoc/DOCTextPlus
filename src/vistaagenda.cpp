@@ -897,6 +897,21 @@ QVariantMap VistaAgenda::convertir(int ln)
     return aplicar(cambiar(m_leido, antes, x, m_hoy), x.clase == Evento ? tr("Ahora es un evento") : tr("Ahora es una tarea"));
 }
 
+QVariantMap VistaAgenda::enVarias(const QVariantList &lineas, const QString &que, const QString &valor)
+{
+    if (const QString e = impedimento(); !e.isEmpty())
+        return respuesta(false, e);
+    QList<int> l;
+    for (const QVariant &v : lineas)
+        l += v.toInt();
+    static const QHash<QString, QString> dichos{{QStringLiteral("hoy"), tr("para hoy")}, {QStringLiteral("manana"), tr("para mañana")}, {QStringLiteral("lunes"), tr("para el lunes")}, {QStringLiteral("semana"), tr("una semana más tarde")},
+                                                {QStringLiteral("sinfecha"), tr("sin fecha")}, {QStringLiteral("eliminar"), tr("borradas")}, {QStringLiteral("tipo"), tr("en su sitio")}};
+    const agenda::Resultado r = agenda::enVarias(m_leido, l, que, {valor}, m_hoy);
+    QVariantMap m = aplicar(r, QString::number(l.size()) + QStringLiteral(" · ") + (que == QLatin1String("fecha") ? nombreDia(valor) : dichos.value(que)));
+    m.insert(QStringLiteral("ln"), -1);
+    return m;
+}
+
 QVariantMap VistaAgenda::atrasadasAHoy()
 {
     if (const QString e = impedimento(); !e.isEmpty())

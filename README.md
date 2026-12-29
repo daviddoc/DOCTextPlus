@@ -9,7 +9,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 1. **Guardar sin riesgo** (hecha).
 2. **Uso diario en escritorio** (hecha): pestañas, árbol de carpetas, paleta de comandos, atajos, panel derecho, paneles divididos, vista de lectura, buscar y reemplazar, tamaño de letra y varias bóvedas.
 3. **Escribir** (hecha): tablas, listas, títulos, llamadas, plegado, snippets, personas, etiquetas (también renombrarlas en todas las notas) y autocompletado.
-4. **Agenda y Procesos** (en marcha): la agenda está hecha, con el buscador único; faltan los procesos.
+4. **Agenda y Procesos** (en marcha): la agenda y los procesos están hechos, con el buscador único; falta cambiar la estructura de las tablas de procesos.
 5. **Android** (primera versión hecha): archivos sueltos de otras apps y bóveda en una carpeta del dispositivo. También la barra de botones sobre el teclado.
 6. **El resto**: PDF, audio, exportar, tarjetas, temas y actualizaciones.
 
@@ -95,7 +95,19 @@ Una nota es una agenda si tiene dos de estas tres cosas: `proyectos:` en sus pro
 - En el panel también están las subtareas, la categoría y la cuenta atrás (`#countdown`), que se ve bajo el árbol de notas. Las categorías propias son columnas del tablero y apartados `## Nombre` de la nota.
 - **Intro** edita con el mismo panel; Intro guarda y Esc lo deja como estaba.
 - Las etiquetas y las personas son las de la bóveda (`.doctext`).
-- **/** o **Ctrl+Mayús+F** busca a la vez en la agenda y en las notas, con `#etiqueta` y `@persona`, y deja en la agenda solo lo que coincide.
+- Varias a la vez: **Ctrl+clic** o **Espacio** las elige (en el móvil, «Elegir varias» del menú), y abajo se cambian de día o se borran.
+- **/** o **Ctrl+Mayús+F** busca a la vez en la agenda, en los procesos y en las notas, con `#etiqueta` y `@persona`, y deja en la agenda solo lo que coincide.
+
+## Procesos
+
+Una nota de procesos lleva tablas con un paso en cada fila y un centro o una actividad en cada columna: `████████` es hecho, `▒▒▒▒▒▒▒▒` no aplica, y el código del paso, pendiente. **Ctrl+Alt+P** la abre, y cambia entre procesos y texto. Cada cambio toca solo sus casillas.
+
+- En el escritorio se ve la tabla entera; el nombre de una columna abre su ficha al lado. En el móvil, la lista y la ficha de cada uno; la tabla también se puede ver.
+- Un clic o **Espacio** marca un paso, y otro lo deja pendiente. **D**, **P** y **N**: hecho, pendiente y no aplica. En naranja, lo que depende de otros.
+- Por tandas: se arrastra sobre las casillas, o **Mayús+flechas**, **Ctrl+clic** o **Ctrl+A**; en el móvil, se mantiene pulsada una y se tocan las demás.
+- El nombre de un paso, o **M**, lo enseña en todos, para marcarlo de seguido.
+- Los importes y las horas de los ponentes se cambian al pulsarlos.
+- Los bloques a medias salen desplegados. En los ajustes, cada bloque puede estar siempre plegado o desplegado, por separado en centros y actividades. **H** oculta lo hecho.
 
 ## Adjuntos y otros archivos
 

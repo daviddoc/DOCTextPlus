@@ -27,8 +27,14 @@ Item {
     // La agenda se ve como agenda mientras no se pida el texto.
     readonly property alias agenda: agenda
     property bool pideTexto: false
+    property string diaDeAgenda: "" // por dónde iban, para volver
+    property int deProcesos: -1
     readonly property bool enAgenda: agenda.es && !pideTexto
     readonly property var agendaVista: cargaAgenda.item
+    readonly property alias procesos: procesos // y los procesos, igual
+    readonly property bool enProcesos: procesos.es && !agenda.es && !pideTexto
+    readonly property var procesosVista: cargaProcesos.item
+    readonly property bool enPropia: enAgenda || enProcesos // no se ve el texto
     signal buscarPedido(string texto)
     signal aviso(string texto, bool conDeshacer, bool grave)
     // Buscar en la nota: lo que se busca es común a todas; dónde se está buscando, no.
@@ -51,6 +57,8 @@ Item {
                 agendaVista.mirarLn(linea)
                 return
             }
+            pideTexto = true
+        } else if (enProcesos) {
             pideTexto = true
         }
         vista.sueltaLugar()
@@ -87,7 +95,7 @@ Item {
     // ---------- Buscar en la nota ----------
 
     function abrirBuscar(reemplazar: bool) {
-        if (enAgenda)
+        if (enPropia)
             pideTexto = true
         const sel = editor.selectedText
         if (puesto !== 2 && sel !== "" && sel.length < 200 && !/[\n\u2028\u2029]/.test(sel))
@@ -142,6 +150,8 @@ Item {
     function enfocar() {
         if (enAgenda && agendaVista)
             agendaVista.enfocar()
+        else if (enProcesos && procesosVista)
+            procesosVista.enfocar()
         else if (puesto === 2 && lectura)
             lectura.enfocar()
         else
@@ -241,9 +251,36 @@ Item {
         y: raiz.arriba
         width: raiz.width
         height: raiz.height - y
-        active: raiz.enAgenda
+        active: raiz.enAgenda && raiz.visible // la que no se mira no ocupa memoria
         sourceComponent: Agenda {
+            Component.onCompleted: elegido = raiz.diaDeAgenda
+            onElegidoChanged: raiz.diaDeAgenda = elegido
             modelo: agenda
+            boveda: raiz.boveda
+            onEnfocada: raiz.enfocada()
+            onBuscarPedido: texto => raiz.buscarPedido(texto)
+            onTextoPedido: linea => { raiz.pideTexto = true; Qt.callLater(() => { raiz.irALinea(linea); raiz.enfocar() }) }
+            onAviso: (texto, conDeshacer, grave) => raiz.aviso(texto, conDeshacer, grave)
+        }
+    }
+
+    VistaProcesos {
+        id: procesos
+        editor: raiz.texto
+        documento: raiz.documento
+        boveda: raiz.boveda
+        activa: raiz.visible && !raiz.pideTexto && !agenda.es
+    }
+    Loader {
+        id: cargaProcesos
+        y: raiz.arriba
+        width: raiz.width
+        height: raiz.height - y
+        active: raiz.enProcesos && raiz.visible
+        sourceComponent: Procesos {
+            entidad: raiz.deProcesos
+            onEntidadChanged: raiz.deProcesos = entidad
+            modelo: procesos
             boveda: raiz.boveda
             onEnfocada: raiz.enfocada()
             onBuscarPedido: texto => raiz.buscarPedido(texto)
@@ -274,7 +311,7 @@ Item {
         y: raiz.arriba
         width: raiz.puesto === 1 ? Math.floor(raiz.width / 2) : raiz.width // al leer no cambia: no hay que volver a medir el texto
         height: raiz.height - y
-        visible: raiz.puesto !== 2 && !raiz.enAgenda
+        visible: raiz.puesto !== 2 && !raiz.enPropia
         clip: true
 
         Rectangle { // la línea del cursor
@@ -557,7 +594,7 @@ Item {
             }
         }
     }
-    Rectangle { x: edicion.width; width: 1; height: parent.height; z: 1; color: tema.borde; visible: raiz.puesto === 1 && !raiz.enAgenda }
+    Rectangle { x: edicion.width; width: 1; height: parent.height; z: 1; color: tema.borde; visible: raiz.puesto === 1 && !raiz.enPropia }
 
     Loader { // la lectura: solo mientras se ve
         id: carga
@@ -565,7 +602,7 @@ Item {
         y: raiz.arriba
         width: raiz.width - x
         height: raiz.height - y
-        active: raiz.puesto > 0 && raiz.visible && !raiz.enAgenda
+        active: raiz.puesto > 0 && raiz.visible && !raiz.enPropia
         sourceComponent: Leer {
             boveda: raiz.boveda
             documento: raiz.documento

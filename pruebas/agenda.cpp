@@ -140,6 +140,15 @@ int main(int n, char **a)
     r = cambiar(T, sesion, x, H);
     VER(r.texto.contains(QStringLiteral("Miércoles\n    - 2026-12-30 16:00-18:00 #-UNO·cur·RADIO··· | SESIÓN 1/3\n")));
     VER(!cambiar(T, sesion, sesion, H).vale);
+    { // Varias a la vez, aunque al mover una cambien de línea las otras.
+        Resultado v = enVarias(T, {tarea.ln, sesion.ln, tarea.ln + 2}, QStringLiteral("fecha"), {QStringLiteral("2027-01-08")}, H);
+        VER(v.vale && !v.texto.contains(QChar(0xE0B7)));
+        const Documento d2 = leer(v.texto, H);
+        VER(std::count_if(d2.elementos.cbegin(), d2.elementos.cend(), [](const Elemento &e) { return e.dia == QLatin1String("2027-01-08"); }) == 3 && d2.elementos.size() == 4);
+        VER(v.texto.contains(QStringLiteral("- [ ] 2027-01-08 #-UNO·cur·RADIO··· @Ana García López | Pedir micros\n    - [ ] uno\n")) && v.texto.contains(QStringLiteral("- 2027-01-08 16:00-18:00 #-UNO·cur·RADIO··· | SESIÓN 1/3\n")));
+        v = enVarias(T, {tarea.ln, tarea.ln + 2}, QStringLiteral("eliminar"), {}, H);
+        VER(leer(v.texto, H).elementos.size() == 2 && !v.texto.contains(QStringLiteral("micros")) && !v.texto.contains(QStringLiteral("uno\n")));
+    }
     { // Categorías propias.
         QString error;
         Resultado c = categoria(T, QStringLiteral("crear"), QStringLiteral("Revisar"), {}, 0, H, &error);

@@ -13,6 +13,7 @@ Rectangle {
     signal abrirNota(int nota, int linea, bool nueva)
     signal abrirArchivo()
     signal abrirAgenda(int linea)
+    signal abrirProceso(int linea)
     property bool cuentasVistas: prefs.valor("cuentas-vistas", true)
     signal crear(bool carpeta)
     property bool menuAbierto: false
@@ -297,6 +298,8 @@ Rectangle {
                             escrito.forceActiveFocus()
                         } else if (tipo === "agenda") {
                             panel.abrirAgenda(linea)
+                        } else if (tipo === "proceso") {
+                            panel.abrirProceso(linea)
                         } else if (nota >= 0) {
                             panel.abrirNota(nota, linea, otra)
                         }

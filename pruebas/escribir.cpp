@@ -12,6 +12,8 @@
 #include "tablas.h"
 #include "tema.h"
 #include "vistaagenda.h"
+#include "vistaprocesos.h"
+#include "preferencias.h"
 
 #include <functional>
 #include <QClipboard>
@@ -64,10 +66,12 @@ struct Vistas {
     std::unique_ptr<QQuickItem> raiz;
     int n = 0;
 
+    Preferencias prefs;
     explicit Vistas(Tema *tema)
     {
         motor.addImageProvider("icono", new Iconos);
         motor.rootContext()->setContextProperty("tema", tema);
+        motor.rootContext()->setContextProperty("prefs", &prefs);
         QQmlComponent c(&motor);
         c.setData(R"(
 import QtQuick
@@ -711,6 +715,13 @@ static void enLaAgenda(Vistas &s, bool dedo)
         s.t(Qt::Key_Return);
         espera();
         VER(!abierta());
+        // Varias a la vez.
+        for (const char *q : {"Llamar ya", "Ferreter"})
+            QMetaObject::invokeMethod(a, "alternar", Q_ARG(int, linea(q)));
+        VER(a->property("cuantas").toInt() == 2);
+        QMetaObject::invokeMethod(a, "enVarias", Q_ARG(QString, QString("manana")), Q_ARG(QVariant, QVariant()));
+        espera();
+        VER(a->property("cuantas").toInt() == 0 && s.texto().contains("- [ ] 2026-12-30 | Llamar ya") && s.texto().contains(QString::fromUtf8("- 2026-12-30 09:00")));
         // Cuentas atrás: se ponen y se quitan, y la etiqueta no sale en el asunto.
         VER(modelo->ponerCuenta(linea("Ferreter"), true).value("ok").toBool() && s.texto().contains(QString::fromUtf8("Ferretería #countdown")));
         VER(modelo->cuentas().size() == 1 && modelo->cuentas()[0].toMap()["queda"].toInt() == 1 && modelo->datosDe(linea("Ferreter"))["texto"] == QString::fromUtf8("Ferretería"));
@@ -747,6 +758,225 @@ static void enLaAgenda(Vistas &s, bool dedo)
     VistaAgenda::ahoraFija = {};
 }
 
+static const char *const Procesos = R"(# ▒ CENTROS ▒▒▒
+
+| ROBLE    | OLMO     | PINO     | ░░░ | CENTRO   |                    |
+| -------- | -------- | -------- | --- | -------- | ------------------ |
+|     7200 |     7201 |     7202 | ░░░ | NUM_PLAN |                    |
+| ──────── | ──────── | ──────── | ░░░ | ──────── | ==CIERRE==         |
+| FIN_COMU | FIN_COMU | FIN_COMU | ░░░ | FIN_COMU | Informe final      |
+| ──────── | ──────── | ──────── | ░░░ | ──────── | ==SEGUIMIENTO==    |
+| ████████ | SEG_COMU | SEG_COMU | ░░░ | SEG_COMU | Informe en COMÚN   |
+| SEG_NOTA | SEG_NOTA | ▒▒▒▒▒▒▒▒ | ░░░ | SEG_NOTA | Informe en notas   |
+| 'SEG_DOC | ████████ | 'SEG_DOC | ░░░ | 'SEG_DOC | Recibida la carta  |
+
+# ▒ ACTIVIDADES ▒▒▒
+
+| ROBLE    |          | OLMO     | ░░░ | CENTRO   |                    |
+| -------- | -------- | -------- | --- | -------- | ------------------ |
+| cur      |          | sem      | ░░░ | TIPO     |                    |
+| RADIO··· |          | HUERTO·· | ░░░ | TÍTULO   |                    |
+| ──────── |          | ──────── | ░░░ | ──────── | ==DESARROLLO==     |
+| ████████ |          | H_FIRMAS | ░░░ | H_FIRMAS | Hojas de firmas    |
+| CALENDAR |          | CALENDAR | ░░░ | CALENDAR | En el calendario   |
+| ──────── | ──────── | ──────── | ░░░ | ──────── | ==PONENTES==       |
+| Ana      | Ponente  | Óscar    | ░░░ | Ponente  | Nombre             |
+| Ruiz     | Ponente  | Gil      | ░░░ | Ponente  | Primer apellido    |
+|   8h 60€ |   8h 60€ |   300,00 | ░░░ |   8h 60€ | Importe enseñanzas |
+)";
+
+// Los procesos: marcar de una en una, por tandas y con el dedo; importes, plegado y buscador.
+static void enLosProcesos(Vistas &s, bool dedo)
+{
+    QSettings().remove("procesos");
+    const QString T = QString::fromUtf8(Procesos);
+    if (!dedo) {
+        s.raiz->setSize(QSizeF(1200, 600));
+        ventana->resize(1200, 600);
+    }
+    s.nota(T);
+    QTest::qWait(60);
+    QQuickItem *p = s.una()->property("procesosVista").value<QQuickItem *>();
+    VER(p && s.una()->property("enProcesos").toBool() && s.texto() == T);
+    if (!p)
+        return;
+    auto *modelo = p->property("modelo").value<VistaProcesos *>();
+    const auto espera = [] { QTest::qWait(60); };
+    const auto cambia = [&](const char *a, const char *b) { return QString(T).replace(QString::fromUtf8(a), QString::fromUtf8(b)); };
+    std::function<QQuickItem *(QQuickItem *, const std::function<bool(QQuickItem *)> &)> hallar = [&](QQuickItem *i, const std::function<bool(QQuickItem *)> &vale) -> QQuickItem * {
+        if (!i->isVisible())
+            return nullptr;
+        if (vale(i))
+            return i;
+        for (QQuickItem *h : i->childItems())
+            if (QQuickItem *x = hallar(h, vale))
+                return x;
+        return nullptr;
+    };
+    // El centro de una casilla de la tabla.
+    const auto casilla = [&](int fila, int col) {
+        QQuickItem *r = hallar(p, [&](QQuickItem *i) { return i->property("clave").isValid() && i->property("celdas").isValid() && i->property("fila").toInt() == fila; });
+        FilaDeCasillas *f = r ? r->findChild<FilaDeCasillas *>() : nullptr;
+        if (!f && r)
+            f = qobject_cast<FilaDeCasillas *>(hallar(r, [](QQuickItem *i) { return qobject_cast<FilaDeCasillas *>(i) != nullptr; }));
+        VER(f);
+        return f ? f->mapToScene(QPointF(f->xDe(col) + 35, f->height() / 2)).toPoint() : QPoint();
+    };
+    QObject *valor = nullptr, *deUnPaso = nullptr;
+    for (QObject *o : p->findChildren<QObject *>()) {
+        if (o->property("tarifa").isValid())
+            valor = o;
+        if (o->property("cuales").isValid() && o->property("valor").isValid())
+            deUnPaso = o;
+    }
+    VER(valor && deUnPaso);
+    const auto abierto = [](QObject *o) { return o->property("opened").toBool(); };
+    // Solo se despliega lo que está a medias.
+    VER(modelo->filaDe(6) >= 0 && modelo->filaDe(4) < 0);
+    if (dedo) {
+        auto *aparato = QTest::createTouchDevice();
+        const auto tocar = [&](QPoint q, int cuanto = 20) {
+            QTest::touchEvent(ventana, aparato).press(0, q);
+            QTest::qWait(cuanto);
+            QTest::touchEvent(ventana, aparato).release(0, q);
+            espera();
+        };
+        // En estrecho, primero la lista; en la ficha, un toque marca.
+        p->setProperty("vista", "lista");
+        espera();
+        p->setProperty("entidad", 1);
+        espera();
+        const auto paso = [&](const char *nombre) {
+            QQuickItem *i = hallar(p, [&](QQuickItem *x) { return x->property("esSub").isValid() && x->property("que").toMap().value("nombre") == QString::fromUtf8(nombre); });
+            VER(i);
+            return i ? i->mapToScene(QPointF(120, i->height() / 2)).toPoint() : QPoint();
+        };
+        tocar(paso("Informe en COMÚN"));
+        VER(s.texto() == cambia("| ████████ | SEG_COMU |", "| ████████ | ████████ |"));
+        tocar(paso("Informe en COMÚN"));
+        VER(s.texto() == T);
+        // La tabla: mantener pulsada empieza a elegir; después, cada toque añade.
+        p->setProperty("entidad", -1);
+        p->setProperty("vista", "tabla");
+        espera();
+        tocar(casilla(6, 1), 900);
+        VER(p->property("cuantas").toInt() == 1 && s.texto() == T);
+        tocar(casilla(7, 0));
+        VER(p->property("cuantas").toInt() == 2 && s.texto() == T);
+        QMetaObject::invokeMethod(p, "aplicarElegidas", Q_ARG(QString, QString("d")));
+        VER(s.texto() == cambia("| ████████ | SEG_COMU |", "| ████████ | ████████ |").replace("| SEG_NOTA | SEG_NOTA |", QString::fromUtf8("| ████████ | SEG_NOTA |")) && p->property("cuantas").toInt() == 0);
+        p->setProperty("vista", "");
+        return;
+    }
+    // Con el teclado.
+    QMetaObject::invokeMethod(p, "enfocar");
+    s.t(Qt::Key_Down);
+    VER(p->property("fila").toInt() == 6 && p->property("col").toInt() == 0);
+    s.t(Qt::Key_Right);
+    s.t(Qt::Key_Space);
+    VER(s.texto() == cambia("| ████████ | SEG_COMU |", "| ████████ | ████████ |"));
+    s.t(Qt::Key_Space);
+    VER(s.texto() == T);
+    s.e("n");
+    VER(s.texto() == cambia("| ████████ | SEG_COMU |", "| ████████ | ▒▒▒▒▒▒▒▒ |"));
+    s.t(Qt::Key_Z, Qt::ControlModifier);
+    VER(s.texto() == T);
+    s.t(Qt::Key_Down, Qt::ShiftModifier);
+    s.t(Qt::Key_Right, Qt::ShiftModifier);
+    VER(p->property("cuantas").toInt() == 4);
+    s.e("d");
+    VER(p->property("cuantas").toInt() == 0 && s.texto() == cambia("| ████████ | SEG_COMU | SEG_COMU |", "| ████████ | ████████ | ████████ |").replace(QString::fromUtf8("| SEG_NOTA | SEG_NOTA | ▒▒▒▒▒▒▒▒ |"), QString::fromUtf8("| SEG_NOTA | ████████ | ████████ |")));
+    s.t(Qt::Key_Z, Qt::ControlModifier);
+    VER(s.texto() == T);
+    // Con el ratón: un clic, y arrastrar para elegir.
+    QTest::mouseClick(ventana, Qt::LeftButton, {}, casilla(8, 0));
+    espera();
+    VER(s.texto() == cambia("| 'SEG_DOC | ████████ |", "| ████████ | ████████ |"));
+    s.t(Qt::Key_Z, Qt::ControlModifier);
+    const QPoint a = casilla(6, 0), b = casilla(8, 2);
+    QTest::mousePress(ventana, Qt::LeftButton, {}, a);
+    for (int i = 1; i <= 8; ++i) {
+        QTest::mouseMove(ventana, a + (b - a) * i / 8);
+        QTest::qWait(10);
+    }
+    QTest::mouseRelease(ventana, Qt::LeftButton, {}, b);
+    espera();
+    VER(p->property("cuantas").toInt() == 9 && s.texto() == T);
+    QTest::mouseClick(ventana, Qt::LeftButton, Qt::ControlModifier, casilla(7, 2));
+    VER(p->property("cuantas").toInt() == 8);
+    s.t(Qt::Key_Escape);
+    VER(p->property("cuantas").toInt() == 0);
+    // Un paso en todos.
+    QMetaObject::invokeMethod(deUnPaso, "abrir", Q_ARG(int, 6));
+    QTest::qWait(100);
+    VER(abierto(deUnPaso) && modelo->paso(6).value("quedan").toInt() == 2);
+    s.t(Qt::Key_Down);
+    s.t(Qt::Key_Space);
+    VER(modelo->paso(6).value("quedan").toInt() == 1);
+    s.t(Qt::Key_Escape);
+    QTest::qWait(100);
+    modelo->deshacer();
+    VER(s.texto() == T);
+    // Plegar y ocultar; en los ajustes, para siempre.
+    modelo->plegar("SEGUIMIENTO");
+    VER(modelo->filaDe(6) < 0);
+    modelo->ponerModo("cen", "CIERRE", "a");
+    VER(modelo->filaDe(4) >= 0);
+    modelo->ponerModo("cen", "CIERRE", "");
+    modelo->plegar("SEGUIMIENTO");
+    // Las actividades: sus ponentes y sus importes.
+    QMetaObject::invokeMethod(p, "enfocar");
+    s.e("2");
+    espera();
+    VER(modelo->hoja() == "act" && modelo->columnas() == "cxc" && modelo->entidades().size() == 2);
+    VER(modelo->entidades()[0].toMap()["etapa"] == "Desarrollo · 1 de 2");
+    QVariantMap f = modelo->ficha(1);
+    VER(f["col"].toInt() == 0 && f["nombre"] == QString::fromUtf8("ROBLE·cur·RADIO"));
+    QMetaObject::invokeMethod(valor, "abrir", Q_ARG(int, 10), Q_ARG(int, 0));
+    QTest::qWait(100);
+    VER(abierto(valor) && ventana->activeFocusItem() && ventana->activeFocusItem()->objectName() == "horasProcesos");
+    s.t(Qt::Key_A, Qt::ControlModifier);
+    s.e("2,5");
+    VER(valor->property("cuenta").toMap()["importe"] == "150,00");
+    s.t(Qt::Key_Return);
+    QTest::qWait(100);
+    VER(!abierto(valor) && s.texto() == cambia("|   8h 60€ |   8h 60€ |   300,00 |", "| 2,5h 60€ |   8h 60€ |   300,00 |"));
+    modelo->deshacer();
+    VER(s.texto() == T);
+    // El buscador de todo.
+    const auto hallado = [&](const QString &q) {
+        s.boveda.buscar(q);
+        (void)QTest::qWaitFor([&] { return !s.boveda.buscando(); }, 5000);
+        QStringList r;
+        for (const Fila &x : s.boveda.resultados()->filas())
+            if (x.tipo == "proceso")
+                r += x.titulo;
+        return r;
+    };
+    VER(hallado("#roble") == QStringList({"ROBLE", QString::fromUtf8("ROBLE·cur·RADIO")}));
+    VER(hallado("#radio @ana") == QStringList(QString::fromUtf8("ROBLE·cur·RADIO")) && hallado("#huerto @ana").isEmpty());
+    VER(hallado("@Oscar_Gil") == QStringList(QString::fromUtf8("OLMO·sem·HUERTO")));
+    VER(hallado("informe notas") == QStringList("Informe en notas"));
+    // Y lleva a su sitio.
+    int linea = -1;
+    for (const Fila &x : s.boveda.resultados()->filas())
+        if (x.tipo == "proceso")
+            linea = x.linea;
+    QMetaObject::invokeMethod(p, "irA", Q_ARG(int, linea));
+    QTest::qWait(100);
+    VER(modelo->hoja() == "cen" && abierto(deUnPaso) && deUnPaso->property("fila").toInt() == 7);
+    s.t(Qt::Key_Escape);
+    QTest::qWait(100);
+    // El texto, y volver.
+    s.una()->setProperty("pideTexto", true);
+    QTest::qWait(30);
+    VER(s.ed()->isVisible());
+    s.una()->setProperty("pideTexto", false);
+    s.raiz->setSize(QSizeF(700, 600));
+    ventana->resize(700, 600);
+    QTest::qWait(30);
+}
+
 int main(int argc, char *argv[])
 {
     vigilar();
@@ -766,6 +996,8 @@ int main(int argc, char *argv[])
     qmlRegisterType<Lectura>("DOCText", 1, 0, "Lectura");
     qmlRegisterType<Numeros>("DOCText", 1, 0, "Numeros");
     qmlRegisterType<VistaAgenda>("DOCText", 1, 0, "VistaAgenda");
+    qmlRegisterType<VistaProcesos>("DOCText", 1, 0, "VistaProcesos");
+    qmlRegisterType<FilaDeCasillas>("DOCText", 1, 0, "FilaDeCasillas");
     qmlRegisterType<DiasDelMes>("DOCText", 1, 0, "DiasDelMes");
     QSettings("DOCTextPlus", "DOCTextPlus").remove("letra"); // de una vez anterior que se cortara
     Tema tema;
@@ -780,6 +1012,7 @@ int main(int argc, char *argv[])
     if (Tema::tactil()) {
         conElDedo(s);
         enLaAgenda(s, true);
+        enLosProcesos(s, true);
         std::printf("Con el dedo, Qt %s: %d comprobaciones, %d fallos\n", qVersion(), hechas, fallos);
         s.raiz->setParentItem(nullptr);
         return fallos ? 1 : 0;
@@ -1933,6 +2166,7 @@ int main(int argc, char *argv[])
         s.sesion.grupo()->ponerModo(0);
     }
     enLaAgenda(s, false);
+    enLosProcesos(s, false);
     std::printf("Qt %s: %d comprobaciones, %d fallos\n", qVersion(), hechas, fallos);
     s.raiz->setParentItem(nullptr);
     return fallos ? 1 : 0;

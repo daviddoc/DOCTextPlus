@@ -111,6 +111,7 @@ public:
     Q_INVOKABLE void buscar(const QString &texto); // en las notas y en la agenda
     // La nota de la agenda: la que esté abierta o, si no, la de la bóveda. Vacía si no hay.
     Q_INVOKABLE QString agenda() const;
+    Q_INVOKABLE QString procesos() const; // lo mismo, con la de los procesos
     QVariantList cuentas() const { return m_cuentas; }
     void ponerCuentas(const QString &ruta, const QVariantList &cuentas); // las de la agenda, si es esa
     // Al buscar, lo que se ofrece para la «#» o la «@» que se está escribiendo.

@@ -138,6 +138,27 @@ FocusScope {
         t.aLaVista(c, i)
     }
 
+    // ---------- Varias a la vez ----------
+
+    property var elegidas: ({}) // línea → true
+    readonly property int cuantas: Object.keys(elegidas).length
+    function alternar(ln: int) {
+        const e = Object.assign({}, elegidas)
+        if (e[ln])
+            delete e[ln]
+        else
+            e[ln] = true
+        elegidas = e
+    }
+    function enVarias(que: string, valor: var) {
+        const l = Object.keys(elegidas).map(Number)
+        elegidas = {}
+        contar(modelo.enVarias(l, que, valor || ""))
+    }
+    Connections { target: raiz.modelo; function onCambioFiltro() { raiz.elegidas = {} } }
+    readonly property int texto: modelo.version
+    onTextoChanged: if (cuantas > 0) elegidas = {} // las líneas ya son otras
+
     // ---------- Arrastrar ----------
 
     property var llevada: null // lo que se lleva
@@ -155,7 +176,14 @@ FocusScope {
         if (!movida && tema.tactil)
             Qt.callLater(abrirMenu, f) // mantenerla pulsada sin moverla
         else if (donde !== "")
-            Qt.callLater(() => contar(modelo.soltar(f.ln, donde)))
+            Qt.callLater(() => { // si es una de las elegidas, van todas
+                if (!elegidas[f.ln] || cuantas < 2)
+                    contar(modelo.soltar(f.ln, donde))
+                else if (donde.startsWith("dia:") || donde === "hoy")
+                    enVarias("fecha", donde === "hoy" ? modelo.hoy : donde.slice(4))
+                else
+                    enVarias("tipo", donde)
+            })
     }
     Item { // por encima de todo: sigue al puntero aunque se rehaga lo de debajo
         id: cristal
@@ -623,7 +651,13 @@ FocusScope {
             const enLista = raiz.vista === "lista", i = enLista ? raiz.modelo.filaDe(raiz.marcada) : -1, hay = raiz.marcada >= 0 && (enLista ? i >= 0 : raiz.modelo.datosDe(raiz.marcada).ln >= 0)
             const dias = raiz.vista === "mes" ? 1 : raiz.vista === "ano" ? 1 : 0
             e.accepted = true
-            if (e.key === Qt.Key_Z && e.modifiers === Qt.ControlModifier) {
+            if (e.key === Qt.Key_Escape && raiz.cuantas > 0) {
+                raiz.elegidas = {}
+            } else if (e.key === Qt.Key_Delete && raiz.cuantas > 0) {
+                raiz.enVarias("eliminar")
+            } else if (e.key === Qt.Key_Space && hay) {
+                raiz.alternar(raiz.marcada)
+            } else if (e.key === Qt.Key_Z && e.modifiers === Qt.ControlModifier) {
                 raiz.modelo.deshacer()
                 raiz.aviso("", false, false) // el aviso con su «Deshacer» ya no vale
             } else if (e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) {
@@ -684,6 +718,8 @@ FocusScope {
     }
 
     // ---------- La lista ----------
+
+    Text { visible: raiz.vista === "lista" && lista.count === 0; anchors.centerIn: lista; text: raiz.modelo.busca !== "" ? "Nada coincide en la agenda." : "Nada previsto."; font.pixelSize: raiz.fuente; color: tema.tenue }
 
     ListView {
         id: lista
@@ -809,7 +845,7 @@ FocusScope {
     AbstractButton { // añadir, al alcance del pulgar
         id: mas
         objectName: "masAgenda"
-        visible: !raiz.ancha
+        visible: !raiz.ancha && raiz.cuantas === 0
         anchors { right: parent.right; rightMargin: 18; bottom: abajo.top; bottomMargin: 18 }
         width: 58
         height: 58
@@ -850,6 +886,31 @@ FocusScope {
         }
     }
 
+    Rectangle { // con varias elegidas
+        visible: raiz.cuantas > 0
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: abajo.top; bottomMargin: 14 }
+        width: tandas.width + 16
+        height: tandas.height + 10
+        z: 5
+        radius: 12
+        color: tema.cabecera
+        border.color: tema.acento
+        Flow {
+            id: tandas
+            x: 8; y: 5
+            width: Math.min(raiz.width - 40, tema.tactil ? 600 : 520)
+            spacing: 2
+            Text { height: tema.tactil ? 46 : 32; verticalAlignment: Text.AlignVCenter; leftPadding: 6; rightPadding: 8; text: raiz.cuantas; font.pixelSize: 15; font.bold: true; color: tema.acento }
+            Boton { text: "Hoy"; onClicked: raiz.enVarias("hoy") }
+            Boton { text: "Mañana"; onClicked: raiz.enVarias("manana") }
+            Boton { text: "Lunes"; onClicked: raiz.enVarias("lunes") }
+            Boton { text: "Una semana más"; onClicked: raiz.enVarias("semana") }
+            Boton { text: "Sin fecha"; onClicked: raiz.enVarias("sinfecha") }
+            Boton { text: "Borrar"; icono: "edit-delete"; soloIcono: true; onClicked: raiz.enVarias("eliminar") }
+            Boton { text: "Dejarlo"; atajo: "Esc"; icono: "window-close"; soloIcono: true; onClicked: raiz.elegidas = ({}) }
+        }
+    }
+
     Menus { // de una tarjeta: botón derecho, o mantenerla pulsada
         id: menu
         property var f: null
@@ -865,6 +926,7 @@ FocusScope {
         Opcion { text: "Sin fecha"; visible: !!menu.f && !menu.evento && menu.f.dia !== ""; onTriggered: menu.hacer("sinfecha") }
         Opcion { text: menu.conCuenta ? "Quitar la cuenta atrás" : "Cuenta atrás"; visible: !!menu.f && menu.f.dia !== ""; onTriggered: { const ln = menu.f.ln, si = !menu.conCuenta; Qt.callLater(() => raiz.contar(raiz.modelo.ponerCuenta(ln, si))) } }
         Opcion { text: "Duplicar"; onTriggered: menu.hacer("duplicar") }
+        Opcion { text: "Elegir varias"; onTriggered: raiz.alternar(menu.f.ln) }
         Opcion { text: "Hecha"; visible: !menu.evento; onTriggered: menu.hacer("hecha") }
         Opcion { text: "Ver en el texto"; onTriggered: Qt.callLater(raiz.textoPedido, menu.f.ln) }
         Opcion { text: "Borrar"; atajo: "Supr"; onTriggered: Qt.callLater(raiz.borrar, menu.f.ln) }

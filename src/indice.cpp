@@ -1,6 +1,7 @@
 #include "indice.h"
 
 #include "agenda.h"
+#include "procesos.h"
 #include "texto.h"
 
 #include <QCollator>
@@ -352,6 +353,7 @@ void Indice::leer(const QString &ruta, qint64 fecha, qint64 tamano)
         nota.tamano = tamano;
         analizar(texto, nota, escritas);
         nota.agenda = agenda::esAgenda(texto);
+        nota.procesos = !nota.agenda && procesos::esProcesos(texto);
         nota.enlaces.squeeze();
         nota.encabezados.squeeze();
     } else {

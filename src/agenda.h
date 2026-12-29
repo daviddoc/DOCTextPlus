@@ -68,6 +68,8 @@ Resultado insertar(const QString &texto, const Elemento &e, const QStringList &n
 // hoy, manana, lunes, semana, fecha, sinfecha, hora, tipo, hecha, desmarcar, duplicar, duplicaren, eliminar, cuenta,
 // subadd, subt, subdel, subtxt
 Resultado accion(const QString &texto, const Elemento &e, const QString &que, const Valor &v, const QString &hoy);
+// Lo mismo a varias líneas, de una vez.
+Resultado enVarias(const QString &texto, const QList<int> &lineas, const QString &que, const Valor &v, const QString &hoy);
 // Deja el elemento con todos esos datos de una vez.
 Resultado cambiar(const QString &texto, const Elemento &antes, const Elemento &ahora, const QString &hoy);
 void ponerClase(Elemento &e, Clase c, const QString &hoy);

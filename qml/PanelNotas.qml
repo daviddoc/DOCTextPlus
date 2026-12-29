@@ -16,8 +16,9 @@ Item {
     property bool derechaVista: false
     property bool menuAbierto: false
     property int modo: 0 // 0 editar, 1 las dos cosas, 2 leer
-    readonly property bool sePuedeLeer: vista !== null && vista.ayudas.prosa && !vista.enAgenda
+    readonly property bool sePuedeLeer: vista !== null && vista.ayudas.prosa && !vista.enPropia
     readonly property bool esAgenda: vista !== null && vista.agenda.es
+    readonly property bool esProcesos: vista !== null && vista.procesos.es && !esAgenda
     signal modoPedido(int modo)
     readonly property alias barra: pestanas
     readonly property real arriba: barraEntera.height + ubicacion.height // donde empieza el texto
@@ -97,10 +98,10 @@ Item {
                 onClicked: { panel.enfocar(); panel.modoPedido(panel.modo === 2 ? 0 : 2) }
             }
             Boton {
-                visible: panel.esAgenda
-                text: panel.vista && panel.vista.enAgenda ? "Ver el texto" : "Ver la agenda"
-                atajo: "Ctrl+Alt+A"
-                icono: panel.vista && panel.vista.enAgenda ? "view-list-text" : "view-calendar-list"
+                visible: panel.esAgenda || panel.esProcesos
+                text: panel.vista && panel.vista.enPropia ? "Ver el texto" : panel.esProcesos ? "Ver los procesos" : "Ver la agenda"
+                atajo: panel.esProcesos ? "Ctrl+Alt+P" : "Ctrl+Alt+A"
+                icono: panel.vista && panel.vista.enPropia ? "view-list-text" : panel.esProcesos ? "insert-table" : "view-calendar-list"
                 soloIcono: true
                 onClicked: { panel.enfocar(); panel.vista.pideTexto = !panel.vista.pideTexto; if (panel.ancha) panel.vista.enfocar() }
             }

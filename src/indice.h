@@ -39,7 +39,8 @@ struct Nota {
     QList<Entrante> entrantes;
     qint64 fecha = 0; // del archivo cuando se leyó, para saber si ha cambiado
     qint64 tamano = 0;
-    bool agenda = false; // tareas y calendario (ver agenda.h)
+    bool agenda = false;   // tareas y calendario (ver agenda.h)
+    bool procesos = false; // las tablas de centros y actividades (ver procesos.h)
 };
 
 struct Etiqueta {

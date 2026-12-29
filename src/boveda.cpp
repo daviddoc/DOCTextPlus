@@ -2,6 +2,7 @@
 
 #include "agenda.h"
 #include "vistaagenda.h"
+#include "vistaprocesos.h"
 #include "sugerir.h"
 #include "enlaces.h"
 #include "externos.h"
@@ -1128,31 +1129,25 @@ void Boveda::filtrar(Lista &lista, const QString &texto, int tope)
     lista.poner(std::move(filas));
 }
 
-QString Boveda::agenda() const
+// La nota abierta que lo sea o, si no, la de la bóveda; antes la que lleve ese nombre.
+static QString laQueSea(Sesion *sesion, const Indice *indice, bool Nota::*clase, bool (*es)(const QString &), QLatin1String nombre)
 {
-    const QString fija = QSettings().value(QStringLiteral("agenda")).toString();
     QString abierta;
-    for (Editor *e : m_sesion->documentos()->lista())
-        if (e->abierta() && (m_indice && m_indice->numeroDe(e->ruta()) >= 0 ? m_indice->notas[m_indice->numeroDe(e->ruta())].agenda : e->documento() && agenda::esAgenda(e->texto()))) {
-            if (e->ruta() == fija)
-                return fija;
+    for (Editor *e : sesion->documentos()->lista()) {
+        const int n = indice ? indice->numeroDe(e->ruta()) : -1;
+        if (e->abierta() && (n >= 0 ? indice->notas[n].*clase : e->documento() && es(e->texto())))
             abierta = e->ruta();
-        }
-    if (!abierta.isEmpty())
+    }
+    if (!abierta.isEmpty() || !indice)
         return abierta;
-    if (!m_indice)
-        return {};
     QString otra;
-    for (const Nota &n : m_indice->notas)
-        if (n.agenda) {
-            if (n.ruta == fija)
-                return fija;
-            // La que se llama así, antes que otra.
-            if (otra.isEmpty() || (!sinTildes(otra).contains(QLatin1String("agenda")) && sinTildes(n.ruta).contains(QLatin1String("agenda"))))
-                otra = n.ruta;
-        }
+    for (const Nota &n : indice->notas)
+        if (n.*clase && (otra.isEmpty() || (!sinTildes(otra).contains(nombre) && sinTildes(n.ruta).contains(nombre))))
+            otra = n.ruta;
     return otra;
 }
+QString Boveda::agenda() const { return laQueSea(m_sesion, m_indice.get(), &Nota::agenda, &agenda::esAgenda, QLatin1String("agenda")); }
+QString Boveda::procesos() const { return laQueSea(m_sesion, m_indice.get(), &Nota::procesos, &procesos::esProcesos, QLatin1String("proceso")); }
 
 void Boveda::ponerCuentas(const QString &ruta, const QVariantList &cuentas)
 {
@@ -1210,6 +1205,15 @@ void Boveda::buscar(const QString &texto)
     QString textoAgenda;
     if (const Editor *e = m_sesion->documentos()->de(rutaAgenda); e && !rutaAgenda.isEmpty())
         textoAgenda = e->texto();
+    // Y los procesos, igual.
+    const QString rutaProcesos = procesos();
+    const int notaProcesos = m_indice->numeroDe(rutaProcesos);
+    QString textoProcesos;
+    if (const Editor *e = m_sesion->documentos()->de(rutaProcesos); e && !rutaProcesos.isEmpty())
+        textoProcesos = e->texto();
+    QStringList personas;
+    for (const datos::Persona &p : datos()->arroba())
+        personas += p.insertar;
     // Mientras se escribe una etiqueta o una persona, las que se parecen.
     QList<Fila> ofrecidas;
     if (const qsizetype i = marcaEn(texto); i >= 0) {
@@ -1227,7 +1231,7 @@ void Boveda::buscar(const QString &texto)
             ofrecidas.append({t, s.detalle, QStringLiteral("completa")});
         }
     }
-    QThreadPool::globalInstance()->start([this, texto, cancelar, indice = m_indice, cambiadas, notaAgenda, textoAgenda, ofrecidas] {
+    QThreadPool::globalInstance()->start([this, texto, cancelar, indice = m_indice, cambiadas, notaAgenda, textoAgenda, notaProcesos, textoProcesos, personas, ofrecidas] {
         auto encontrados = indice->buscar(texto, cambiadas, *cancelar);
         QList<Fila> filas = ofrecidas;
         int enAgenda = 0;
@@ -1237,6 +1241,13 @@ void Boveda::buscar(const QString &texto)
             const QList<Fila> suyas = VistaAgenda::hallar(textoAgenda.isEmpty() ? leerTexto(indice->archivo(notaAgenda)) : textoAgenda, texto, hoy, notaAgenda >= 0 ? notaAgenda : -2);
             for (const Fila &f : suyas)
                 enAgenda += f.tipo == QLatin1String("agenda");
+            filas += suyas;
+        }
+        int enProcesos = 0;
+        if (notaProcesos >= 0 || !textoProcesos.isEmpty()) {
+            encontrados.removeIf([&](const Resultado &r) { return r.nota == notaProcesos; });
+            const QList<Fila> suyas = VistaProcesos::hallar(textoProcesos.isEmpty() ? leerTexto(indice->archivo(notaProcesos)) : textoProcesos, texto, notaProcesos >= 0 ? notaProcesos : -2, personas);
+            enProcesos = qMax(0, int(suyas.size()) - 1);
             filas += suyas;
         }
         const bool conGrupos = !filas.isEmpty();
@@ -1255,7 +1266,7 @@ void Boveda::buscar(const QString &texto)
             for (const LineaEncontrada &l : r.lineas)
                 filas.append({conMarcas(l), {}, QStringLiteral("linea"), r.nota, l.linea, 1});
         }
-        QString aviso = encontrados.isEmpty() ? (enAgenda ? QString() : tr("Nada"))
+        QString aviso = encontrados.isEmpty() ? (enAgenda || enProcesos ? QString() : tr("Nada"))
             : tr("%1 en %2").arg(plural(veces, tr("vez"), tr("veces")), plural(int(encontrados.size()), tr("nota"), tr("notas")));
         // Con las letras salteadas o a medias, los nombres que se parecen.
         if (const QString q = sinTildes(texto).simplified(); q.size() > 1 && !q.contains(QLatin1Char('"')) && !q.contains(QLatin1Char('#')) && !q.contains(QLatin1Char(':'))) {
@@ -1272,6 +1283,8 @@ void Boveda::buscar(const QString &texto)
             for (const auto &[n, i] : otras.mid(0, 10))
                 filas.append({nombreDeNota(indice->notas[i].ruta), carpetaDe(indice->notas[i].ruta), QStringLiteral("nota"), i});
         }
+        if (enProcesos)
+            aviso = QString::number(enProcesos) + tr(" en procesos") + (aviso.isEmpty() ? QString() : QStringLiteral(" · ") + aviso);
         if (enAgenda)
             aviso = plural(enAgenda, tr("cosa"), tr("cosas")) + tr(" en la agenda") + (aviso.isEmpty() ? QString() : QStringLiteral(" · ") + aviso);
         if (encontrados.size() > Tope)

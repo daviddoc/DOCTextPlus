@@ -1090,6 +1090,47 @@ Resultado accion(const QString &texto, const Elemento &e, const QString &a, cons
     return mover(t, texto, e, x);
 }
 
+Resultado enVarias(const QString &texto, const QList<int> &lineas, const QString &que, const Valor &v, const QString &hoy)
+{
+    // Al mover una, las demás cambian de línea: cada una lleva una señal mientras tanto.
+    const QChar senal(0xE0B7);
+    QStringList L = texto.split(u'\n');
+    const Documento d = leer(texto, hoy);
+    QStringList quedan;
+    QSet<int> sinTexto;
+    for (int n = 0; n < lineas.size(); ++n)
+        if (const Elemento *e = d.enLinea(lineas[n])) {
+            const QString m = senal + QString::number(n) + senal;
+            if (e->texto.isEmpty())
+                sinTexto += n;
+            L[e->ln] = L[e->ln].trimmed().isEmpty() ? L[e->ln] : L[e->ln] + u' ' + m;
+            quedan += m;
+        }
+    QString t = L.join(u'\n');
+    bool algo = false;
+    for (const QString &m : std::as_const(quedan)) {
+        const Documento x = leer(t, hoy);
+        for (const Elemento &e : x.elementos)
+            if (e.texto.contains(m)) {
+                if (const Resultado r = accion(t, e, que, v, hoy); r.vale) {
+                    t = r.texto;
+                    algo = true;
+                }
+                break;
+            }
+    }
+    if (!algo)
+        return {};
+    for (int n = 0; n < lineas.size(); ++n) {
+        const QString m = senal + QString::number(n) + senal;
+        if (sinTexto.contains(n))
+            t.replace(QRegularExpression(QStringLiteral("(?: \\|)? ") + m), QString());
+        t.remove(u' ' + m);
+        t.remove(m);
+    }
+    return {t != texto, t, -1};
+}
+
 // ---------- Categorías ----------
 
 QString pegaDeCategoria(const QString &texto, const QString &nombre, const QString &actual, const QString &hoy)

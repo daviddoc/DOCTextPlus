@@ -13,6 +13,7 @@
 #include "teclas.h"
 #include "tema.h"
 #include "vistaagenda.h"
+#include "vistaprocesos.h"
 
 #include <QFontDatabase>
 #include <QGuiApplication>
@@ -53,6 +54,8 @@ int main(int argc, char *argv[])
     qmlRegisterType<Lectura>("DOCText", 1, 0, "Lectura");
     qmlRegisterType<Numeros>("DOCText", 1, 0, "Numeros");
     qmlRegisterType<VistaAgenda>("DOCText", 1, 0, "VistaAgenda");
+    qmlRegisterType<VistaProcesos>("DOCText", 1, 0, "VistaProcesos");
+    qmlRegisterType<FilaDeCasillas>("DOCText", 1, 0, "FilaDeCasillas");
     qmlRegisterType<DiasDelMes>("DOCText", 1, 0, "DiasDelMes");
     QQmlApplicationEngine motor;
     motor.addImageProvider(QStringLiteral("icono"), new Iconos);
