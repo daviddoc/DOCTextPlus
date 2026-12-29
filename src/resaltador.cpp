@@ -15,6 +15,7 @@ Resaltador::Resaltador(QTextDocument *documento, int tamanoBase)
           R"((?<![*\w])\*(?![*\s])[^*]+(?<![*\s])\*(?!\*)|(?<![_\w])_(?![_\s])[^_]+(?<![_\s])_(?![_\w]))"))
     , m_reEnlace(QStringLiteral(R"(!?\[\[[^\]\n]+\]\])"))
     , m_reEtiqueta(QStringLiteral(R"((?<![\p{L}\p{N}_#/&\\])#(?=[^#]*[^#0-9\s])[^\s\x{2000}-\x{206F}'!"#$%&()*+,.:;<=>?@^`{|}~\[\]\\]+)"))
+    , m_reResaltado(QStringLiteral(R"(==(?=\S)[^=\n]+?(?<=\S)==)"))
 {
     connect(Tema::actual(), &Tema::cambio, this, [this] {
         ponerColores();
@@ -35,6 +36,7 @@ void Resaltador::ponerColores()
     m_lista.setFontWeight(QFont::Bold);
     m_enlace.setForeground(t->enlace());
     m_etiqueta.setForeground(t->positivo());
+    m_resaltado.setBackground(QColor(255, 208, 0, 90));
 }
 
 void Resaltador::mezclar(int inicio, int longitud, const QTextCharFormat &formato)
@@ -126,6 +128,7 @@ void Resaltador::enLinea(const QString &texto)
             mezclar(inicio + largo - simbolos, simbolos, m_simbolo);
         }
     };
+    marcar(m_reResaltado, m_resaltado, 2);
     marcar(m_reNegrita, m_negrita, 2);
     marcar(m_reCursiva, m_cursiva, 1);
 }

@@ -11,9 +11,14 @@ Item {
     required property var sesion
     property bool ajustar: true // partir las líneas largas
     property bool numerar: true
+    property var opciones: null  // las de escribir: { sangria, nivel, guias, listas, flechas }
+    property var comandos: null
     property bool editable: true // se puede renombrar desde el título
     readonly property alias texto: editor
     readonly property alias linea: numeros.linea
+    readonly property alias ayudas: ayudas
+    readonly property alias barra: barra
+    readonly property bool margenVisto: numerar || numeros.flechas
     signal menuPedido()
     signal enlacePulsado(int posicion)
     signal renombrar(string nombre)
@@ -89,27 +94,37 @@ Item {
     }
     Rectangle {
         id: margen
-        width: raiz.numerar ? numeros.ancho : 0
+        width: raiz.margenVisto ? numeros.ancho : 0
         height: parent.height
         color: tema.ventana
-        visible: raiz.numerar
+        visible: raiz.margenVisto
     }
     Numeros {
         id: numeros
         width: margen.width
         height: parent.height
-        visible: raiz.numerar
+        visible: raiz.margenVisto
+        cifras: raiz.numerar
+        flechas: ayudas.prosa && ayudas.puedePlegar && !!raiz.opciones && raiz.opciones.flechas
         editor: editor
         arriba: editor.y - carril.contentY
         color: tema.tenue
         colorActual: tema.texto
     }
-    MouseArea { // clic en un número: su línea; arrastrando, varias
+    MouseArea { // clic en un número: su línea; arrastrando, varias. En la flecha, pliega
         anchors.fill: margen
         property int primera: 0
+        property bool flecha: false
         preventStealing: true
-        onPressed: e => { primera = numeros.lineaEn(e.y); editor.forceActiveFocus(); numeros.seleccionar(primera, primera) }
-        onPositionChanged: e => { if (pressed) numeros.seleccionar(primera, numeros.lineaEn(e.y)) }
+        onPressed: e => {
+            flecha = numeros.enFlecha(e.x, e.y)
+            if (flecha) {
+                ayudas.plegar(numeros.lineaEn(e.y))
+                return
+            }
+            primera = numeros.lineaEn(e.y); editor.forceActiveFocus(); numeros.seleccionar(primera, primera)
+        }
+        onPositionChanged: e => { if (pressed && !flecha) numeros.seleccionar(primera, numeros.lineaEn(e.y)) }
     }
 
     Flickable {
@@ -160,6 +175,24 @@ Item {
             }
         }
 
+        Ayudas { // lo que va detrás del texto, y lo que pasa al escribir
+            id: ayudas
+            y: editor.y
+            width: editor.width
+            height: editor.height
+            editor: raiz.texto
+            documento: raiz.documento
+            desde: carril.contentY - editor.y
+            alto: carril.height
+            sangria: raiz.opciones ? raiz.opciones.sangria : "2"
+            nivel: raiz.opciones ? raiz.opciones.nivel : "no"
+            guias: !!raiz.opciones && raiz.opciones.guias
+            numerar: !raiz.opciones || raiz.opciones.listas
+            colorGuia: tema.borde
+            colorRama: tema.acento
+            onCambioPliegues: numeros.recolocar()
+        }
+
         // TextEdit y no TextArea: en Android, TextArea pierde la palabra
         // seleccionada al levantar el dedo (QTBUG-111504).
         TextEdit {
@@ -179,10 +212,12 @@ Item {
             color: tema.texto
             selectionColor: tema.seleccion
             selectedTextColor: tema.texto
-            leftPadding: 16
+            leftPadding: raiz.opciones && raiz.opciones.nivel === "izquierda" ? 22 : 16
             rightPadding: 16
             topPadding: 6
             bottomPadding: 40
+            tabStopDistance: medida.advanceWidth * 4
+            TextMetrics { id: medida; font: editor.font; text: " " }
             onActiveFocusChanged: if (activeFocus) raiz.enfocada()
             onCursorRectangleChanged: raiz.seguirCursor()
             onCursorPositionChanged: numeros.recolocar()
@@ -199,5 +234,40 @@ Item {
                 onTapped: { raiz.enfocada(); editor.forceActiveFocus(); raiz.menuPedido() }
             }
         }
+
+        Repeater { // nivel de los títulos y «…» de lo plegado
+            model: ayudas.marcas
+            Text {
+                required property var modelData
+                x: modelData.x
+                y: editor.y + modelData.y
+                height: modelData.alto
+                verticalAlignment: Text.AlignVCenter
+                text: modelData.texto
+                font.pixelSize: modelData.plegado ? 15 : raiz.opciones && raiz.opciones.nivel === "izquierda" ? 9 : 11
+                font.bold: modelData.plegado
+                color: modelData.plegado ? tema.acento : tema.tenue
+                Rectangle { visible: modelData.plegado; z: -1; anchors.centerIn: parent; width: parent.width + 8; height: 16; radius: 4; color: tema.marcado }
+                TapHandler { enabled: modelData.plegado; onTapped: ayudas.plegar(modelData.linea) }
+            }
+        }
+    }
+
+    BarraTabla {
+        id: barra
+        ayudas: raiz.ayudas
+        comandos: raiz.comandos
+        tope: raiz.width - margen.width - 12
+        visible: ayudas.enTabla && raiz.comandos !== null && (editor.activeFocus || filtro || ratonEncima || menuVisto)
+        x: margen.width + Math.max(4, Math.min(editor.leftPadding - carril.contentX, raiz.width - margen.width - width - 8))
+        y: {
+            const alli = editor.y - carril.contentY + ayudas.tabla.y
+            const arriba = alli - height - 4
+            // En una tabla larga se queda arriba, sin salirse de ella.
+            return arriba >= 4 ? arriba : Math.min(4, alli + ayudas.tabla.height - height)
+        }
+        // Si tapa texto de la nota, casi transparente hasta que se acerca el ratón.
+        opacity: tema.tactil || menuVisto || filtro || ratonEncima || (!ayudas.tapa && y > 4) ? 1 : 0.35
+        onHecho: editor.forceActiveFocus()
     }
 }

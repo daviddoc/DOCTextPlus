@@ -12,6 +12,8 @@
 #include <QTextCursor>
 #include <QTextDocument>
 
+#include <algorithm>
+
 namespace {
 
 // toPlainText() cambia los espacios duros por normales: se perderían al guardar. Este, no.
@@ -23,39 +25,71 @@ QString textoCrudo(const QTextDocument *d)
     return s;
 }
 
-// Deja el documento con ese texto cambiando solo el trozo que es distinto.
+// Deja el documento con ese texto cambiando solo lo que es distinto.
 void ponerIgual(QTextDocument *d, const QString &nuevo)
 {
-    const QString viejo = textoCrudo(d);
-    qsizetype ini = 0, fin = 0;
-    const qsizetype tope = qMin(viejo.size(), nuevo.size());
-    while (ini < tope && viejo[ini] == nuevo[ini])
-        ++ini;
-    if (ini == viejo.size() && viejo.size() == nuevo.size())
-        return;
-    while (fin < tope - ini && viejo[viejo.size() - 1 - fin] == nuevo[nuevo.size() - 1 - fin])
-        ++fin;
-    // Sin partir un emoji por la mitad.
-    if (ini > 0 && viejo[ini - 1].isHighSurrogate())
-        --ini;
-    if (fin > 0 && viejo[viejo.size() - fin].isLowSurrogate())
-        --fin;
-    const qsizetype quitar = viejo.size() - fin - ini, poner = nuevo.size() - fin - ini;
-    QTextCursor c(d);
-    const bool juntos = quitar && poner; // si no, lo escrito seguido se deshace seguido
-    if (juntos)
-        c.beginEditBlock();
-    c.setPosition(int(ini));
-    c.setPosition(int(viejo.size() - fin), QTextCursor::KeepAnchor);
-    if (poner)
-        c.insertText(nuevo.mid(ini, poner));
-    else
-        c.removeSelectedText();
-    if (juntos)
-        c.endEditBlock();
+    cambiarTrozo(d, 0, d->characterCount() - 1, nuevo);
 }
 
 } // namespace
+
+void cambiarTrozo(QTextDocument *d, int desde, int hasta, const QString &nuevo, bool junto)
+{
+    const QString viejo = textoCrudo(d).mid(desde, hasta - desde);
+    struct Trozo {
+        qsizetype en, quitar, de, poner; // en el viejo y en el nuevo
+    };
+    // Lo distinto entre dos trozos, sin partir un emoji por la mitad.
+    const auto distinto = [&](qsizetype a, qsizetype largoA, qsizetype b, qsizetype largoB) {
+        qsizetype ini = 0, fin = 0;
+        const qsizetype tope = qMin(largoA, largoB);
+        while (ini < tope && viejo[a + ini] == nuevo[b + ini])
+            ++ini;
+        while (fin < tope - ini && viejo[a + largoA - 1 - fin] == nuevo[b + largoB - 1 - fin])
+            ++fin;
+        if (ini > 0 && viejo[a + ini - 1].isHighSurrogate())
+            --ini;
+        if (fin > 0 && viejo[a + largoA - fin].isLowSurrogate())
+            --fin;
+        return Trozo{a + ini, largoA - fin - ini, b + ini, largoB - fin - ini};
+    };
+    const Trozo todo = distinto(0, viejo.size(), 0, nuevo.size());
+    if (!todo.quitar && !todo.poner)
+        return;
+    QList<Trozo> trozos;
+    const QChar salto = QLatin1Char('\n');
+    if (const auto lineas = QStringView(viejo).mid(todo.en, todo.quitar).count(salto); lineas && lineas == QStringView(nuevo).mid(todo.de, todo.poner).count(salto)) {
+        // Línea a línea: lo que está en una que no cambia (un cursor, un pliegue) no se mueve.
+        qsizetype a = todo.en, b = todo.de;
+        const qsizetype finA = a + todo.quitar, finB = b + todo.poner;
+        for (qsizetype i = 0; i <= lineas; ++i) {
+            const qsizetype sa = i < lineas ? viejo.indexOf(salto, a) : finA, sb = i < lineas ? nuevo.indexOf(salto, b) : finB;
+            if (const Trozo t = distinto(a, sa - a, b, sb - b); t.quitar || t.poner)
+                trozos += t;
+            a = sa + 1;
+            b = sb + 1;
+        }
+    } else {
+        trozos += todo;
+    }
+    QTextCursor c(d);
+    const bool juntos = junto || trozos.size() > 1 || (todo.quitar && todo.poner); // si no, lo escrito seguido se deshace seguido
+    if (junto)
+        c.joinPreviousEditBlock();
+    else if (juntos)
+        c.beginEditBlock();
+    for (auto i = trozos.size() - 1; i >= 0; --i) { // de abajo arriba: lo de antes no se mueve
+        const Trozo &t = trozos[i];
+        c.setPosition(int(desde + t.en));
+        c.setPosition(int(desde + t.en + t.quitar), QTextCursor::KeepAnchor);
+        if (t.poner)
+            c.insertText(nuevo.mid(t.de, t.poner));
+        else
+            c.removeSelectedText();
+    }
+    if (juntos)
+        c.endEditBlock();
+}
 
 Editor::Editor(std::shared_ptr<Entorno> entorno, QObject *padre)
     : QObject(padre)
@@ -97,6 +131,8 @@ void Editor::conectar(QObject *textEdit, QTextDocument *documento)
     m_documento = documento;
     connect(documento, &QTextDocument::contentsChanged, this, [this] {
         m_contar.start();
+        if (!m_documento->isRedoAvailable()) // los pasos que ya no existen
+            m_unidos.removeIf([n = m_documento->availableUndoSteps()](const auto &u) { return u.second > n; });
         reflejar(m_documento);
         if (!m_cargando && m_documento->isModified())
             tocada();
@@ -208,6 +244,15 @@ void Editor::reemplazar(const QString &nuevo)
     m_cargando = false;
 }
 
+void Editor::sinContar(const std::function<void()> &cambio)
+{
+    const bool antes = m_cargando, modificada = m_documento->isModified();
+    m_cargando = true;
+    cambio();
+    m_documento->setModified(modificada);
+    m_cargando = antes;
+}
+
 void Editor::cambiarTexto(const QString &nuevo)
 {
     ponerIgual(m_documento, nuevo);
@@ -244,15 +289,29 @@ void Editor::reflejar(QTextDocument *desde)
     m_reflejando = false;
 }
 
+void Editor::completar(const std::function<void()> &cambio)
+{
+    const int antes = m_documento->availableUndoSteps();
+    cambio();
+    if (const int ahora = m_documento->availableUndoSteps(); antes && ahora > antes)
+        m_unidos.append({antes, ahora});
+}
+
 int Editor::deshacer(bool rehacer)
 {
     if (!m_documento || m_soloLectura || !(rehacer ? m_documento->isRedoAvailable() : m_documento->isUndoAvailable()))
         return -1;
     QTextCursor cursor(m_documento);
-    if (rehacer)
-        m_documento->redo(&cursor);
-    else
-        m_documento->undo(&cursor);
+    for (bool sigue = true; sigue;) {
+        const int antes = m_documento->availableUndoSteps();
+        if (rehacer)
+            m_documento->redo(&cursor);
+        else
+            m_documento->undo(&cursor);
+        const int ahora = m_documento->availableUndoSteps();
+        sigue = ahora != antes && (rehacer ? m_documento->isRedoAvailable() : m_documento->isUndoAvailable())
+            && std::any_of(m_unidos.cbegin(), m_unidos.cend(), [&](const auto &u) { return u.first == ahora && (rehacer || u.second == antes); });
+    }
     return qMin(cursor.position(), m_documento->characterCount() - 1);
 }
 

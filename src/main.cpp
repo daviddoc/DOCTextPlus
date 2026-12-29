@@ -1,3 +1,4 @@
+#include "ayudas.h"
 #include "boveda.h"
 #include "externos.h"
 #include "numeros.h"
@@ -32,6 +33,7 @@ int main(int argc, char *argv[])
     Selector selector;
     Teclas teclas;
     Preferencias prefs;
+    qmlRegisterType<Ayudas>("DOCText", 1, 0, "Ayudas");
     qmlRegisterType<Numeros>("DOCText", 1, 0, "Numeros");
     QQmlApplicationEngine motor;
     motor.addImageProvider(QStringLiteral("icono"), new Iconos);

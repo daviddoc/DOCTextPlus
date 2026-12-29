@@ -14,6 +14,8 @@ Item {
         return propio !== undefined ? propio : (c.atajo || "")
     }
     function disponible(c: var): bool { return !c.cuando || !!c.cuando() }
+    function buscar(id: string): var { return lista.find(c => c.id === id) || null }
+    function bonito(c: var): string { return teclas.bonito(atajoDe(c)) }
     // La orden que ya usa ese atajo, o null.
     function duenaDe(atajo: string, salvo: string): var {
         return lista.find(c => c.id !== salvo && atajoDe(c) === atajo) || null

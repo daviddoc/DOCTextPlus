@@ -33,6 +33,7 @@ ApplicationWindow {
     // La vista (editor) del panel que tiene el foco.
     readonly property var vista: paneles.vista
     readonly property var editor: paneles.editor
+    readonly property alias ordenes: comandos
 
     // Hace algo que obliga a dejar unas notas (o todas, sin «rutas»). Si alguna no se puede guardar, pregunta antes.
     function dejarYLuego(rutas: var, accion: var) {
@@ -287,6 +288,11 @@ ApplicationWindow {
             const b = ventana.boveda, s = ventana.sesion
             const hay = () => ventana.hayBoveda, abierta = () => ventana.abierta
             const escribe = () => ventana.hayBoveda && b.escribible
+            const ay = () => ventana.vista ? ventana.vista.ayudas : null
+            const prosa = () => ventana.abierta && !ventana.nota.soloLectura && ay() !== null && ay().prosa
+            const pliega = () => ventana.abierta && ay() !== null && ay().prosa && ay().puedePlegar
+            const enTabla = () => prosa() && ay().enTabla
+            const deTabla = (id, nombre, orden, atajo) => ({ id: id, nombre: "Tabla: " + nombre, atajo: atajo || "", cuando: enTabla, hacer: () => ay().enTablaHacer(orden) })
             const editable = () => escribe() && ventana.abierta && !ventana.nota.soloLectura && !ventana.nota.externa
             return [
                 { id: "abrir-rapido", nombre: "Abrir una nota", atajo: "Ctrl+O", cuando: hay, hacer: () => rapida.open() },
@@ -307,6 +313,41 @@ ApplicationWindow {
                 { id: "deshacer-mudanza", nombre: "Deshacer el último cambio de nombre o de carpeta", cuando: () => escribe() && b.puedeDeshacer, hacer: () => ventana.deshacerMudanza() },
                 { id: "ajuste-linea", nombre: "Partir o no las líneas largas", atajo: "Alt+Z", hacer: () => ventana.ponerAjuste(!ventana.ajustar) },
                 { id: "numeros-linea", nombre: "Mostrar u ocultar los números de línea", hacer: () => ventana.ponerNumeros(!ventana.numerar) },
+                { id: "insertar-tabla", nombre: "Insertar una tabla", cuando: prosa, hacer: () => { ay().insertarTabla(); ventana.enfocar() } },
+                { id: "alinear-tabla", nombre: "Alinear las columnas de la tabla", atajo: "Ctrl+Alt+T", cuando: prosa, hacer: () => { if (!ay().enTablaHacer("align")) ventana.avisar("Pon el cursor dentro de una tabla.") } },
+                deTabla("tabla-fila-arriba", "Insertar fila arriba", "rowAbove", "Ctrl+Shift+Return"),
+                deTabla("tabla-fila-abajo", "Insertar fila abajo", "rowBelow", "Ctrl+Return"),
+                deTabla("tabla-col-izq", "Insertar columna a la izquierda", "colLeft"),
+                deTabla("tabla-col-der", "Insertar columna a la derecha", "colRight"),
+                deTabla("tabla-duplicar-fila", "Duplicar fila", "duplicateRow"),
+                deTabla("tabla-borrar-fila", "Eliminar fila", "deleteRow"),
+                deTabla("tabla-borrar-col", "Eliminar columna", "deleteCol"),
+                deTabla("tabla-ordenar", "Ordenar por esta columna", "sortToggle"),
+                { id: "tabla-filtrar", nombre: "Tabla: Filtrar filas", cuando: () => enTabla() && ay().puedePlegar, hacer: () => ventana.vista.barra.abrirFiltro() },
+                deTabla("tabla-mover-fila-arriba", "Mover fila arriba", "moveRowUp"),
+                deTabla("tabla-mover-fila-abajo", "Mover fila abajo", "moveRowDown"),
+                deTabla("tabla-mover-col-izq", "Mover columna a la izquierda", "moveColLeft", "Alt+Shift+Left"),
+                deTabla("tabla-mover-col-der", "Mover columna a la derecha", "moveColRight", "Alt+Shift+Right"),
+                deTabla("tabla-ordenar-asc", "Ordenar A→Z", "sortAsc"),
+                deTabla("tabla-ordenar-desc", "Ordenar Z→A", "sortDesc"),
+                deTabla("tabla-transponer", "Transponer (filas ↔ columnas)", "transpose"),
+                deTabla("tabla-alinear-izq", "Alinear columna a la izquierda", "alignLeft"),
+                deTabla("tabla-alinear-centro", "Centrar columna", "alignCenter"),
+                deTabla("tabla-alinear-der", "Alinear columna a la derecha", "alignRight"),
+                deTabla("tabla-alinear-quitar", "Quitar alineación de la columna", "alignNone"),
+                { id: "tabla-copiar-excel", nombre: "Tabla: Copiar para Excel", cuando: () => ventana.abierta && ay() !== null && ay().enTabla, hacer: () => { if (ay().copiarTabla()) ventana.avisar("Tabla copiada: ya se puede pegar en Excel.") } },
+                { id: "csv-a-tabla", nombre: "Tabla: Convertir el CSV seleccionado en tabla", cuando: () => prosa() && ventana.editor.selectedText !== "", hacer: () => { if (!ay().csvEnTabla()) ventana.fallo("Eso no parece CSV: hacen falta dos o más líneas con el mismo número de separadores.") } },
+                { id: "pegar-plano", nombre: "Pegar sin convertir en tabla", atajo: "Ctrl+Shift+V", cuando: () => ventana.abierta && !ventana.nota.soloLectura, hacer: () => ay().pegar(true) },
+                { id: "mover-linea-arriba", nombre: "Mover la línea o el elemento de lista arriba", atajo: "Alt+Up", cuando: prosa, hacer: () => ay().moverLineas(-1) },
+                { id: "mover-linea-abajo", nombre: "Mover la línea o el elemento de lista abajo", atajo: "Alt+Down", cuando: prosa, hacer: () => ay().moverLineas(1) },
+                { id: "sangrar", nombre: "Sangrar", cuando: prosa, hacer: () => ay().sangrar(true) },
+                { id: "desangrar", nombre: "Quitar sangría", cuando: prosa, hacer: () => ay().sangrar(false) },
+                { id: "plegar", nombre: "Plegar o desplegar el bloque actual", atajo: "Ctrl+Alt+[", cuando: pliega, hacer: () => ay().plegar(-1) },
+                { id: "plegar-todo", nombre: "Plegar todos los títulos y listas", cuando: pliega, hacer: () => ay().plegarTodo(true) },
+                { id: "desplegar-todo", nombre: "Desplegar todo", cuando: pliega, hacer: () => ay().plegarTodo(false) },
+                { id: "flechas-plegado", nombre: "Mostrar u ocultar las flechas de plegar", hacer: () => escritura.poner("flechas", !escritura.flechas) },
+                { id: "guias-lista", nombre: "Mostrar u ocultar las guías de las listas", hacer: () => escritura.poner("guias", !escritura.guias) },
+                { id: "nivel-encabezado", nombre: "Cambiar el nivel de los títulos: no, a la izquierda, al final", hacer: () => escritura.poner("nivel", ({ no: "izquierda", izquierda: "final", final: "no" })[escritura.nivel]) },
                 { id: "eliminar", nombre: "Borrar la nota", cuando: () => escribe() && ventana.abierta && !ventana.nota.externa, hacer: () => dlgBorrar.pedir(ventana.nota.ruta) },
                 { id: "historial-nota", nombre: "Versiones anteriores de la nota", cuando: () => ventana.abierta && !b.esEjemplo, hacer: () => dlgVersiones.open() },
                 { id: "notas-borradas", nombre: "Recuperar una nota borrada", cuando: () => ventana.hayBoveda && !b.esEjemplo, hacer: () => dlgBorradas.open() },
@@ -330,11 +371,21 @@ ApplicationWindow {
                 { id: "cambiar-boveda", nombre: "Cambiar de bóveda", atajo: "Ctrl+Alt+O", cuando: hay, hacer: () => ventana.pedirBoveda() },
                 { id: "recargar", nombre: "Volver a mirar los archivos de la bóveda", cuando: hay, hacer: () => b.refrescar() },
                 { id: "ajustes", nombre: "Ajustes", atajo: "Ctrl+,", hacer: () => dlgAjustes.open() },
+                { id: "ajustes-escritura", nombre: "Ajustes de escritura: tablas, listas y títulos", hacer: () => dlgEscritura.open() },
                 { id: "tema", nombre: "Cambiar entre tema claro y oscuro", hacer: () => tema.claro = !tema.claro },
                 { id: "licencias", nombre: "Acerca de DOCText Plus y licencias", hacer: () => dlgLicencias.open() },
                 { id: "atajos", nombre: "Atajos de teclado", hacer: () => dlgAtajos.open() }
             ]
         }
+    }
+    QtObject { // cómo se escribe
+        id: escritura
+        property string sangria: prefs.valor("sangria", "2")
+        property string nivel: prefs.valor("nivel", "no")
+        property bool guias: prefs.valor("guias", false)
+        property bool listas: prefs.valor("listas", true)
+        property bool flechas: prefs.valor("flechas", !tema.tactil)
+        function poner(cual: string, valor: var) { escritura[cual] = valor; prefs.poner(cual, valor) }
     }
     property bool panelVisto: prefs.valor("izquierda-vista", true)
     property bool derechaVista: prefs.valor("derecha-vista", true)
@@ -548,6 +599,8 @@ ApplicationWindow {
         ancha: ventana.ancha
         ajustar: ventana.ajustar
         numerar: ventana.numerar
+        opciones: escritura
+        comandos: ventana.ordenes
         izquierdaVista: ventana.ancha && ventana.panelVisto
         derechaVista: ventana.cabeDerecha && ventana.derechaVista
         menuAbierto: menuNota.visible
@@ -660,7 +713,7 @@ ApplicationWindow {
         tope: ventana.width
         Opcion { text: "Cortar"; atajo: "Ctrl+X"; enabled: !!ventana.editor && ventana.editor.selectedText !== "" && !ventana.editor.readOnly; onTriggered: ventana.editor.cut() }
         Opcion { text: "Copiar"; atajo: "Ctrl+C"; enabled: !!ventana.editor && ventana.editor.selectedText !== ""; onTriggered: ventana.editor.copy() }
-        Opcion { text: "Pegar"; atajo: "Ctrl+V"; enabled: !!ventana.editor && ventana.editor.canPaste; onTriggered: ventana.editor.paste() }
+        Opcion { text: "Pegar"; atajo: "Ctrl+V"; enabled: !!ventana.editor && ventana.editor.canPaste; onTriggered: ventana.vista.ayudas.pegar() }
         Opcion { text: "Seleccionar todo"; atajo: "Ctrl+A"; onTriggered: ventana.editor.selectAll() }
     }
     Menus {
@@ -862,6 +915,30 @@ ApplicationWindow {
     }
 
     Dialogo {
+        id: dlgEscritura
+        titulo: "Escritura"
+        Text { text: "Nivel de los títulos (H1, H2…)"; font.pixelSize: 15; color: tema.texto }
+        Segmentos {
+            readonly property var valores: ["no", "izquierda", "final"]
+            width: parent.width
+            opciones: [{ texto: "No" }, { texto: "A la izquierda" }, { texto: "Al final" }]
+            actual: valores.indexOf(escritura.nivel)
+            onElegida: n => escritura.poner("nivel", valores[n])
+        }
+        Text { text: "Al pulsar Tab"; font.pixelSize: 15; color: tema.texto }
+        Segmentos {
+            readonly property var valores: ["2", "4", "tab"]
+            width: parent.width
+            opciones: [{ texto: "2 espacios" }, { texto: "4 espacios" }, { texto: "Tabulador" }]
+            actual: valores.indexOf(escritura.sangria)
+            onElegida: n => escritura.poner("sangria", valores[n])
+        }
+        Interruptor { text: "Numerar solas las listas numeradas"; checked: escritura.listas; onToggled: escritura.poner("listas", checked) }
+        Interruptor { text: "Guías verticales en las listas"; checked: escritura.guias; onToggled: escritura.poner("guias", checked) }
+        Interruptor { visible: !ventana.vista || ventana.vista.ayudas.puedePlegar; text: "Flechas para plegar títulos y listas"; checked: escritura.flechas; onToggled: escritura.poner("flechas", checked) }
+        botones: Boton { text: "Cerrar"; relleno: true; onClicked: dlgEscritura.close() }
+    }
+    Dialogo {
         id: dlgAjustes
         property int selectorPorDefecto: 0
         onAboutToShow: selectorPorDefecto = prefs.valor("selector", 0)
@@ -921,6 +998,7 @@ ApplicationWindow {
             checked: tema.claro
             onToggled: tema.claro = checked
         }
+        Boton { text: "Escritura: tablas, listas y títulos…"; onClicked: { dlgAjustes.close(); dlgEscritura.open() } }
         Boton { text: "Atajos de teclado…"; onClicked: { dlgAjustes.close(); dlgAtajos.open() } }
         botones: Boton { text: "Cerrar"; relleno: true; onClicked: dlgAjustes.close() }
     }

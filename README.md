@@ -8,7 +8,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 
 1. **Guardar sin riesgo** (hecha).
 2. **Uso diario en escritorio** (en curso): pestañas, árbol de carpetas, paleta de comandos, atajos, panel derecho y paneles divididos, hechos; faltan lectura y buscar y reemplazar.
-3. **Escribir**: tablas, listas, snippets, personas, etiquetas y autocompletado, con la carpeta `.doctext`.
+3. **Escribir** (en curso): tablas, listas, títulos, llamadas y plegado, hechos; faltan snippets, personas, etiquetas y autocompletado, con la carpeta `.doctext`.
 4. **Agenda y Procesos.**
 5. **Android** (primera versión hecha): archivos sueltos de otras apps y bóveda en una carpeta del dispositivo. Falta la barra de botones sobre el teclado.
 6. **El resto**: PDF, audio, exportar, tarjetas, temas y actualizaciones.
@@ -36,6 +36,14 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 - El título de arriba es el nombre del archivo: al cambiarlo se renombra.
 - **Ctrl+Mayús+F**: buscar en todas. Vale `"frase exacta"`, `#etiqueta` y `ruta:carpeta`.
 - **Ctrl+clic** en un enlace `[[ ]]`: abrir esa nota.
+
+## Escribir
+
+- **Tablas**: se alinean al salir de la celda. **Tab** y **Mayús+Tab** cambian de celda e **Intro** baja; al final añaden una fila, e Intro en una última fila vacía sale de la tabla. Los botones de encima (y la paleta, escribiendo «tabla») insertan, borran, mueven, ordenan, transponen y filtran.
+- Al **pegar** desde Excel, una web o un CSV se crea la tabla, o se rellena la que haya. **Ctrl+Mayús+V** pega sin convertir. «Copiar para Excel» hace lo contrario.
+- **Listas**: Intro sigue la lista y en un elemento vacío sube un nivel. Tab y Mayús+Tab mueven el elemento con sus hijos, y **Alt+↑/↓** lo cambia de sitio. Las numeradas se numeran solas. **Mayús+Intro**: otra línea en el mismo elemento.
+- **Plegar** títulos y listas: flechas del margen o **Ctrl+Alt+[**. Hace falta Qt 6.11 o posterior; con uno más antiguo no aparece, ni tampoco el filtro de tablas.
+- En Ajustes → Escritura: nivel de los títulos (H1, H2…) a la izquierda o al final, qué pone Tab, numeración y guías de las listas.
 
 ## Archivos de fuera de la bóveda
 
@@ -66,7 +74,7 @@ En Windows, `medir-memoria.bat` o `medir-memoria.bat DOCText`. Ahí se mide el �
 
 ## Pruebas
 
-`cmake -DPRUEBAS=ON` y `ctest`. `etapa1` prueba la lectura, el guardado, el historial y los enlaces; `sesion`, el editor entero con cambios desde fuera, conflictos y errores. `volcar` escribe en JSON lo que entiende el índice, para compararlo con DOCText.
+`cmake -DPRUEBAS=ON` y `ctest`. `etapa1` prueba la lectura, el guardado, el historial y los enlaces; `sesion`, el editor entero con cambios desde fuera, conflictos y errores. `escribir`, las tablas, las listas y el plegado con la vista de verdad. `paridad` compara tablas y listas con casos resueltos por DOCText, y `volcar` escribe en JSON lo que entiende el índice, para compararlo con DOCText.
 
 ## Licencias
 

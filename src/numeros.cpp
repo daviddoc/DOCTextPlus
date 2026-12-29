@@ -1,16 +1,23 @@
 #include "numeros.h"
+#include "ayudas.h"
 
 #include <QAbstractTextDocumentLayout>
 #include <QFontMetricsF>
 #include <QPainter>
+#include <QPainterPath>
 #include <QQuickTextDocument>
 #include <QTextBlock>
 #include <QTextLayout>
+
+namespace {
+constexpr double ANCHO_FLECHA = 16;
+}
 
 Numeros::Numeros(QQuickItem *padre)
     : QQuickPaintedItem(padre)
 {
     connect(this, &Numeros::cambioColor, this, [this] { update(); });
+    connect(this, &Numeros::cambioPartes, this, &Numeros::recolocar);
 }
 
 void Numeros::ponerEditor(QQuickItem *editor)
@@ -57,8 +64,9 @@ void Numeros::recolocar()
         return;
     const int cifras = qMax(2, int(QString::number(m_documento->blockCount()).size()));
     const double ancho = QFontMetricsF(letra()).horizontalAdvance(QLatin1Char('0')) * cifras + 22;
-    if (!qFuzzyCompare(ancho, m_ancho)) {
-        m_ancho = ancho;
+    const double total = (m_cifras ? ancho : 4) + (m_flechas ? ANCHO_FLECHA : 0);
+    if (!qFuzzyCompare(total, m_ancho)) {
+        m_ancho = total;
         emit cambioAncho();
     }
     const QTextBlock b = m_documento->findBlock(m_editor->property("cursorPosition").toInt());
@@ -75,23 +83,14 @@ void Numeros::recolocar()
     update();
 }
 
-QTextBlock Numeros::bloqueEn(double y) const
+bool Numeros::enFlecha(double x, double y) const
 {
-    int a = 0, b = m_documento->blockCount() - 1;
-    auto *capa = m_documento->documentLayout();
-    while (a < b) {
-        const int medio = (a + b) / 2;
-        if (capa->blockBoundingRect(m_documento->findBlockByNumber(medio)).bottom() > y)
-            b = medio;
-        else
-            a = medio + 1;
-    }
-    return m_documento->findBlockByNumber(a);
+    return m_flechas && m_documento && x >= width() - ANCHO_FLECHA - 2 && Ayudas::plegable(m_documento->findBlockByNumber(lineaEn(y)));
 }
 
 int Numeros::lineaEn(double y) const
 {
-    return m_documento ? bloqueEn(y - m_arriba - relleno()).blockNumber() : -1;
+    return m_documento ? Ayudas::bloqueEn(m_documento, y - m_arriba - relleno()).blockNumber() : -1;
 }
 
 void Numeros::seleccionar(int desde, int hasta)
@@ -113,14 +112,37 @@ void Numeros::paint(QPainter *p)
     const double origen = m_arriba + relleno();
     auto *capa = m_documento->documentLayout();
     p->setFont(letra());
-    for (QTextBlock b = bloqueEn(-origen); b.isValid(); b = b.next()) {
+    for (QTextBlock b = Ayudas::bloqueEn(m_documento, -origen); b.isValid(); b = b.next()) {
+        if (!b.isVisible())
+            continue;
         const QRectF r = capa->blockBoundingRect(b);
         if (r.y() + origen > height())
             break;
         const QTextLayout *t = b.layout();
         const double base = t && t->lineCount() ? t->lineAt(0).y() + t->lineAt(0).ascent() : r.height() * 0.8;
-        p->setPen(b.blockNumber() == m_linea ? m_colorActual : m_color);
-        const QString n = QString::number(b.blockNumber() + 1);
-        p->drawText(QPointF(width() - 10 - p->fontMetrics().horizontalAdvance(n), r.y() + origen + base), n);
+        if (m_cifras) {
+            p->setPen(b.blockNumber() == m_linea ? m_colorActual : m_color);
+            const QString n = QString::number(b.blockNumber() + 1);
+            p->drawText(QPointF(width() - (m_flechas ? ANCHO_FLECHA + 2 : 10) - p->fontMetrics().horizontalAdvance(n), r.y() + origen + base), n);
+        }
+        if (m_flechas && Ayudas::plegable(b)) {
+            const bool cerrado = Ayudas::plegado(b);
+            const double x = width() - ANCHO_FLECHA / 2 - 1, y = r.y() + origen + (t && t->lineCount() ? t->lineAt(0).y() + t->lineAt(0).height() / 2 : r.height() / 2);
+            QPainterPath f;
+            if (cerrado) {
+                f.moveTo(x - 2, y - 4);
+                f.lineTo(x + 2, y);
+                f.lineTo(x - 2, y + 4);
+            } else {
+                f.moveTo(x - 4, y - 2);
+                f.lineTo(x, y + 2);
+                f.lineTo(x + 4, y - 2);
+            }
+            p->setRenderHint(QPainter::Antialiasing);
+            p->setOpacity(cerrado ? 1 : 0.6);
+            p->setPen(QPen(cerrado ? m_colorActual : m_color, 1.4));
+            p->drawPath(f);
+            p->setOpacity(1);
+        }
     }
 }

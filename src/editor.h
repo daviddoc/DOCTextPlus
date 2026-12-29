@@ -10,6 +10,7 @@
 #include <QTextDocument>
 #include <QTimer>
 
+#include <functional>
 #include <memory>
 
 // Lo que comparten todas las notas abiertas de una bóveda.
@@ -23,6 +24,9 @@ struct Entorno {
     QHash<QString, QString> enMemoria;
     QFileSystemWatcher vigia; // uno para todas: el sistema limita cuántos puede haber
 };
+
+// Cambia ese trozo tocando solo lo que es distinto, línea a línea si hay las mismas; «junto»: se deshace a la vez que lo último.
+void cambiarTrozo(QTextDocument *d, int desde, int hasta, const QString &nuevo, bool junto = false);
 
 // Una nota abierta: la carga, la guarda y vigila si cambia desde fuera.
 // Regla: antes de escribir se comprueba que el disco sigue como lo dejamos. Si no, no se escribe.
@@ -55,9 +59,14 @@ public:
     void anadirEspejo(QTextDocument *espejo);
     void quitarEspejo(QTextDocument *espejo);
     int deshacer(bool rehacer = false); // devuelve dónde ha sido el cambio; -1 si no había nada
+    // Hace un cambio que completa al anterior (alinear, numerar): se deshacen los dos a la vez.
+    // joinPreviousEditBlock no basta: Qt no une nada a lo escrito letra a letra.
+    void completar(const std::function<void()> &cambio);
     // Cambia el texto como si lo hubiera escrito la persona: queda sin guardar y se puede deshacer.
     void cambiarTexto(const QString &nuevo);
     void recargarPermiso();
+    bool cargando() const { return m_cargando; }      // el texto lo está poniendo el programa
+    void sinContar(const std::function<void()> &cambio); // algo que no es texto: no deja la nota sin guardar
 
     QString ruta() const { return m_ruta; }
     QString titulo() const;
@@ -131,6 +140,7 @@ private:
     QPointer<QTextDocument> m_documento;
     QList<QPointer<QTextDocument>> m_espejos;
     bool m_reflejando = false;
+    QList<std::pair<int, int>> m_unidos; // pasos de deshacer antes y después de cada completar()
     std::shared_ptr<Entorno> m_entorno;
     QString m_ruta, m_error, m_motivo;
     bool m_soloLectura = true, m_sinGuardar = false, m_conflicto = false, m_borrada = false;

@@ -9,6 +9,8 @@ Item {
     property bool ancha: true
     property bool ajustar: true
     property bool numerar: true
+    property var opciones: null
+    property var comandos: null
     property bool izquierdaVista: false
     property bool derechaVista: false
     property bool menuAbierto: false
@@ -97,6 +99,8 @@ Item {
             height: Math.max(1, sitio.height)
             ajustar: paneles.ajustar
             numerar: paneles.numerar && paneles.ancha
+            opciones: paneles.opciones
+            comandos: paneles.comandos
             editable: paneles.boveda.escribible && !documento.soloLectura && !documento.externa
             onMenuPedido: paneles.menuTexto()
             onEnlacePulsado: posicion => paneles.enlacePulsado(posicion)

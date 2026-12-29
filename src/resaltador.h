@@ -23,7 +23,7 @@ private:
     void enLinea(const QString &texto);
 
     int m_tamanoBase;
-    QTextCharFormat m_simbolo, m_negrita, m_cursiva, m_codigo, m_lista, m_enlace, m_etiqueta;
+    QTextCharFormat m_simbolo, m_negrita, m_cursiva, m_codigo, m_lista, m_enlace, m_etiqueta, m_resaltado;
     QRegularExpression m_reTitulo, m_reLista, m_reValla, m_reCodigo;
-    QRegularExpression m_reNegrita, m_reCursiva, m_reEnlace, m_reEtiqueta;
+    QRegularExpression m_reNegrita, m_reCursiva, m_reEnlace, m_reEtiqueta, m_reResaltado;
 };
