@@ -39,7 +39,7 @@ def toca(x, y, espera=0.5):
 
 class Teclado:
     def __init__(self, paquete):
-        self.p, self.t = paquete, {}
+        self.p, self.t, self.sin_signos = paquete, {}, False
 
     def mira(self, cual):
         teclas, zona = {}, None
@@ -53,6 +53,13 @@ class Teclado:
 
         # Si no dice sus teclas, van por su sitio: cuatro filas iguales debajo de la barra de sugerencias.
         self.zonas = [n for n in nodos() if n[0] == self.p] if len(teclas) < 20 else []
+        if len(teclas) < 20 and "leantype" in self.p:  # en un Pixel 6 de pie
+            e = 2.7
+            for fila, x, y in (("qwertyuiop", 24, 677), ("asdfghjkl", 44, 722), ("zxcvbnm", 83, 768)):
+                for i, c in enumerate(fila):
+                    teclas[c] = ((x + 39.1 * i) * e, y * e)
+            teclas.update({"delete": (366 * e, 768 * e), "space": (200 * e, 813 * e), "enter": (365 * e, 813 * e), "/": (26 * e, 590 * e)})
+            self.sin_signos = True
 
     def da(self, cual, *nombres):
         for n in nombres:
@@ -68,6 +75,8 @@ class Teclado:
 
     def prepara(self):
         self.mira("letras")
+        if self.sin_signos:
+            return
         self.da("letras", *self.SIGNOS)
         time.sleep(0.6)
         self.mira("signos")
@@ -81,6 +90,8 @@ class Teclado:
             elif c == " ":
                 self.da("letras", "space", "espacio")
             elif c.isalpha():
+                self.da("letras", c)
+            elif c in self.t["letras"]:
                 self.da("letras", c)
             else:
                 nombre = {"/": ("/", "slash"), "#": ("#", "hash", "number", "number sign"), "-": ("-", "minus", "hyphen", "dash"), "@": ("@", "at", "at sign"), "[": ("[", "left bracket")}[c]
