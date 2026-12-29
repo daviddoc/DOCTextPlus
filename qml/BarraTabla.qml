@@ -23,21 +23,36 @@ Rectangle {
         ayudas.filtrar("")
     }
 
+    // Por orden de importancia: los que no quepan van al menú «Más».
     readonly property var botones: [
         { id: "tabla-fila-arriba", icono: "edit-table-insert-row-above" },
         { id: "tabla-fila-abajo", icono: "edit-table-insert-row-below" },
         { id: "tabla-col-izq", icono: "edit-table-insert-column-left" },
         { id: "tabla-col-der", icono: "edit-table-insert-column-right" },
-        { id: "tabla-duplicar-fila", icono: "window-duplicate" },
         { id: "tabla-borrar-fila", icono: "edit-table-delete-row" },
         { id: "tabla-borrar-col", icono: "edit-table-delete-column" },
         { id: "tabla-ordenar", icono: "view-sort" },
         { id: "tabla-filtrar", icono: "view-filter" },
-        { id: "alinear-tabla", icono: "format-justify-fill" }
-    ]
-    readonly property var masOrdenes: ["tabla-mover-fila-arriba", "tabla-mover-fila-abajo", "tabla-mover-col-izq", "tabla-mover-col-der", "",
-        "tabla-ordenar-asc", "tabla-ordenar-desc", "tabla-transponer", "",
-        "tabla-alinear-izq", "tabla-alinear-centro", "tabla-alinear-der", "tabla-alinear-quitar", "", "tabla-copiar-excel"]
+        { id: "tabla-copiar-excel", icono: "edit-copy" },
+        { id: "alinear-tabla", icono: "format-justify-fill" },
+        { id: "tabla-mover-fila-arriba", icono: "go-up" },
+        { id: "tabla-mover-fila-abajo", icono: "go-down" },
+        { id: "tabla-mover-col-izq", icono: "go-previous" },
+        { id: "tabla-mover-col-der", icono: "go-next" },
+        { id: "tabla-duplicar-fila", icono: "window-duplicate" },
+        { id: "tabla-alinear-izq", icono: "format-justify-left" },
+        { id: "tabla-alinear-centro", icono: "format-justify-center" },
+        { id: "tabla-alinear-der", icono: "format-justify-right" },
+        { id: "tabla-alinear-quitar", icono: "edit-clear" },
+        { id: "tabla-ordenar-asc", icono: "view-sort-ascending" },
+        { id: "tabla-ordenar-desc", icono: "view-sort-descending" },
+        { id: "tabla-transponer", icono: "exchange-positions" }
+    ].filter(b => comandos && comandos.buscar(b.id) && (b.id !== "tabla-filtrar" || ayudas.puedePlegar))
+    readonly property int hueco: tema.tactil ? 44 : 32
+    readonly property int caben: {
+        const sitio = tope - 8 - (filtro ? 240 : 0)
+        return hueco * botones.length <= sitio ? botones.length : Math.max(4, Math.floor(sitio / hueco) - 1)
+    }
 
     width: Math.min(tope, contenido.width + 8)
     height: contenido.height + 6
@@ -57,11 +72,10 @@ Rectangle {
         Row {
             id: contenido
             Repeater {
-                model: barra.botones
+                model: barra.botones.slice(0, barra.caben)
                 Boton {
                     required property var modelData
                     readonly property var orden: barra.comandos ? barra.comandos.buscar(modelData.id) : null
-                    visible: orden !== null && (modelData.id !== "tabla-filtrar" || barra.ayudas.puedePlegar)
                     text: orden ? orden.nombre.replace("Tabla: ", "") : ""
                     atajo: orden ? barra.comandos.bonito(orden) : ""
                     icono: modelData.icono
@@ -79,12 +93,12 @@ Rectangle {
                     }
                 }
             }
-            Boton { id: mas; text: "Más"; icono: "view-more-horizontal"; soloIcono: true; mudo: menuMas.visible; onClicked: menuMas.popup(mas, 0, mas.height + 4) }
+            Boton { id: mas; visible: barra.caben < barra.botones.length; text: "Más"; icono: "view-more-horizontal"; soloIcono: true; mudo: menuMas.visible; onClicked: menuMas.popup(mas, 0, mas.height + 4) }
             Campo {
                 id: campo
                 visible: barra.filtro
                 width: 170
-                height: mas.height
+                height: barra.hueco
                 busca: true
                 placeholderText: "Filtrar filas"
                 onDisplayTextChanged: barra.ayudas.filtrar(displayText)
@@ -96,7 +110,7 @@ Rectangle {
             }
             Text {
                 visible: barra.filtro && text !== ""
-                height: mas.height
+                height: barra.hueco
                 verticalAlignment: Text.AlignVCenter
                 leftPadding: 8
                 rightPadding: 6
@@ -118,16 +132,13 @@ Rectangle {
     Menus {
         id: menuMas
         Repeater {
-            model: barra.masOrdenes
+            model: barra.botones.slice(barra.caben)
             Opcion {
-                required property string modelData
-                readonly property var orden: modelData !== "" && barra.comandos ? barra.comandos.buscar(modelData) : null
+                required property var modelData
+                readonly property var orden: barra.comandos.buscar(modelData.id)
                 text: orden ? orden.nombre.replace("Tabla: ", "") : ""
                 atajo: orden ? barra.comandos.bonito(orden) : ""
-                enabled: orden !== null
-                implicitHeight: orden ? (tema.tactil ? 44 : 32) : 9
-                onTriggered: { orden.hacer(); barra.hecho() }
-                Rectangle { visible: !parent.orden; width: parent.width; height: 1; y: 4; color: tema.borde }
+                onTriggered: { orden.hacer(); if (modelData.id !== "tabla-filtrar") barra.hecho() }
             }
         }
     }

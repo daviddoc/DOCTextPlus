@@ -97,6 +97,8 @@ public:
     Q_INVOKABLE QString rutaDe(int nota) const { return valida(nota) ? m_indice->notas[nota].ruta : QString(); }
     // Nota a la que lleva el enlace [[ ]] que hay en esa posición del texto; -1 si no hay.
     Q_INVOKABLE int enlaceEn(const QString &texto, int posicion) const;
+    // Cualquier enlace de esa posición, como los de la lectura: «nota:…», «etiqueta:#…» o una dirección.
+    Q_INVOKABLE QString enlaceEscrito(const QString &texto, int posicion) const;
     // Encabezados que contienen esa línea de la nota, del más general al más concreto: [{texto, linea}].
     Q_INVOKABLE QVariantList seccionesDe(const QString &ruta, int linea) const;
     // Mira si algo ha cambiado en la carpeta (al volver a la ventana y cuando avisa el sistema).

@@ -65,7 +65,8 @@ public:
 
     // Todas devuelven si han hecho algo.
     Q_INVOKABLE bool enTablaHacer(const QString &orden);
-    Q_INVOKABLE bool copiarTabla();
+    Q_INVOKABLE bool copiarTabla(); // para Excel: lo seleccionado de la tabla o, si no hay nada, entera
+    Q_INVOKABLE bool tablaElegida() const; // si hay una donde el cursor o en lo seleccionado
     Q_INVOKABLE void insertarTabla();
     Q_INVOKABLE bool csvEnTabla(); // lo seleccionado
     Q_INVOKABLE void filtrar(const QString &texto);
@@ -146,8 +147,11 @@ private:
     void verTodoLoDelCursor();
     void repasarVisibles();
     void mirarTabla();
+    void dibujarEntera(bool si);
     bool intro(bool dentro);
     bool tabular(bool atras);
+    bool fueraDeGuiones(const QKeyEvent *t);
+    bool titulosDeMarcada();
     void cambiarLineas(const QList<listas::Cambio> &cambios);
     void poner(int desde, int hasta, const QString &texto, int atras);
     void envolver(const QString &marca);
@@ -166,12 +170,13 @@ private:
 
     bool m_propio = false;    // el cambio es de formato, no de texto
     bool m_pendiente = false; // hay cambios sin repasar
-    bool m_todo = false, m_deFuera = false, m_recienAlineada = false, m_pulsado = false;
+    bool m_todo = false, m_deFuera = false, m_recienAlineada = false, m_pulsado = false, m_tocando = false;
     int m_a = -1, m_b = -1;   // qué ha cambiado
     int m_cambios = 0;
     bool m_cifras = false;    // solo se han escrito o borrado cifras
     QTextCursor m_celda;      // la última celda en la que se ha escrito
 
+    bool m_entera = false;
     bool m_hayPliegues = false, m_hayOcultos = false;
     QString m_filtro;
     bool m_filtrando = false;
@@ -181,6 +186,7 @@ private:
     QPointer<Boveda> m_fuente;
     Lista m_sugerencias;
     QList<Sugerencia> m_elegibles;
+    bool m_plegada = false; // la llamada que se elija, plegada
     bool m_sugiriendo = false, m_junto = false;
     bool m_tecleado = false; // el cambio viene de escribir
     int m_marcada = 0, m_sugDesde = -1, m_callado = -1;

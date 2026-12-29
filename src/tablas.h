@@ -43,7 +43,10 @@ Escrita filaSiguiente(Tabla t, const QSet<int> &ocultas = {});            // Int
 Escrita rellenar(Tabla t, const QList<QStringList> &filas);               // pegar encima
 QString nueva(QList<QStringList> filas);                                  // la primera es el encabezado
 
-QString paraExcel(const Tabla &t);
+QString sinFormato(const QString &celda); // sin **, ==, [[ ]]…
+QString paraExcel(const Tabla &t);        // tabulado
+QString paraExcelHtml(const Tabla &t);    // con su formato
+Tabla parte(const Tabla &t, int fila0, int fila1, int col0, int col1); // filas: 0, el encabezado
 QList<QStringList> deTabulado(const QString &texto, QChar separador = QLatin1Char('\t'));
 QList<QStringList> deCsv(const QString &texto); // vacío si no lo parece
 QList<QStringList> deHtml(const QString &html); // la primera tabla que haya

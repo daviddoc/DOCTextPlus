@@ -26,7 +26,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 
 - `./doctextplus [carpeta]`, o elegir la carpeta al abrir. Recuerda la última.
 - **Ctrl+P**: todas las órdenes. Los atajos se cambian en Ajustes; de entrada son los de DOCText.
-- **Ctrl+O**: abrir una nota escribiendo unas letras; con Ctrl+Intro, en otra pestaña.
+- **Ctrl+O**: abrir una nota escribiendo unas letras; con Ctrl+Intro, en otra pestaña. Con `nota#título`, va a ese título.
   Con una barra al final (`actas/`) busca solo carpetas, e Intro la abre en el árbol.
 - **Ctrl+S**: guardar. **Ctrl+N**: nota nueva. **F2**: renombrar o mover.
 - **Ctrl+W**, **Ctrl+Mayús+T**, **Ctrl+Tab**: cerrar, reabrir y cambiar de pestaña. **Ctrl+Alt+←/→**: atrás y adelante.
@@ -37,23 +37,25 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 - El título de arriba es el nombre del archivo: al cambiarlo se renombra.
 - **Ctrl+Mayús+F**: buscar en todas. Vale `"frase exacta"`, `#etiqueta` y `ruta:carpeta`.
 - **Todos los buscadores** (paleta, notas, enlaces, esquema, etiquetas, snippets, personas y atajos) van igual: buscan al escribir, aunque falten letras. Intro elige el primero y ↓ baja a los resultados; allí, flechas, Inicio, Fin, RePág y AvPág, Intro para elegir, y Esc (o ↑ en el primero) para volver a lo escrito.
-- **Ctrl+clic** en un enlace `[[ ]]`: abrir esa nota.
+- **Ctrl+clic** en un enlace, una dirección o una etiqueta: abrirlo.
+- **Mayús+rueda**: de lado, en las pestañas, las notas sin partir y las tablas anchas.
+- Las pestañas guardadas que llevan más de tres minutos sin verse dejan la memoria. Al volver a ellas se leen otra vez, sin lo que se podía deshacer.
 
 ## Escribir
 
 - **Tablas**: se alinean al salir de la celda. **Tab** y **Mayús+Tab** cambian de celda e **Intro** baja; al final añaden una fila, e Intro en una última fila vacía sale de la tabla. Los botones de encima (y la paleta, escribiendo «tabla») insertan, borran, mueven, ordenan, transponen y filtran.
-- Al **pegar** desde Excel, una web o un CSV se crea la tabla, o se rellena la que haya. **Ctrl+Mayús+V** pega sin convertir. «Copiar para Excel» hace lo contrario.
+- Al **pegar** desde Excel, una web o un CSV se crea la tabla, o se rellena la que haya. **Ctrl+Mayús+V** pega sin convertir. «Copiar para Excel» (también en el botón derecho) hace lo contrario, con la tabla o con lo seleccionado de ella.
 - **Listas**: Intro sigue la lista y en un elemento vacío sube un nivel. Tab y Mayús+Tab mueven el elemento con sus hijos, y **Alt+↑/↓** lo cambia de sitio. Las numeradas se numeran solas. **Mayús+Intro**: otra línea en el mismo elemento.
-- **Plegar** títulos y listas: flechas del margen o **Ctrl+Alt+[**. Hace falta Qt 6.11 o posterior; con uno más antiguo no aparece, ni tampoco el filtro de tablas.
+- **Plegar** títulos y listas: flechas del margen o **Ctrl+Alt+[**. Hace falta Qt 6.8 o posterior; con uno más antiguo no aparece, ni tampoco el filtro de tablas.
 - En Ajustes → Escritura: nivel de los títulos (H1, H2…) a la izquierda o al final, qué pone Tab, numeración y guías de las listas.
 
-- Al escribir **`[[`**, **`#`**, **`@`** o **`/`** se ofrecen notas y sus títulos, etiquetas, personas y fechas («mañana», «en 3 semanas»), y bloques y snippets. Flechas, e Intro o Tab para elegir; Esc lo quita. **Ctrl+Espacio** lo pide.
+- Al escribir **`[[`**, **`#`**, **`@`** o **`/`** se ofrecen notas y sus títulos, etiquetas, personas y fechas («mañana», «en 3 semanas»), y bloques y snippets. Flechas, e Intro o Tab para elegir; Esc lo quita. **Ctrl+Espacio** lo pide. Con una nota marcada en la lista de `[[`, `#` enseña sus títulos.
 - **Snippets, etiquetas base y personas** salen de la carpeta `.doctext`, con los archivos de DOCText (`snippets.md`, `etiquetas.md`, `personas.md` o `personas.csv`). Se cambian desde el panel derecho (F2 o el lápiz) o abriendo el archivo.
 - **Barra de botones** encima del teclado del móvil. En Ajustes se eligen los botones y su orden, o que salga también en el ordenador.
 
 ## Leer
 
-- **Ctrl+E**, o el ojo de arriba: leer la nota con su formato. El icono de en medio pone las dos cosas a la vez, y van a la par. Cada panel recuerda cómo se veía.
+- **Ctrl+E**, o los tres botones de arriba: editar, las dos cosas a la par, o leer la nota con su formato. Cada panel recuerda cómo se veía.
 - Las casillas se marcan con un clic, y las llamadas con `-` o `+` se pliegan. Los enlaces abren la nota (con Ctrl, en otra pestaña), las etiquetas las buscan y lo de fuera se abre en su programa.
 - Se ven las imágenes (`![[foto.png|300]]`), las notas incrustadas (`![[nota#Apartado]]`), las propiedades y el código con colores. Las imágenes de internet no se bajan: queda su enlace.
 - Con el teclado: flechas, espacio, RePág, AvPág, Inicio y Fin. Botón derecho (o pulsación larga): copiar, o editar por ahí.

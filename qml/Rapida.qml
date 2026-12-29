@@ -31,7 +31,7 @@ Popup {
             id: campo
             busca: true
             width: parent.width
-            placeholderText: "Abrir nota… (Ctrl+Intro, en otra pestaña; con / al final, carpetas)"
+            placeholderText: "Abrir nota… (Ctrl+Intro, en otra pestaña; nota#título; con / al final, carpetas)"
             resultados: lista
             // También con lo que el teclado del móvil aún está componiendo.
             onDisplayTextChanged: {
@@ -57,7 +57,7 @@ Popup {
                 if (carpeta !== "")
                     rapida.abrirCarpeta(carpeta)
                 else
-                    rapida.abrirNota(nota, -1, otra)
+                    rapida.abrirNota(nota, tipo === "apartado" ? linea : -1, otra)
             }
         }
     }

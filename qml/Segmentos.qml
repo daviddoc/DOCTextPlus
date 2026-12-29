@@ -7,9 +7,10 @@ Rectangle {
     id: barra
     property var opciones: [] // [{ texto, icono, solo }]; «solo»: el texto, en un letrero
     property int actual: 0
+    property bool grandes: false // los iconos
     signal elegida(int cual)
 
-    implicitHeight: tema.tactil ? 44 : 32
+    implicitHeight: tema.tactil ? 48 : grandes ? 38 : 32
     radius: 8
     color: tema.cabecera
     RowLayout {
@@ -33,10 +34,10 @@ Rectangle {
                     Icono {
                         visible: !!opcion.modelData.icono
                         nombre: opcion.modelData.icono || ""
-                        width: 16
-                        height: 16
+                        width: barra.grandes ? 24 : 16
+                        height: width
                         anchors.verticalCenter: parent.verticalCenter
-                        color: opcion.esta ? tema.texto : tema.tenue
+                        color: opcion.esta ? (barra.grandes ? tema.acento : tema.texto) : tema.tenue
                     }
                     Text {
                         visible: !opcion.modelData.solo

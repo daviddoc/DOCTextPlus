@@ -169,7 +169,7 @@ struct Bloque {
 constexpr Bloque BLOQUES[] = {
     {"titulo1", "Encabezado 1", "#", "titulo h1", 0}, {"titulo2", "Encabezado 2", "##", "titulo h2", 0}, {"titulo3", "Encabezado 3", "###", "titulo h3", 0},
     {"tarea", "Tarea", "- [ ]", "casilla pendiente todo checkbox", 1}, {"vinetas", "Lista con viñetas", "-", "vinetas bullet", 0}, {"numerada", "Lista numerada", "1.", "numeros ordenada", 0},
-    {"cita", "Cita", ">", "quote bloque", 0}, {"llamada", "Llamada…", "[!aviso]", "callout nota aviso info", 0}, {"tabla", "Tabla", "| a | b |", "columnas filas", 0},
+    {"cita", "Cita", ">", "quote bloque", 0}, {"llamada", "Llamada…", "[!aviso]", "callout nota aviso info", 0}, {"llamada-plegada", "Llamada plegada…", "[!aviso]-", "callout nota aviso cerrada", 0}, {"tabla", "Tabla", "| a | b |", "columnas filas", 0},
     {"bloque", "Bloque de código", "```", "code programacion", 0}, {"separador", "Separador", "---", "linea horizontal regla", 0},
     {"fecha", "Fecha de hoy", "", "hoy dia", 2}, {"arroba", "Otra fecha o persona…", "@", "mañana lunes calendario contacto", 2}, {"hora", "Hora actual", "", "reloj", 2},
     {"wikilink", "Enlace a una nota", "[[ ]]", "wikilink nota link", 2}, {"etiqueta", "Etiqueta", "#", "tag", 2}};

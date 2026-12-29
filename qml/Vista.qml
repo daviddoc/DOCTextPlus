@@ -87,7 +87,7 @@ Item {
     property bool mandaLectura: false
     property int turno: 0
     readonly property real recorrido: Math.max(0, carril.contentHeight - carril.height)
-    function avance(): real { return recorrido < 1 ? 0 : recorrido - carril.contentY < 45 ? 1 : Math.max(0, carril.contentY / recorrido) }
+    function avance(): real { return recorrido < 1 || carril.contentY <= 0 ? 0 : recorrido - carril.contentY < 45 ? 1 : Math.max(0, carril.contentY / recorrido) }
     // Deja esa línea a esa altura de la ventana (de 0 a 1), como en la lectura.
     function ponerEditor(linea: real, parte: real) {
         llevando = true
@@ -199,7 +199,12 @@ Item {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
-            ScrollBar.horizontal: ScrollBar { policy: raiz.ajustar ? ScrollBar.AlwaysOff : ScrollBar.AsNeeded }
+            ScrollBar.horizontal: BarraLado { visible: !raiz.ajustar }
+            WheelHandler { // Mayús + rueda: de lado
+                acceptedModifiers: Qt.ShiftModifier
+                enabled: !raiz.ajustar
+                onWheel: e => { carril.contentX = Math.max(0, Math.min(carril.contentX - (e.angleDelta.y || e.angleDelta.x), carril.contentWidth - carril.width)) }
+            }
             contentWidth: editor.width
             contentHeight: editor.y + editor.height
             onContentYChanged: if (raiz.lectura) raiz.llevarLectura()

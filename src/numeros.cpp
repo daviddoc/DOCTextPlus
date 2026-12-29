@@ -154,17 +154,17 @@ void Numeros::paint(QPainter *p)
             const double x = width() - ANCHO_FLECHA / 2 - 1, y = r.y() + origen + (t && t->lineCount() ? t->lineAt(0).y() + t->lineAt(0).height() / 2 : r.height() / 2);
             QPainterPath f;
             if (cerrado) {
-                f.moveTo(x - 2, y - 4);
-                f.lineTo(x + 2, y);
-                f.lineTo(x - 2, y + 4);
+                f.moveTo(x - 2.5, y - 5);
+                f.lineTo(x + 2.5, y);
+                f.lineTo(x - 2.5, y + 5);
             } else {
-                f.moveTo(x - 4, y - 2);
-                f.lineTo(x, y + 2);
-                f.lineTo(x + 4, y - 2);
+                f.moveTo(x - 5, y - 2.5);
+                f.lineTo(x, y + 2.5);
+                f.lineTo(x + 5, y - 2.5);
             }
             p->setRenderHint(QPainter::Antialiasing);
-            p->setOpacity(cerrado ? 1 : 0.6);
-            p->setPen(QPen(cerrado ? m_colorActual : m_color, 1.4));
+            p->setOpacity(cerrado ? 1 : 0.9);
+            p->setPen(QPen(cerrado ? QColor(61, 174, 233) : m_color, 2));
             p->drawPath(f);
             p->setOpacity(1);
         }

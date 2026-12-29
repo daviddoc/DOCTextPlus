@@ -193,6 +193,7 @@ FocusScope {
             required property var anchos
             required property var lados
             required property int tabla
+            required property bool ultima
             required property size tamano
             readonly property color tinta: capas.rayas.length ? capas.rayas[capas.rayas.length - 1].tinta : tema.acento
             readonly property real dentro: raiz.util - capas.ancho
@@ -327,18 +328,24 @@ FocusScope {
                 id: renglon
                 Flickable {
                     id: carril
-                    height: renglones.height
+                    height: renglones.height + (barraLado.visible ? barraLado.height + 2 : 0)
                     contentWidth: renglones.width
                     flickableDirection: Flickable.HorizontalFlick
                     interactive: contentWidth > width
                     boundsBehavior: Flickable.StopAtBounds
                     clip: true
+                    ScrollBar.horizontal: BarraLado { id: barraLado; visible: fila.ultima && carril.contentWidth > carril.width; onPositionChanged: if (pressed) lista.correr(fila.tabla, carril.contentX) }
+                    WheelHandler {
+                        acceptedModifiers: Qt.ShiftModifier
+                        enabled: carril.interactive
+                        onWheel: e => lista.correr(fila.tabla, Math.max(0, Math.min(carril.contentX - (e.angleDelta.y || e.angleDelta.x), carril.contentWidth - carril.width)))
+                    }
                     onContentXChanged: if (moving) lista.correr(fila.tabla, contentX)
                     Binding {
                         target: carril
                         property: "contentX"
                         value: { lista.turno; return Math.max(0, Math.min(lista.desplazadas[fila.tabla] || 0, carril.contentWidth - carril.width)) }
-                        when: !carril.moving
+                        when: !carril.moving && !barraLado.pressed
                     }
                     Item {
                         id: renglones

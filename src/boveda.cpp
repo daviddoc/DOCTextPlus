@@ -73,7 +73,7 @@ Boveda::Boveda(Sesion *sesion, QObject *padre)
     connect(m_sesion, &Sesion::creada, this, [this] { refrescar(); });
     m_sesion->entorno()->historialExternas = std::make_shared<Historial>(
         QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation), QStringLiteral("externas"));
-    connect(m_sesion, &Sesion::externaCambiada, this, [this](const QString &r) {
+    connect(m_sesion, &Sesion::textoCambiado, this, [this](const QString &r) {
         analizarExterna(r);
         emit cambioIndice();
         if (m_sesion->actual()->ruta() == r)
@@ -248,8 +248,10 @@ void Boveda::analizarExterna(const QString &ruta)
     if (esMarkdown(e->nombre())) {
         analizarNota(e->texto(), x.nota, x.etiquetas);
         for (Enlace &l : x.nota.enlaces)
-            l.destino = m_indice ? m_indice->resolver(l.texto) : -1;
+            l.destino = m_indice ? m_indice->resolver(l.texto, notaDe(ruta)) : -1;
     }
+    if (const int n = notaDe(ruta); n >= 0)
+        x.nota.entrantes = m_indice->notas[n].entrantes;
     m_externas.insert(ruta, x);
 }
 
@@ -259,6 +261,10 @@ const Nota *Boveda::notaDeRuta(const QString &ruta) const
         const auto it = m_externas.constFind(ruta);
         return it == m_externas.cend() ? nullptr : &it->nota;
     }
+    // Sin guardar, los títulos pueden haber cambiado de línea.
+    if (const Editor *e = m_sesion->documentos()->de(ruta); e && e->sinGuardar())
+        if (const auto it = m_externas.constFind(ruta); it != m_externas.cend())
+            return &it->nota;
     const int n = notaDe(ruta);
     return n >= 0 ? &m_indice->notas[n] : nullptr;
 }
@@ -911,7 +917,37 @@ QString Boveda::recuperarBorrada(int fila)
 void Boveda::filtrarRapida(const QString &texto)
 {
     if (!m_indice || !texto.trimmed().endsWith(QLatin1Char('/'))) {
-        filtrar(m_rapida, texto, 50);
+        // «nota#título»: los títulos de las notas que se llaman así. Un nombre también puede llevar «#».
+        const auto corte = texto.lastIndexOf(QLatin1Char('#'));
+        if (!m_indice || corte < 1 || texto.left(corte).trimmed().isEmpty()) {
+            filtrar(m_rapida, texto, 50);
+            return;
+        }
+        const QString nota = sinTildes(texto.left(corte)).simplified(), titulo = sinTildes(texto.mid(corte + 1)).simplified();
+        QList<std::pair<int, int>> notas;
+        for (int i = 0; i < m_indice->notas.size(); ++i)
+            if (const int n = parecido(nota, sinTildes(nombreDeNota(m_indice->notas[i].ruta))); n >= 0)
+                notas.append({n, i});
+        std::stable_sort(notas.begin(), notas.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+        if (notas.size() > 12)
+            notas.resize(12);
+        QList<Fila> filas;
+        for (const auto &[n, i] : std::as_const(notas)) {
+            const Nota *x = notaDeRuta(m_indice->notas[i].ruta);
+            QList<std::pair<int, Fila>> suyos;
+            for (const Encabezado &e : x ? x->encabezados : QList<Encabezado>())
+                if (const int p = titulo.isEmpty() ? 0 : parecido(titulo, sinTildes(e.texto)); p >= 0)
+                    suyos.append({p, {e.texto, nombreDeNota(m_indice->notas[i].ruta), QStringLiteral("apartado"), i, e.linea, titulo.isEmpty() ? e.nivel - 1 : 0}});
+            std::stable_sort(suyos.begin(), suyos.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+            for (auto &s : suyos)
+                filas += std::move(s.second);
+            if (filas.size() > 200)
+                break;
+        }
+        if (filas.isEmpty())
+            filtrar(m_rapida, texto, 50);
+        else
+            m_rapida.poner(std::move(filas));
         return;
     }
     const QString consulta = sinTildes(texto.trimmed().chopped(1)).simplified();
@@ -1269,7 +1305,7 @@ QVariantMap Boveda::destinoDe(const QString &enlace, const QString &desde) const
         return {};
     int linea = -1;
     if (!l.encabezado.isEmpty())
-        if (const Nota *n = aqui ? notaDeRuta(desde) : &m_indice->notas[l.nota]) {
+        if (const Nota *n = notaDeRuta(aqui ? desde : m_indice->notas[l.nota].ruta)) {
             const QString clave = claveDeEncabezado(l.encabezado.section(QLatin1Char('#'), -1));
             for (const Encabezado &e : n->encabezados)
                 if (claveDeEncabezado(e.texto) == clave) {
@@ -1297,4 +1333,38 @@ Leyente Boveda::leyente() const
     };
     l.texto = [this](const QString &ruta) { return textoDe(m_indice->numeroDe(ruta)); };
     return l;
+}
+
+QString Boveda::enlaceEscrito(const QString &texto, int posicion) const
+{
+    if (posicion < 0 || posicion > texto.size())
+        return {};
+    const auto a = texto.lastIndexOf(QLatin1Char('\n'), qMax(0, posicion - 1)) + 1, f = texto.indexOf(QLatin1Char('\n'), posicion);
+    if (posicion < a) // al principio de una línea
+        return {};
+    const QString l = texto.mid(a, (f < 0 ? texto.size() : f) - a);
+    const int c = posicion - int(a);
+    using RE = QRegularExpression;
+    static const RE wiki(QStringLiteral("!?\\[\\[([^\\]\\n]+?)\\]\\]")), md(QStringLiteral("!?\\[[^\\]\\n]*\\]\\(<?([^)\\s>]+)[^)\\n]*\\)")), web(QStringLiteral("(?:https?://|www\\.|mailto:)[^\\s<>\"'`|\\])]+"), RE::CaseInsensitiveOption),
+        correo(QStringLiteral("[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+")), etiqueta(QStringLiteral("(?<![\\p{L}\\p{N}_#/&\\\\])#[^\\s'!\"#$%&()*+,.:;<=>?@^`{|}~\\[\\]\\\\]+")), fuera(QStringLiteral("^[A-Za-z][A-Za-z0-9+.-]+:"));
+    const auto en = [&](const RE &re, int grupo) {
+        for (auto it = re.globalMatch(l); it.hasNext();)
+            if (const auto m = it.next(); c >= m.capturedStart() && c <= m.capturedEnd())
+                return m.captured(grupo);
+        return QString();
+    };
+    if (const QString s = en(wiki, 1); !s.isEmpty())
+        return QStringLiteral("nota:") + sinBarra(s.section(QLatin1Char('|'), 0, 0)).trimmed();
+    if (const QString s = en(md, 1); !s.isEmpty())
+        return fuera.match(s).hasMatch() ? s : QStringLiteral("nota:") + QUrl::fromPercentEncoding(s.toUtf8());
+    if (QString s = en(web, 0); !s.isEmpty()) {
+        while (!s.isEmpty() && QStringLiteral(".,;:!?").contains(s.back()))
+            s.chop(1);
+        return s.startsWith(QLatin1String("www."), Qt::CaseInsensitive) ? QStringLiteral("https://") + s : s;
+    }
+    if (const QString s = en(correo, 0); !s.isEmpty())
+        return QStringLiteral("mailto:") + s;
+    if (const QString s = en(etiqueta, 0); !s.isEmpty())
+        return QStringLiteral("etiqueta:") + s;
+    return {};
 }

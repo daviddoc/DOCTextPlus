@@ -129,6 +129,10 @@ Sesion::Sesion(QObject *padre)
     m_apuntar.setSingleShot(true);
     m_apuntar.setInterval(2000);
     connect(&m_apuntar, &QTimer::timeout, this, &Sesion::apuntar);
+    m_reloj.start();
+    m_dormir.setInterval(30000);
+    connect(&m_dormir, &QTimer::timeout, this, [this] { soltarDormidas(); });
+    m_dormir.start();
     m_foco = crearGrupo();
     m_reparto = Reparto(m_foco->numero());
 }
@@ -321,8 +325,8 @@ Editor *Sesion::asegurar(const QString &ruta)
     connect(e, &Editor::cambiadaFuera, this, &Sesion::cambiadaFuera);
     connect(e, &Editor::creada, this, &Sesion::creada);
     connect(e, &Editor::cambioCuenta, this, [this, e] {
-        if (e->externa())
-            emit externaCambiada(e->ruta());
+        if (e->externa() || e->sinGuardar())
+            emit textoCambiado(e->ruta());
     });
     e->anunciar(ruta);
     m_documentos.m_lista.append(e);
@@ -389,12 +393,7 @@ void Sesion::soltarSobrantes()
     for (Editor *e : lista) {
         if (usos(e->ruta()))
             continue;
-        m_documentos.m_lista.removeAll(e);
-        const auto vistas = m_listaVistas;
-        for (VistaNota *v : vistas)
-            if (v->m_documento == e)
-                quitarVista(v);
-        e->deleteLater();
+        soltar(e);
         alguna = true;
     }
     if (alguna)
@@ -419,6 +418,7 @@ void Sesion::repartirVistas()
         v->m_grupo = g;
         emit v->cambioGrupo();
     };
+    bool sobraba = false;
     const auto documentos = m_documentos.lista();
     for (Editor *e : documentos) {
         QList<Grupo *> faltan;
@@ -439,6 +439,7 @@ void Sesion::repartirVistas()
             suyas.removeAll(fuera);
             poner(fuera, nullptr);
             quitarVista(fuera);
+            sobraba = true;
         }
         for (VistaNota *v : std::as_const(suyas)) {
             if (faltan.contains(v->m_grupo))
@@ -461,7 +462,44 @@ void Sesion::repartirVistas()
                 poner(libre, g);
             }
         }
+        if (!vistaVisible(e))
+            m_desde.insert(e, m_desde.value(e, m_reloj.elapsed()));
+        else
+            m_desde.remove(e);
     }
+    if (sobraba)
+        emit soltada();
+}
+
+bool Sesion::vistaVisible(const Editor *e) const
+{
+    return std::any_of(m_listaVistas.cbegin(), m_listaVistas.cend(), [&](const VistaNota *v) { return v->m_documento == e && v->m_grupo; });
+}
+
+// Las notas guardadas que llevan un rato sin verse dejan la memoria. Su pestaña sigue: al volver a ella se leen otra vez.
+void Sesion::soltarDormidas(qint64 rato)
+{
+    bool alguna = false;
+    const auto lista = m_documentos.lista();
+    for (Editor *e : lista) {
+        if (!m_desde.contains(e) || m_reloj.elapsed() - m_desde.value(e) < rato || vistaVisible(e) || !e->sePuedeSoltar())
+            continue;
+        soltar(e);
+        alguna = true;
+    }
+    if (alguna)
+        emit soltada();
+}
+
+void Sesion::soltar(Editor *e)
+{
+    m_desde.remove(e);
+    m_documentos.m_lista.removeAll(e);
+    const auto vistas = m_listaVistas;
+    for (VistaNota *v : vistas)
+        if (v->m_documento == e)
+            quitarVista(v);
+    e->deleteLater();
 }
 
 void Sesion::recolocar()

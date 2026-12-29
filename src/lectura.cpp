@@ -177,7 +177,7 @@ void Lectura::poner(const QList<Bloque> &nuevas)
         emit dataChanged(index(antes), index(antes + iguales - 1));
     if (b)
         // El reparto de una tabla depende de todas sus filas, y los bordes de una capa, de las de al lado.
-        emit dataChanged(index(0), index(b - 1), {Anchos, Capas});
+        emit dataChanged(index(0), index(b - 1), {Anchos, Capas, Ultima});
     emit cambioFilas();
 }
 
@@ -219,6 +219,7 @@ QVariant Lectura::data(const QModelIndex &i, int papel) const
     case Anchos: return b.tabla ? QVariant::fromValue(QVariantList(b.tabla->anchos.begin(), b.tabla->anchos.end())) : QVariant(QVariantList{});
     case Lados: return b.tabla ? b.tabla->lados : QStringList();
     case Tabla_: return b.tipo == Bloque::Fila ? i.row() - b.nivel : -1; // en qué fila empieza su tabla
+    case Ultima: return b.tabla && b.nivel == b.tabla->filas - 1;
     case Tamano: {
         if (b.tipo != Bloque::Imagen)
             return QSize();
@@ -234,7 +235,7 @@ QVariant Lectura::data(const QModelIndex &i, int papel) const
 QHash<int, QByteArray> Lectura::roleNames() const
 {
     return {{Tipo, "tipo"}, {Html, "html"}, {Plano, "plano"}, {Nivel, "nivel"}, {Arriba, "arriba"}, {Capas, "capas"}, {Marca, "marca"}, {Casilla, "casilla"}, {Otra, "otra"},
-            {Pliegue, "pliegue"}, {Cerrada, "cerrada"}, {Celdas, "celdas"}, {Anchos, "anchos"}, {Lados, "lados"}, {Tabla_, "tabla"}, {Tamano, "tamano"}};
+            {Pliegue, "pliegue"}, {Cerrada, "cerrada"}, {Celdas, "celdas"}, {Anchos, "anchos"}, {Lados, "lados"}, {Tabla_, "tabla"}, {Ultima, "ultima"}, {Tamano, "tamano"}};
 }
 
 double Lectura::lineaDe(int fila, double parte) const

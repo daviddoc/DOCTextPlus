@@ -35,8 +35,9 @@ Rectangle {
             Layout.fillWidth: true
             Layout.leftMargin: 8
             Layout.rightMargin: 8
-            opciones: [{ texto: "Enlaces", icono: "insert-link", solo: true }, { texto: "Esquema", icono: "view-list-tree", solo: true }, { texto: "Etiquetas", icono: "tag", solo: true },
-                       { texto: "Snippets", icono: "insert-text", solo: true }, { texto: "Personas", icono: "user-identity", solo: true }]
+            grandes: true
+            opciones: [{ texto: "Enlaces", icono: "doc-cadena", solo: true }, { texto: "Esquema", icono: "doc-esquema", solo: true }, { texto: "Etiquetas", icono: "doc-etiqueta", solo: true },
+                       { texto: "Snippets", icono: "doc-barra", solo: true }, { texto: "Personas", icono: "doc-persona", solo: true }]
             actual: panel.cual
             onElegida: n => panel.ver(n)
         }

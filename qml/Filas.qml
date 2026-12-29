@@ -43,7 +43,7 @@ ListaBuscada {
         required property int sangria
 
         readonly property bool pulsable: tipo !== "seccion" && tipo !== "aviso" && tipo !== "rota"
-        readonly property bool dosLineas: (tipo === "nota" || tipo === "carpeta" || tipo === "snippet" || tipo === "persona") && detalle !== ""
+        readonly property bool dosLineas: (tipo === "nota" || tipo === "apartado" || tipo === "carpeta" || tipo === "snippet" || tipo === "persona") && detalle !== ""
         readonly property bool editable: tipo === "snippet" || tipo === "persona"
 
         function elegir(otra: bool) {

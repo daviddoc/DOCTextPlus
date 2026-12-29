@@ -5,6 +5,7 @@ AbstractButton {
     id: boton
     property bool activo: false
     property bool relleno: false
+    property bool elegido: false // el de varios que está puesto
     property string icono: "" // nombre de un icono de Breeze
     property bool soloIcono: false
     property string atajo: ""
@@ -20,7 +21,7 @@ AbstractButton {
         Icono {
             visible: boton.icono !== ""
             nombre: boton.icono
-            color: boton.relleno ? tema.sobreAcento : boton.activo ? tema.acento : boton.hovered || !boton.soloIcono ? tema.texto : tema.tenue
+            color: boton.relleno ? tema.sobreAcento : boton.activo || boton.elegido ? tema.acento : boton.hovered || !boton.soloIcono ? tema.texto : tema.tenue
             anchors.verticalCenter: parent.verticalCenter
             x: boton.soloIcono ? (parent.width - width) / 2 : 10
         }
@@ -41,6 +42,6 @@ AbstractButton {
     background: Rectangle {
         radius: 6
         color: boton.relleno ? (boton.down ? tema.pulsado : tema.acento)
-             : boton.down ? tema.pulsado : boton.activo && !boton.soloIcono ? tema.marcado : boton.hovered ? tema.sobre : "transparent"
+             : boton.down ? tema.pulsado : boton.elegido || (boton.activo && !boton.soloIcono) ? tema.marcado : boton.hovered ? tema.sobre : "transparent"
     }
 }

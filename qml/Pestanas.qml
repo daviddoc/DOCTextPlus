@@ -31,6 +31,7 @@ ListView {
 
     // La rueda del ratón desplaza las pestañas.
     WheelHandler { onWheel: e => barra.correr(-e.angleDelta.y - e.angleDelta.x) }
+    WheelHandler { orientation: Qt.Horizontal; onWheel: e => barra.correr(-e.angleDelta.x) } // o si con Mayús llega de lado
     function correr(cuanto: real) {
         contentX = Math.max(originX, Math.min(contentX + cuanto, originX + Math.max(0, contentWidth - width)))
     }

@@ -4,6 +4,7 @@
 #include "reparto.h"
 
 #include <QAbstractListModel>
+#include <QElapsedTimer>
 #include <QRectF>
 
 #include <functional>
@@ -199,6 +200,7 @@ public:
     bool abierta(const QString &ruta) const { return usos(ruta) > 0; } // en alguna pestaña
     // Al pasar a otra app: escribe los archivos de fuera que esperan a ese momento y apunta lo demás.
     void alSalir();
+    void soltarDormidas(qint64 rato = 180000);
     Q_INVOKABLE void irA(const QString &ruta); // activa la pestaña que la tenga
     Q_INVOKABLE void apuntar(); // guarda las pestañas para la próxima vez
 
@@ -221,7 +223,7 @@ signals:
     void guardada(const QString &ruta);
     void cambiadaFuera(const QString &ruta);
     void creada(const QString &ruta);
-    void externaCambiada(const QString &ruta);
+    void textoCambiado(const QString &ruta); // de fuera de la bóveda o sin guardar: el índice no lo sabe
     void soltada(); // se ha cerrado alguna nota: hay memoria que devolver
 
 protected:
@@ -234,6 +236,8 @@ private:
     Editor *asegurar(const QString &ruta);
     void quitarVista(VistaNota *v);
     void soltarSobrantes();
+    void soltar(Editor *e);
+    bool vistaVisible(const Editor *e) const;
     VistaNota *vistaDe(const Grupo *g) const;
     void repartirVistas();
     void recolocar(); // las zonas de los paneles
@@ -256,5 +260,7 @@ private:
     Reparto m_reparto;
     QList<Pestana> m_cerradas;
     int m_sigNumero = 1, m_sigId = 1;
-    QTimer m_apuntar;
+    QTimer m_apuntar, m_dormir;
+    QElapsedTimer m_reloj;
+    QHash<const Editor *, qint64> m_desde; // las que no se ven, y desde cuándo
 };

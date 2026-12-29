@@ -8,6 +8,10 @@
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QLibraryInfo>
+#include <QInputMethod>
+#include <QRegularExpression>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QMimeData>
 #include <QQuickTextDocument>
 #include <QQuickWindow>
@@ -27,6 +31,8 @@ bool enCodigo(const QTextBlock &b) // el estado lo pone Resaltador: 1 código, 2
 {
     return b.userState() > 0 || (b.previous().isValid() && b.previous().userState() > 0);
 }
+
+bool enPropiedades(const QTextBlock &b) { return b.userState() == 2 && b.blockNumber() > 0; } // entre las rayas
 
 int tituloDe(const QTextBlock &b)
 {
@@ -57,7 +63,7 @@ Ayudas::~Ayudas() = default;
 // Con el Qt 6.4, esconder líneas hace que el editor se cierre de golpe. Probado con 6.11 y 6.12.
 bool Ayudas::puedePlegar()
 {
-    static const bool si = QLibraryInfo::version() >= QVersionNumber(6, 11);
+    static const bool si = QLibraryInfo::version() >= QVersionNumber(6, 8);
     return si;
 }
 
@@ -95,6 +101,20 @@ void Ayudas::componentComplete()
     connect(m_editor, SIGNAL(cursorPositionChanged()), this, SLOT(alMoverCursor()));
     connect(m_editor, SIGNAL(inputMethodComposingChanged()), this, SLOT(alComponer()));
     connect(m_editor, SIGNAL(preeditTextChanged()), this, SLOT(alComponerPalabra()));
+}
+
+// En las notas largas Qt solo dibuja lo que se ve, pero se pierde si hay líneas escondidas y deja trozos en blanco.
+// Mientras las haya, se dibuja entera, empezando de cero.
+void Ayudas::dibujarEntera(bool si)
+{
+    if (!m_editor || si == m_entera)
+        return;
+    if (si && !m_editor->flags().testFlag(QQuickItem::ItemObservesViewport))
+        return; // ya lo hace
+    m_entera = si;
+    m_editor->setFlag(QQuickItem::ItemObservesViewport, !si);
+    if (!QMetaObject::invokeMethod(m_editor, "q_invalidate", Qt::DirectConnection))
+        QMetaObject::invokeMethod(m_editor, "updateWholeDocument");
 }
 
 void Ayudas::ponerDesde(double y)
@@ -443,8 +463,13 @@ bool Ayudas::enTablaHacer(const QString &orden)
 
 void Ayudas::alinearAlSalir(bool aunqueSiga)
 {
-    if (m_celda.isNull() || m_pendiente || m_pulsado || !editable() || componiendo() || desdeSel() != hastaSel())
+    if (m_pulsado && !m_tocando && QGuiApplication::mouseButtons() == Qt::NoButton)
+        m_pulsado = false; // se soltó donde no nos hemos enterado
+    if (m_celda.isNull() || m_pendiente || m_pulsado || !editable() || componiendo())
         return;
+    const int ancla = cursor() == desdeSel() ? hastaSel() : desdeSel();
+    if (m_doc->findBlock(ancla) != m_doc->findBlock(cursor()))
+        return; // está seleccionando varias líneas: al terminar
     const QTextBlock suya = m_celda.block(), aqui = m_doc->findBlock(cursor());
     const int donde = m_celda.positionInBlock(), caracter = cursor() - aqui.position();
     const tablas::Tabla t = tablaEn(m_celda.position());
@@ -456,7 +481,9 @@ void Ayudas::alinearAlSalir(bool aunqueSiga)
         && (suya.blockNumber() == t.primera + 1 || tablas::columnaEn(suya.text(), donde) == tablas::columnaEn(aqui.text(), caracter)))
         return; // sigue en la misma celda
     const int n = aqui.blockNumber();
-    const tablas::Escrita e = tablas::alinear(lector(), t, n, caracter);
+    tablas::Escrita e = tablas::alinear(lector(), t, n, caracter);
+    if (ancla != cursor()) // lo seleccionado lo sigue estando
+        e.ancla = tablas::alinear(lector(), t, n, ancla - aqui.position()).cursor;
     if (n >= t.primera && n <= t.ultima) {
         poner(t, e, true);
         return;
@@ -477,10 +504,53 @@ void Ayudas::alinearYa()
 
 bool Ayudas::copiarTabla()
 {
-    const tablas::Tabla t = m_doc ? tablaEn(cursor()) : tablas::Tabla();
-    if (t.vale())
-        QGuiApplication::clipboard()->setText(tablas::paraExcel(t));
-    return t.vale();
+    if (!m_doc)
+        return false;
+    const int a = desdeSel(), b = hastaSel();
+    tablas::Tabla t = tablaEn(cursor());
+    if (a != b) { // lo seleccionado: sus filas enteras o, en una sola fila, sus celdas
+        QTextBlock la = m_doc->findBlock(a), lb = m_doc->findBlock(b);
+        if (lb.position() == b && lb != la)
+            lb = lb.previous();
+        t = {};
+        for (QTextBlock x = la; x.isValid() && x.blockNumber() <= lb.blockNumber() && !t.vale(); x = x.next())
+            t = tablaEn(x.position());
+        if (!t.vale())
+            return false;
+        const auto fila = [&](int n) { return n <= t.primera + 1 ? (n <= t.primera ? 0 : 1) : n - t.primera - 1; };
+        const int f0 = fila(la.blockNumber()), f1 = qMin(int(t.filas.size()) - 1, lb.blockNumber() == t.primera + 1 ? 0 : fila(lb.blockNumber()));
+        if (la == lb && la.blockNumber() != t.primera + 1) {
+            const int c0 = qMin(t.columnas() - 1, tablas::columnaEn(la.text(), a - la.position())), c1 = qMin(t.columnas() - 1, tablas::columnaEn(la.text(), b - la.position()));
+            t = tablas::parte(t, f0, f0, c0, qMax(c0, c1));
+        } else if (f1 >= f0) {
+            t = tablas::parte(t, f0, f1, 0, t.columnas() - 1);
+        }
+    }
+    if (!t.vale())
+        return false;
+    auto *m = new QMimeData;
+    m->setText(tablas::paraExcel(t));
+    m->setHtml(tablas::paraExcelHtml(t));
+    // Al pegarla aquí, tal como estaba.
+    m->setData(QStringLiteral("application/x-doctext-tabla"), QJsonDocument(QJsonArray::fromVariantList([&] {
+        QVariantList l;
+        for (const QStringList &f : t.filas)
+            l += QVariant(f);
+        return l;
+    }())).toJson(QJsonDocument::Compact));
+    QGuiApplication::clipboard()->setMimeData(m);
+    return true;
+}
+
+bool Ayudas::tablaElegida() const
+{
+    if (!m_doc || !m_editor)
+        return false;
+    const int b = hastaSel();
+    for (QTextBlock x = m_doc->findBlock(desdeSel()); x.isValid() && x.position() <= b; x = x.next())
+        if (tablaEn(x.position()).vale())
+            return true;
+    return false;
 }
 
 void Ayudas::insertarTabla()
@@ -545,7 +615,14 @@ void Ayudas::pegar(bool sinConvertir)
     QString plano = m->text();
     plano.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
     QList<QStringList> filas;
-    if (m->hasHtml())
+    if (const QByteArray suya = m->data(QStringLiteral("application/x-doctext-tabla")); !suya.isEmpty())
+        for (const QJsonValue &f : QJsonDocument::fromJson(suya).array()) {
+            QStringList l;
+            for (const QJsonValue &c : f.toArray())
+                l += c.toString();
+            filas += l;
+        }
+    if (filas.isEmpty() && m->hasHtml())
         filas = tablas::deHtml(m->html());
     if (filas.isEmpty() && plano.contains(QLatin1Char('\t')))
         filas = tablas::deTabulado(plano.endsWith(QLatin1Char('\n')) ? plano.chopped(1) : plano);
@@ -648,6 +725,7 @@ bool Ayudas::eventFilter(QObject *quien, QEvent *evento)
     case QEvent::MouseButtonPress:
     case QEvent::TouchBegin:
         m_pulsado = true;
+        m_tocando = evento->type() == QEvent::TouchBegin;
         break;
     case QEvent::MouseButtonRelease:
     case QEvent::TouchEnd:
@@ -673,8 +751,16 @@ bool Ayudas::eventFilter(QObject *quien, QEvent *evento)
         break;
     case QEvent::KeyPress: {
         auto *t = static_cast<QKeyEvent *>(evento);
-        if (!m_doc || !m_nota || m_nota->soloLectura() || componiendo())
+        if (!m_doc || !m_nota || m_nota->soloLectura())
             break;
+        if (componiendo()) {
+            // Con una letra a medias (una tilde), Tab en una tabla cambia de celda igual.
+            if ((t->key() != Qt::Key_Tab && t->key() != Qt::Key_Backtab) || !tablas::esFila(m_doc->findBlock(cursor()).text()))
+                break;
+            QGuiApplication::inputMethod()->commit();
+        }
+        if (t->text() == QLatin1String("#") && m_sugiriendo && titulosDeMarcada())
+            return true;
         if (m_sugiriendo && !(t->modifiers() & ~Qt::KeypadModifier) && teclaDeSugerencias(t->key()))
             return true;
         m_tecleado = (!t->text().isEmpty() && t->text().at(0).isPrint()) || (m_sugiriendo && t->key() == Qt::Key_Backspace);
@@ -688,6 +774,8 @@ bool Ayudas::eventFilter(QObject *quien, QEvent *evento)
         }
         const auto otras = t->modifiers() & ~(Qt::ShiftModifier | Qt::KeypadModifier);
         const bool mayus = t->modifiers() & Qt::ShiftModifier;
+        if (fueraDeGuiones(t))
+            return false;
         if (otras || !editable())
             break;
         if (t->key() == Qt::Key_Tab || t->key() == Qt::Key_Backtab)
@@ -702,11 +790,49 @@ bool Ayudas::eventFilter(QObject *quien, QEvent *evento)
     return QQuickItem::eventFilter(quien, evento);
 }
 
+// En la fila de guiones no se escribe: la tabla dejaría de serlo. Lo escrito va a la celda de debajo.
+bool Ayudas::fueraDeGuiones(const QKeyEvent *t)
+{
+    if (!editable() || desdeSel() != hastaSel() || t->text().isEmpty() || !t->text()[0].isPrint() || QStringLiteral("-:| ").contains(t->text()))
+        return false;
+    const QTextBlock l = m_doc->findBlock(cursor());
+    const tablas::Tabla x = tablaEn(cursor());
+    if (!x.vale() || l.blockNumber() != x.primera + 1)
+        return false;
+    const int fila = x.ultima > l.blockNumber() ? l.blockNumber() + 1 : x.primera;
+    const QTextBlock d = m_doc->findBlockByNumber(fila);
+    const QString s = d.text();
+    int i = int(s.indexOf(QLatin1Char('|'))) + 1;
+    while (i < s.size() && tablas::columnaEn(s, i) < x.columna)
+        ++i;
+    int fin = i;
+    while (fin < s.size() && tablas::columnaEn(s, fin + 1) == x.columna)
+        ++fin;
+    while (fin > i && s[fin - 1] == QLatin1Char(' '))
+        --fin;
+    if (fin == i && i < s.size() && s[i] == QLatin1Char(' '))
+        ++fin; // vacía: tras el primer espacio
+    elegir(d.position() + fin, d.position() + fin);
+    return true;
+}
+
 bool Ayudas::tabular(bool atras)
 {
     tras();
     if (const tablas::Tabla t = tablaEn(cursor()); t.vale() && m_doc->findBlock(desdeSel()) == m_doc->findBlock(hastaSel()))
         return poner(t, tablas::celdaSiguiente(t, atras ? -1 : 1, filasOcultas(t)));
+    // Una fila suelta o a medio escribir: a la celda de al lado, sin meter espacios.
+    if (const QTextBlock l = m_doc->findBlock(cursor()); tablas::esFila(l.text()) && !enCodigo(l) && desdeSel() >= l.position()) {
+        const QString s = l.text();
+        const int c = cursor() - l.position(), suya = tablas::columnaEn(s, c), otra = suya + (atras ? -1 : 1);
+        for (int i = 1; otra >= 0 && i <= s.size(); ++i)
+            if (tablas::columnaEn(s, i) == otra && s[i - 1] == QLatin1Char('|')) {
+                const int p = l.position() + i + (i < s.size() && s[i] == QLatin1Char(' ') ? 1 : 0);
+                elegir(p, p);
+                break;
+            }
+        return true;
+    }
     sangrar(!atras);
     return true;
 }
@@ -725,7 +851,8 @@ void Ayudas::sangrar(bool dentro)
     const int paso = tab ? 4 : m_sangria.toInt();
     const QString unidad = tab ? QStringLiteral("\t") : QString(paso, QLatin1Char(' '));
     QList<listas::Cambio> cambios;
-    if (enCodigo(m_doc->findBlockByNumber(la)) || !listas::sangrar(lector(), m_doc->blockCount(), la, lb, dentro, paso, tab, &cambios)) {
+    const bool yaml = enPropiedades(m_doc->findBlockByNumber(la)) && listas::marca(m_doc->findBlockByNumber(la).text()).vale();
+    if ((!yaml && enCodigo(m_doc->findBlockByNumber(la))) || !listas::sangrar(lector(), m_doc->blockCount(), la, lb, dentro, paso, tab, &cambios)) {
         cambios.clear();
         if (dentro && a == b) {
             cambiar(a, a, unidad);
@@ -768,6 +895,20 @@ bool Ayudas::intro(bool dentro)
             ++i;
         return t.left(i);
     };
+    if (enPropiedades(l) && !dentro && a == b) {
+        static const QRegularExpression item(QStringLiteral("^([ \\t]*)-(?:[ \\t]+(.*))?$")), clave(QStringLiteral("^([ \\t]*)(-[ \\t]+)?[^\\s#\\-][^:]*:[ \\t]*$"));
+        if (const auto m = item.match(t); m.hasMatch() && c > m.capturedLength(1)) {
+            if (m.captured(2).trimmed().isEmpty()) { // vacío: se acaba la lista
+                cambiar(l.position(), l.position() + int(t.size()), QString());
+                elegir(l.position(), l.position());
+                return true;
+            }
+            return escribir(b, QLatin1Char('\n') + m.captured(1) + QStringLiteral("- "));
+        }
+        // «tags:» sin nada detrás: empieza una lista, si no la hay ya debajo.
+        if (const auto m = clave.match(t); m.hasMatch() && c == t.size() && !item.match(l.next().text()).hasMatch())
+            return escribir(b, QLatin1Char('\n') + m.captured(1) + QString(m.capturedLength(2), QLatin1Char(' ')) + QStringLiteral("  - "));
+    }
     if (enCodigo(l) && l.userState() > 0)
         return escribir(b, QLatin1Char('\n') + blancos(c));
     if (!dentro && a == b)
@@ -974,6 +1115,7 @@ void Ayudas::repasarVisibles()
         // El editor no se entera solo de que ha cambiado de tamaño.
         QMetaObject::invokeMethod(m_editor, "updateWholeDocument");
         QMetaObject::invokeMethod(m_editor, "q_textChanged");
+        dibujarEntera(m_hayOcultos);
     }
     m_hechoHasta = -1;
     polish();

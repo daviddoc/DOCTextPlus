@@ -85,6 +85,8 @@ public:
     Lista *diferencias() { return &m_diferencias; }
     Lista *versiones() { return &m_versiones; }
     QTextDocument *documento() const { return m_documento; }
+    // Guardada y sin nada pendiente: volver a leerla da lo mismo.
+    bool sePuedeSoltar() const { return abierta() && !m_sinGuardar && !m_conflicto && !m_borrada && !m_recuperada && !m_aparcada && m_error.isEmpty() && !enMemoria() && !direccion(); }
     bool abierta() const { return !m_ruta.isEmpty(); }
 
     void anunciar(const QString &ruta) { m_ruta = ruta; } // se va a abrir esta: la vista ya puede saber de qué clase es

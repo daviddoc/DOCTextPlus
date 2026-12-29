@@ -83,11 +83,15 @@ ApplicationWindow {
     }
 
     function cerrarPestanas(cuales: var) {
-        const rutas = sesion.rutasDe(cuales)
-        dejarYLuego(rutas, () => {
+        const rutas = sesion.rutasDe(cuales) // las que ya no quedarían en ninguna otra pestaña
+        const cerrar = () => {
             for (const i of cuales.slice().sort((a, b) => b - a))
                 sesion.cerrar(i)
-        })
+        }
+        if (rutas.length === 0)
+            cerrar()
+        else
+            dejarYLuego(rutas, cerrar)
     }
     function todasMenos(i: int): var {
         return Array.from({ length: sesion.cuantas }, (_, k) => k).filter(k => k !== i)
@@ -339,7 +343,7 @@ ApplicationWindow {
                 { id: "guardar", nombre: "Guardar", atajo: "Ctrl+S", cuando: abierta, hacer: () => { if (!ventana.nota.guardar()) ventana.decidir() } },
                 { id: "renombrar", nombre: "Renombrar o mover la nota", atajo: "F2", cuando: editable, hacer: () => ventana.dlg(cRenombrar).pedir(ventana.nota.ruta, false) },
                 { id: "deshacer-mudanza", nombre: "Deshacer el último cambio de nombre o de carpeta", cuando: () => escribe() && b.puedeDeshacer, hacer: () => ventana.deshacerMudanza() },
-                { id: "leer", nombre: "Leer o editar la nota", atajo: "Ctrl+E", cuando: () => ventana.abierta && ventana.vista !== null && ventana.vista.ayudas.prosa, hacer: () => ventana.ponerModo(ventana.leyendo ? 0 : 2) },
+                { id: "leer", nombre: "Editar, las dos cosas o leer", atajo: "Ctrl+E", cuando: () => ventana.abierta && ventana.vista !== null && ventana.vista.ayudas.prosa, hacer: () => ventana.ponerModo(ventana.ancha ? ((ventana.vista ? ventana.vista.puesto : 0) + 1) % 3 : ventana.leyendo ? 0 : 2) },
                 { id: "editar-y-leer", nombre: "Editar y leer a la vez", cuando: () => ventana.ancha && ventana.abierta && ventana.vista !== null && ventana.vista.ayudas.prosa, hacer: () => ventana.ponerModo(ventana.vista.puesto === 1 ? 0 : 1) },
                 { id: "ajuste-linea", nombre: "Partir o no las líneas largas", atajo: "Alt+Z", hacer: () => ventana.ponerAjuste(!ventana.ajustar) },
                 { id: "numeros-linea", nombre: "Mostrar u ocultar los números de línea", hacer: () => ventana.ponerNumeros(!ventana.numerar) },
@@ -403,7 +407,7 @@ ApplicationWindow {
                 deTabla("tabla-alinear-centro", "Centrar columna", "alignCenter"),
                 deTabla("tabla-alinear-der", "Alinear columna a la derecha", "alignRight"),
                 deTabla("tabla-alinear-quitar", "Quitar alineación de la columna", "alignNone"),
-                { id: "tabla-copiar-excel", nombre: "Tabla: Copiar para Excel", cuando: () => ventana.abierta && ay() !== null && ay().enTabla, hacer: () => { if (ay().copiarTabla()) ventana.avisar("Tabla copiada: ya se puede pegar en Excel.") } },
+                { id: "tabla-copiar-excel", nombre: "Tabla: Copiar para Excel", cuando: () => ventana.abierta && ay() !== null && ay().tablaElegida(), hacer: () => { if (ay().copiarTabla()) ventana.avisar("Copiado: ya se puede pegar en Excel.") } },
                 { id: "csv-a-tabla", nombre: "Tabla: Convertir el CSV seleccionado en tabla", cuando: () => prosa() && ventana.editor.selectedText !== "", hacer: () => { if (!ay().csvEnTabla()) ventana.fallo("Eso no parece CSV: hacen falta dos o más líneas con el mismo número de separadores.") } },
                 { id: "pegar-plano", nombre: "Pegar sin convertir en tabla", atajo: "Ctrl+Shift+V", cuando: escribible, hacer: () => ay().pegar(true) },
                 { id: "mover-linea-arriba", nombre: "Mover la línea o el elemento de lista arriba", atajo: "Alt+Up", cuando: prosa, hacer: () => ay().moverLineas(-1) },
@@ -539,11 +543,11 @@ ApplicationWindow {
         paraDatos = false
     }
     function seguirEnlace(posicion: int, callado: bool) {
-        const n = boveda.enlaceEn(editor.text, posicion)
-        if (n >= 0)
-            abrirNota(n, -1, false)
+        const enlace = boveda.enlaceEscrito(editor.text, posicion)
+        if (enlace !== "")
+            seguirLeido(enlace, false)
         else if (!callado)
-            avisar("Aquí no hay ningún enlace a una nota que exista.")
+            avisar("Aquí no hay ningún enlace.")
     }
 
     // Avisos que se quedan hasta resolverse.
@@ -872,6 +876,12 @@ ApplicationWindow {
             tope: ventana.width
             Opcion { text: "Cortar"; atajo: "Ctrl+X"; enabled: !!ventana.editor && ventana.editor.selectedText !== "" && !ventana.editor.readOnly; onTriggered: ventana.editor.cut() }
             Opcion { text: "Copiar"; atajo: "Ctrl+C"; enabled: !!ventana.editor && ventana.editor.selectedText !== ""; onTriggered: ventana.editor.copy() }
+            Opcion {
+                readonly property bool hay: !!ventana.vista && ventana.vista.ayudas.tablaElegida()
+                visible: hay
+                text: "Copiar para Excel"
+                onTriggered: if (ventana.vista.ayudas.copiarTabla()) ventana.avisar("Copiado: ya se puede pegar en Excel.")
+            }
             Opcion { text: "Pegar"; atajo: "Ctrl+V"; enabled: !!ventana.editor && ventana.editor.canPaste; onTriggered: ventana.vista.ayudas.pegar() }
             Opcion { text: "Seleccionar todo"; atajo: "Ctrl+A"; onTriggered: ventana.editor.selectAll() }
         }

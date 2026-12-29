@@ -203,13 +203,14 @@ bool Ayudas::formato(const QString &orden)
         const QChar previo = a > la.position() ? m_doc->characterAt(a - 1) : QChar(QLatin1Char(' '));
         poner(a, b, previo.isSpace() ? QString(s) : QLatin1Char(' ') + QString(s), 0);
         mirarSugerencias(true);
-    } else if (es("llamada")) {
+    } else if (es("llamada") || es("llamada-plegada")) {
         static const RE vacia(QStringLiteral("^[ \\t]*(?:>[ \\t]*)*$"));
         if (vacia.match(t).hasMatch())
             poner(la.position() + int(t.size()), la.position() + int(t.size()), QStringLiteral("@"), 0);
         else // debajo de lo que haya
             poner(la.position() + int(t.size()), la.position() + int(t.size()), QStringLiteral("\n@"), 0);
         mirarSugerencias(true);
+        m_plegada = es("llamada-plegada");
     } else if (es("seleccionar-linea")) {
         const QTextBlock lb = m_doc->findBlockByNumber(ultima);
         elegir(la.position(), qMin(lb.position() + lb.length(), m_doc->characterCount() - 1));
@@ -264,6 +265,7 @@ bool Ayudas::formato(const QString &orden)
 
 void Ayudas::cerrarSugerencias()
 {
+    m_plegada = false;
     m_sugDesde = -1;
     m_elegibles.clear();
     if (m_sugerencias.cuantas())
@@ -330,7 +332,9 @@ void Ayudas::elegirSugerencia(int cual)
 {
     if (cual < 0 || cual >= m_elegibles.size())
         return;
-    const Sugerencia s = m_elegibles[cual];
+    Sugerencia s = m_elegibles[cual];
+    if (m_plegada && s.tipo == QLatin1String("llamada"))
+        s.texto.replace(s.texto.indexOf(QLatin1Char(']')), 1, QStringLiteral("]-"));
     const int desde = m_sugDesde;
     m_tecleado = false;
     QGuiApplication::inputMethod()->commit(); // la palabra a medias pasa al texto
@@ -352,6 +356,28 @@ void Ayudas::elegirSugerencia(int cual)
     poner(desde, hasta, s.texto + QLatin1String(s.cierra && !cerrado ? "]]" : ""), s.atras);
     if (cerrado)
         elegir(cursor() + 2, cursor() + 2);
+}
+
+// «#» con una nota marcada en la lista de «[[»: se queda con ella y enseña sus títulos.
+bool Ayudas::titulosDeMarcada()
+{
+    if (m_marcada >= m_elegibles.size() || m_elegibles[m_marcada].tipo != QLatin1String("nota"))
+        return false;
+    const Sugerencia s = m_elegibles[m_marcada];
+    const int desde = m_sugDesde;
+    const QString escrito = m_doc->findBlock(desde).text().mid(desde - m_doc->findBlock(desde).position(), cursor() - desde) + m_editor->property("preeditText").toString();
+    // «#» también puede ser parte del nombre de una nota.
+    for (const Sugerencia &x : std::as_const(m_elegibles))
+        if (x.tipo == QLatin1String("nota") && sinTildes(x.texto).startsWith(sinTildes(escrito) + QLatin1Char('#')))
+            return false;
+    if (escrito.trimmed().isEmpty())
+        return false;
+    QGuiApplication::inputMethod()->commit();
+    tras();
+    cerrarSugerencias();
+    poner(desde, cursor(), s.texto + QLatin1Char('#'), 0);
+    mirarSugerencias(true);
+    return true;
 }
 
 // Las teclas que son de la lista mientras está a la vista.

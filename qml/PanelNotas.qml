@@ -61,20 +61,33 @@ Item {
         Row {
             id: derechos
             anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-            Repeater {
-                model: panel.ancha && panel.width > 560 ? [["document-edit", "Editar"], ["view-split-left-right", "Editar y leer"], ["view-visible", "Leer"]] : []
-                Boton {
-                    required property int index
-                    required property var modelData
-                    visible: panel.sePuedeLeer
-                    text: modelData[1]
-                    atajo: index === 1 ? "" : "Ctrl+E"
-                    icono: modelData[0]
-                    soloIcono: true
-                    activo: panel.modo === index
-                    onClicked: { panel.enfocar(); panel.modoPedido(index) }
+            Rectangle { // cómo se ve la nota: tres botones en un marco
+                visible: panel.sePuedeLeer && panel.ancha && panel.width > 560
+                width: modos.width + 6
+                height: modos.height + 2
+                anchors.verticalCenter: parent.verticalCenter
+                radius: 8
+                color: tema.vista
+                border.color: tema.borde
+                Row {
+                    id: modos
+                    anchors.centerIn: parent
+                    Repeater {
+                        model: [["document-edit", "Editar"], ["view-split-left-right", "Editar y leer"], ["view-visible", "Leer"]]
+                        Boton {
+                            required property int index
+                            required property var modelData
+                            text: modelData[1]
+                            atajo: "Ctrl+E"
+                            icono: modelData[0]
+                            soloIcono: true
+                            elegido: panel.modo === index
+                            onClicked: { panel.enfocar(); panel.modoPedido(index) }
+                        }
+                    }
                 }
             }
+            Item { width: 6; height: 1; visible: panel.sePuedeLeer && panel.ancha }
             Boton { // si no hay sitio, uno que alterna
                 visible: panel.sePuedeLeer && !(panel.ancha && panel.width > 560)
                 text: panel.modo === 2 ? "Editar" : "Leer"

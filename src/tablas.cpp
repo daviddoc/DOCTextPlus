@@ -519,19 +519,127 @@ QString nueva(QList<QStringList> filas)
     return escribir(filas, vacia(int(n))).texto;
 }
 
+Tabla parte(const Tabla &t, int fila0, int fila1, int col0, int col1)
+{
+    Tabla r = t;
+    r.filas = t.filas.mid(fila0, fila1 - fila0 + 1);
+    for (QStringList &f : r.filas)
+        f = f.mid(col0, col1 - col0 + 1);
+    r.lados = t.lados.mid(col0, col1 - col0 + 1);
+    return r;
+}
+
+namespace {
+
+struct Letra { // un trozo de celda con el mismo formato
+    QString texto;
+    bool negrita = false, cursiva = false, tachado = false, marcado = false;
+};
+
+QList<Letra> letras(const QString &celda)
+{
+    using RE = QRegularExpression;
+    static const RE codigo(QStringLiteral("(`+)(.+?)\\1")), wiki(QStringLiteral("!?\\[\\[([^\\]\\n]+?)\\]\\]")), enlace(QStringLiteral("!?\\[([^\\]\\n]*)\\]\\([^)\\n]*\\)")),
+        marca(QStringLiteral("(\\*\\*|__|==|~~)(?=\\S)(.+?)(?<=\\S)\\1(?!\\*)|(?<![*\\w])\\*(?![*\\s])([^*]+)(?<!\\s)\\*(?!\\*)|(?<![_\\w])_(?![_\\s])([^_]+)(?<!\\s)_(?![_\\w])"));
+    static const RE br(QStringLiteral("<br\\s*/?>"), RE::CaseInsensitiveOption);
+    QString s = celda.trimmed();
+    s.replace(QStringLiteral("\\|"), QStringLiteral("|")).replace(br, QStringLiteral("\n"));
+    // El código, apartado: dentro no hay formato.
+    QStringList guardado;
+    for (auto m = codigo.match(s); m.hasMatch(); m = codigo.match(s)) {
+        guardado += m.captured(2).trimmed();
+        s.replace(m.capturedStart(), m.capturedLength(), QChar(0xE000) + QString(QChar(0xE100 + int(guardado.size()) - 1)));
+        if (guardado.size() > 2000)
+            break;
+    }
+    for (auto m = wiki.match(s); m.hasMatch(); m = wiki.match(s)) {
+        const QString d = m.captured(1);
+        s.replace(m.capturedStart(), m.capturedLength(), d.contains(BARRA) ? d.section(BARRA, 1) : d);
+    }
+    s.replace(enlace, QStringLiteral("\\1"));
+    const auto suelto = [&](QString t) {
+        for (int i = 0; i < guardado.size(); ++i)
+            t.replace(QChar(0xE000) + QString(QChar(0xE100 + i)), guardado[i]);
+        return t;
+    };
+    std::function<QList<Letra>(const QString &, Letra)> partir = [&](const QString &t, Letra como) {
+        QList<Letra> r;
+        qsizetype p = 0;
+        const auto poner = [&](const QString &x) {
+            if (!x.isEmpty()) {
+                Letra l = como;
+                l.texto = suelto(x);
+                r += l;
+            }
+        };
+        for (auto it = marca.globalMatch(t); it.hasNext();) {
+            const auto m = it.next();
+            poner(t.mid(p, m.capturedStart() - p));
+            Letra l = como;
+            const QString q = m.captured(1);
+            (q == QLatin1String("==") ? l.marcado : q == QLatin1String("~~") ? l.tachado : q.isEmpty() ? l.cursiva : l.negrita) = true;
+            r += partir(!q.isEmpty() ? m.captured(2) : m.captured(3).isEmpty() ? m.captured(4) : m.captured(3), l);
+            p = m.capturedEnd();
+        }
+        poner(t.mid(p));
+        return r;
+    };
+    return partir(s, {});
+}
+
+} // namespace
+
+QString sinFormato(const QString &celda)
+{
+    QString r;
+    for (const Letra &l : letras(celda))
+        r += l.texto;
+    return r.trimmed();
+}
+
 QString paraExcel(const Tabla &t)
 {
-    static const QRegularExpression br(QStringLiteral("<br\\s*/?>"), QRegularExpression::CaseInsensitiveOption), raro(QStringLiteral("[\\t\\n\"]"));
+    static const QRegularExpression raro(QStringLiteral("[\\t\\n\"]"));
     QStringList lineas;
     for (const QStringList &f : t.filas) {
         QStringList celdas;
-        for (QString c : f) {
-            c.replace(QStringLiteral("\\|"), QStringLiteral("|")).replace(br, QStringLiteral("\n"));
+        for (const QString &x : f) {
+            QString c = sinFormato(x);
             celdas += c.contains(raro) ? QLatin1Char('"') + c.replace(QLatin1Char('"'), QStringLiteral("\"\"")) + QLatin1Char('"') : c;
         }
         lineas += celdas.join(QLatin1Char('\t'));
     }
     return lineas.join(QLatin1Char('\n'));
+}
+
+QString paraExcelHtml(const Tabla &t)
+{
+    QString h = QStringLiteral("<html><head><meta charset=\"utf-8\"></head><body><table>");
+    for (const QStringList &f : t.filas) {
+        h += QStringLiteral("<tr>");
+        for (const QString &x : f) {
+            const QString plano = sinFormato(x);
+            // Lo que empieza como una fórmula sin serlo va como texto.
+            static const QString formulas = QStringLiteral("=+-@");
+            const bool texto = !plano.isEmpty() && formulas.contains(plano[0]) && !numero(plano);
+            h += texto ? QStringLiteral("<td style=\"mso-number-format:'\\@'\">") : QStringLiteral("<td>");
+            for (const Letra &l : letras(x)) {
+                QString s = l.texto.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br style=\"mso-data-placement:same-cell\">"));
+                if (l.negrita)
+                    s = QStringLiteral("<b>") + s + QStringLiteral("</b>");
+                if (l.cursiva)
+                    s = QStringLiteral("<i>") + s + QStringLiteral("</i>");
+                if (l.tachado)
+                    s = QStringLiteral("<s>") + s + QStringLiteral("</s>");
+                if (l.marcado)
+                    s = QStringLiteral("<span style=\"background:#ffff00\">") + s + QStringLiteral("</span>");
+                h += s;
+            }
+            h += QStringLiteral("</td>");
+        }
+        h += QStringLiteral("</tr>");
+    }
+    return h + QStringLiteral("</table></body></html>");
 }
 
 static QList<QStringList> crudo(const QString &texto, QChar separador)

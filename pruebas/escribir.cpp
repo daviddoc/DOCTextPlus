@@ -5,6 +5,7 @@
 #include "lectura.h"
 #include "numeros.h"
 #include "sesion.h"
+#include "tablas.h"
 #include "tema.h"
 
 #include <QClipboard>
@@ -565,6 +566,150 @@ int main(int argc, char *argv[])
         for (int i = 0; i < 5000 && d->isUndoAvailable(); ++i)
             s.deshacer();
         VER(s.texto() == antes || !d->isUndoAvailable());
+    }
+    { // La fila de guiones no se estropea al escribir, y Tab nunca mete espacios en una tabla.
+        s.nota(T);
+        s.en(int(s.texto().indexOf("----")) + 2);
+        s.e("zz");
+        VER(s.texto().contains("| ------ | ---- |") && s.texto().contains("| Anazz"));
+        s.nota("| a | b |\nx");
+        s.tras("a");
+        s.t(Qt::Key_Tab);
+        VER(s.texto() == "| a | b |\nx" && s.con().startsWith(QStringLiteral("| a | \u2503b")));
+        s.t(Qt::Key_Tab);
+        s.t(Qt::Key_Backtab, Qt::ShiftModifier);
+        VER(s.texto() == "| a | b |\nx");
+        // Con el ratón: al soltar en otra celda, y con doble clic, que deja la palabra seleccionada.
+        const auto clic = [&](int p, bool doble) {
+            QRectF r;
+            QMetaObject::invokeMethod(s.ed(), "positionToRectangle", Q_RETURN_ARG(QRectF, r), Q_ARG(int, p));
+            const QPoint q = s.ed()->mapToScene(r.center() + QPointF(3, 0)).toPoint();
+            QTest::qWait(450); // que no cuente como doble con el anterior
+            doble ? QTest::mouseDClick(ventana, Qt::LeftButton, {}, q) : QTest::mouseClick(ventana, Qt::LeftButton, {}, q);
+            QTest::qWait(20);
+        };
+        s.nota("hola mundo");
+        clic(6, true);
+        const bool sirve = s.elegido() == "mundo"; // desde Qt 6.9, el doble clic de las pruebas no selecciona nada
+        for (bool doble : {false, true}) {
+            s.nota(T);
+            s.tras("Ana");
+            s.e(" Belen Garcia");
+            clic(int(s.texto().indexOf("Luis")) + 1, doble);
+            VER(s.texto().contains("| Luis             | 7    |"));
+            VER(!doble || !sirve || s.elegido() == "Luis");
+        }
+        // Al perder el foco, aunque haya algo seleccionado.
+        s.nota(T);
+        s.tras("Ana");
+        s.e(" Belen Garcia");
+        s.t(Qt::Key_Left, Qt::ShiftModifier);
+        s.ed()->setFocus(false);
+        QTest::qWait(20);
+        VER(s.texto().contains("| Luis             | 7    |") && s.elegido() == "a");
+        s.ed()->forceActiveFocus();
+        for (Qt::Key k : {Qt::Key_Up, Qt::Key_Down, Qt::Key_Right, Qt::Key_End, Qt::Key_Home}) {
+            s.nota(T);
+            s.tras("Ana");
+            s.e("xxxxx");
+            s.t(k);
+            if (k == Qt::Key_Right)
+                for (int i = 0; i < 6; ++i)
+                    s.t(k);
+            if (k != Qt::Key_Home) // sigue en la primera celda
+                VER(s.texto().contains("| Luis     | 7    |"));
+        }
+    }
+    { // Copiar para Excel.
+        VER(tablas::sinFormato(QString::fromUtf8("==FINALIZACIÓN Y CIERRE==  ")) == QString::fromUtf8("FINALIZACIÓN Y CIERRE"));
+        VER(tablas::sinFormato("**a** _b_ *c* ~~d~~ `==e==` ***f*** ==**g** h==") == "a b c d ==e== f g h");
+        VER(tablas::sinFormato("[[Nota\\|alias]] [[Otra]] [web](http://x.y) a_b_c 2*3*4 a\\|b") == "alias Otra web a_b_c 2*3*4 a|b");
+        s.nota("| ==A== | B |\n| --- | --- |\n| **uno** | -5 |\n| =x | tres |\nfuera");
+        const auto porta = [] { return QGuiApplication::clipboard()->mimeData(); };
+        s.tras("**uno");
+        VER(s.ay()->copiarTabla() && porta()->text() == "A\tB\nuno\t-5\n=x\ttres" && porta()->html().contains("<b>uno</b>") && porta()->html().contains("mso-number-format:'\\@'\">=x") && !porta()->html().contains("\\@'\">-5"));
+        const auto sel = [&](const char *a, const char *b) { QMetaObject::invokeMethod(s.ed(), "select", Q_ARG(int, int(s.texto().indexOf(a))), Q_ARG(int, int(s.texto().indexOf(b)) + int(qstrlen(b)))); };
+        sel("**uno", "tres");
+        VER(s.ay()->tablaElegida() && s.ay()->copiarTabla() && porta()->text() == "uno\t-5\n=x\ttres");
+        sel("-5", "-5");
+        VER(s.ay()->copiarTabla() && porta()->text() == "-5");
+        QMetaObject::invokeMethod(s.ed(), "selectAll");
+        VER(s.ay()->copiarTabla() && porta()->text().startsWith("A\tB\nuno"));
+        sel("fuera", "fuera");
+        VER(!s.ay()->tablaElegida() && !s.ay()->copiarTabla());
+        QMetaObject::invokeMethod(s.ed(), "selectAll");
+        s.ay()->copiarTabla();
+        s.nota("");
+        s.ay()->pegar();
+        VER(s.texto().contains("| ==A==   | B    |") && s.texto().contains("| **uno** | -5   |"));
+    }
+    { // Listas en las propiedades.
+        s.nota("---\ntags:\n---\nfin");
+        s.tras("tags:");
+        s.t(Qt::Key_Return);
+        s.e("uno");
+        s.t(Qt::Key_Return);
+        s.e("dos");
+        VER(s.texto() == "---\ntags:\n  - uno\n  - dos\n---\nfin");
+        s.t(Qt::Key_Tab);
+        VER(s.texto().contains("\n    - dos\n"));
+        s.t(Qt::Key_Backtab, Qt::ShiftModifier);
+        s.t(Qt::Key_Return);
+        s.t(Qt::Key_Return);
+        VER(s.con() == QStringLiteral("---\ntags:\n  - uno\n  - dos\n\u2503\n---\nfin"));
+        s.e("a: 1");
+        s.t(Qt::Key_Return);
+        VER(s.con().contains(QStringLiteral("a: 1\n\u2503\n---")));
+    }
+    { // «#» tras una nota marcada en la lista de «[[»: sus títulos. Y las llamadas plegadas.
+        { QFile f(caja.filePath("Destino largo.md")); if (f.open(QIODevice::WriteOnly)) f.write("# Primero\n## Segundo\n"); }
+        s.boveda.refrescar();
+        VER(QTest::qWaitFor([&] { return s.boveda.notaDe("Destino largo.md") >= 0; }, 5000));
+        s.nota("");
+        s.e("[[desti");
+        VER(s.ay()->sugiriendo());
+        s.e("#");
+        VER(s.con() == QStringLiteral("[[Destino largo#\u2503") && s.ay()->sugiriendo() && s.ay()->sugerencias()->cuantas() == 2);
+        s.e("seg");
+        s.t(Qt::Key_Return);
+        VER(s.con() == QStringLiteral("[[Destino largo#Segundo]]\u2503"));
+        s.boveda.filtrarRapida("destino#seg");
+        VER(s.boveda.rapida()->cuantas() == 1);
+        s.nota("");
+        s.ay()->formato("llamada-plegada");
+        s.e("avi");
+        s.t(Qt::Key_Return);
+        VER(s.texto().startsWith("> [!warning]- Aviso"));
+        s.nota("");
+        s.ay()->formato("llamada");
+        s.e("avi");
+        s.t(Qt::Key_Return);
+        VER(s.texto().startsWith("> [!warning] Aviso"));
+        const QString l = "a [[N|x]] [w](http://a.b/c) www.z.es, #tag [n](Otra%20cosa.md) yo@a.es";
+        const auto en = [&](const char *t) { return s.boveda.enlaceEscrito("uno\n" + l, 4 + int(l.indexOf(t)) + 1); };
+        VER(en("[[N") == "nota:N" && en("[w]") == "http://a.b/c" && en("www") == "https://www.z.es" && en("#tag") == "etiqueta:#tag" && en("[n]") == "nota:Otra cosa.md" && en("yo@") == "mailto:yo@a.es" && s.boveda.enlaceEscrito("uno\n" + l, 2).isEmpty());
+    }
+    { // El esquema de una nota sin guardar, al día. Y las guardadas que no se ven dejan su sitio y vuelven igual.
+        s.sesion.ponerAutomatico(false);
+        s.nota("# Uno\n\ntexto\n\n## Dos\nfin");
+        const QString esta = s.sesion.actual()->ruta();
+        s.en(0);
+        for (int i = 0; i < 5; ++i)
+            s.t(Qt::Key_Return);
+        VER(QTest::qWaitFor([&] { const auto x = s.boveda.seccionesDe(esta, 9); return x.size() == 2 && x[1].toMap()["linea"].toInt() == 9; }, 3000));
+        s.nota("otra");
+        const QString otra = s.sesion.actual()->ruta();
+        s.sesion.soltarDormidas(0);
+        VER(s.sesion.documentos()->de(esta) != nullptr); // sin guardar: no se toca
+        VER(s.sesion.documentos()->de(esta)->guardar());
+        const int pestanas = s.sesion.cuantas();
+        s.sesion.soltarDormidas(0);
+        QTest::qWait(5);
+        VER(!s.sesion.documentos()->de(esta) && s.sesion.documentos()->de(otra) && s.sesion.cuantas() == pestanas);
+        s.sesion.irA(esta);
+        QTest::qWait(5);
+        VER(s.texto() == "\n\n\n\n\n# Uno\n\ntexto\n\n## Dos\nfin" && s.cursor() == 5 && !s.sesion.actual()->sinGuardar());
+        s.sesion.ponerAutomatico(true);
     }
     { // Lo que entiende la vista de lectura.
         Leyente l;
