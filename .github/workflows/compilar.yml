@@ -29,12 +29,6 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build
           strip build/doctextplus
-      - name: Pruebas
-        run: |
-          sudo apt-get install -y --no-install-recommends qml6-module-qtqml qml6-module-qtqml-workerscript qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtquick-controls qml6-module-qtquick-layouts
-          cmake -S . -B pruebas-build -G Ninja -DPRUEBAS=ON
-          cmake --build pruebas-build
-          ctest --test-dir pruebas-build --output-on-failure
       # En .tar.gz para que conserve el permiso de ejecución.
       - name: Preparar
         run: |
@@ -47,6 +41,12 @@ jobs:
           path: DOCTextPlus-linux.tar.gz
           if-no-files-found: error
           retention-days: 14
+      - name: Pruebas
+        run: |
+          sudo apt-get install -y --no-install-recommends qml6-module-qtqml qml6-module-qtqml-workerscript qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtquick-controls qml6-module-qtquick-layouts
+          cmake -S . -B pruebas-build -G Ninja -DPRUEBAS=ON
+          cmake --build pruebas-build
+          ctest --test-dir pruebas-build --output-on-failure
 
   windows:
     if: inputs.plataforma == 'todas' || inputs.plataforma == 'windows'
@@ -68,12 +68,6 @@ jobs:
         run: |
           cmake -S . -B build -A x64 -DCMAKE_PREFIX_PATH="C:/Qt/$QT_VERSION/msvc2022_64"
           cmake --build build --config Release
-      - name: Pruebas
-        run: |
-          export PATH="/c/Qt/$QT_VERSION/msvc2022_64/bin:$PATH"
-          cmake -S . -B pruebas-build -A x64 -DPRUEBAS=ON -DCMAKE_PREFIX_PATH="C:/Qt/$QT_VERSION/msvc2022_64"
-          cmake --build pruebas-build --config Release
-          ctest --test-dir pruebas-build -C Release --output-on-failure
       # Carpeta portable: el programa, las bibliotecas de Qt y las de Visual C++.
       - name: Preparar
         run: |
@@ -103,6 +97,12 @@ jobs:
           path: dist
           if-no-files-found: error
           retention-days: 14
+      - name: Pruebas
+        run: |
+          export PATH="/c/Qt/$QT_VERSION/msvc2022_64/bin:$PATH"
+          cmake -S . -B pruebas-build -A x64 -DPRUEBAS=ON -DCMAKE_PREFIX_PATH="C:/Qt/$QT_VERSION/msvc2022_64"
+          cmake --build pruebas-build --config Release
+          ctest --test-dir pruebas-build -C Release --output-on-failure
 
   android:
     if: inputs.plataforma == 'todas' || inputs.plataforma == 'android'

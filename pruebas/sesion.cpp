@@ -19,12 +19,16 @@
 #include <QTextCursor>
 #include <QTextDocument>
 
+#include <csignal>
 #include <cstdio>
+#include <cstdlib>
 #include <cstdlib>
 #include <functional>
 
 static int fallos = 0, hechas = 0;
-#define VER(x) do { ++hechas; if (!(x)) { ++fallos; std::printf("MAL linea %d  %s\n", __LINE__, #x); } } while (0)
+static volatile int por = 0; // si se rompe, por dónde iba
+static void roto(int) { std::printf("ROTO tras la linea %d\n", int(por)); std::fflush(stdout); std::_Exit(3); }
+#define VER(x) do { por = __LINE__; ++hechas; if (!(x)) { ++fallos; std::printf("MAL linea %d  %s\n", __LINE__, #x); } } while (0)
 #define ESPERAR(x) VER(QTest::qWaitFor([&] { return bool(x); }, 6000))
 
 static void poner(const QString &a, const QByteArray &d)
@@ -107,6 +111,8 @@ Item {
 
 int main(int argc, char *argv[])
 {
+    std::signal(SIGSEGV, roto);
+    std::signal(SIGABRT, roto);
     QStandardPaths::setTestModeEnabled(true);
     QTemporaryDir ajustes;
     qputenv("XDG_CONFIG_HOME", ajustes.path().toUtf8());
