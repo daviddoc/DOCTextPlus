@@ -1634,7 +1634,7 @@ ApplicationWindow {
             id: dlgLicencias
             anchura: 640
             titulo: "DOCText Plus " + Qt.application.version
-            mensaje: "Hecho con Qt (LGPL 3).\n\nIconos y colores: Breeze, © 2014 Uri Herrera y otros, de KDE. LGPL 3 o posterior. Los iconos se tiñen con el color del tema.\n\nLetra del editor: DejaVu Sans Mono, © Bitstream, Inc. y Tavmjong Bah; los cambios de DejaVu son de dominio público.\n\nVista de lectura: md4c, © Martin Mitáš. Licencia MIT."
+            mensaje: "Hecho con Qt (LGPL 3); en este equipo, la versión " + prefs.versionQt() + ".\n\nIconos y colores: Breeze, © 2014 Uri Herrera y otros, de KDE. LGPL 3 o posterior. Los iconos se tiñen con el color del tema.\n\nLetra del editor: DejaVu Sans Mono, © Bitstream, Inc. y Tavmjong Bah; los cambios de DejaVu son de dominio público.\n\nVista de lectura: md4c, © Martin Mitáš. Licencia MIT."
             botones: Boton { text: "Cerrar"; relleno: true; onClicked: dlgLicencias.close() }
         }
     }

@@ -16,6 +16,7 @@ public:
         v.convert(defecto.metaType()); // en Linux, los ajustes se leen como texto
         return v;
     }
+    Q_INVOKABLE QString versionQt() const { return QString::fromLatin1(qVersion()); }
     Q_INVOKABLE void poner(const QString &clave, const QVariant &valor) { ajustes().setValue(QStringLiteral("interfaz/") + clave, valor); }
 
 private:
