@@ -1,4 +1,5 @@
 #include "ayudas.h"
+#include "teclado.h"
 #include "ordenes.h"
 #include "tema.h"
 #include "boveda.h"
@@ -10,12 +11,14 @@
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QLibraryInfo>
-#include <QInputMethod>
 #include <QRegularExpression>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QMimeData>
+#include <QPointingDevice>
 #include <QQuickTextDocument>
+#include <QScopedValueRollback>
+#include <QStyleHints>
 #include <QQuickWindow>
 #include <QSGRectangleNode>
 #include <QTextLayout>
@@ -77,6 +80,12 @@ void Ayudas::componentComplete()
     if (!m_doc || !m_nota)
         return;
     m_editor->installEventFilter(this);
+    m_dedoQuieto.setSingleShot(true);
+    m_dedoQuieto.setInterval(300); // antes de que Android lo dé por pulsación larga: solo elige la palabra si la nota tiene el foco
+    connect(&m_dedoQuieto, &QTimer::timeout, this, [this] {
+        if (m_tocando && m_editor && !m_editor->hasActiveFocus())
+            m_editor->forceActiveFocus(Qt::MouseFocusReason);
+    });
     const auto clase = [this] {
         const bool si = m_nota->abierta() && (!m_nota->externa() || esMarkdown(m_nota->nombre()));
         if (si != m_prosa) {
@@ -175,11 +184,16 @@ void Ayudas::cambiar(int desde, int hasta, const QString &nuevo, bool junto)
 
 bool Ayudas::enCodigoLinea(const QTextBlock &b) { return enCodigo(b); }
 
+// En cola: el teclado manda varias cosas seguidas y solo cuenta cómo queda al final.
 void Ayudas::alComponerPalabra()
 {
-    if (componiendo() && !m_pendiente)
-        mirarSugerencias(false);
+    QMetaObject::invokeMethod(this, [this] {
+        if (componiendo())
+            mirarSugerencias(false);
+    }, Qt::QueuedConnection);
 }
+
+void Ayudas::soltarTeclado(bool olvidar) { teclado::soltar(olvidar && !m_enTeclado); } // a mitad de una orden suya, no
 
 void Ayudas::aplicar(const QList<listas::Cambio> &cambios, bool junto)
 {
@@ -454,6 +468,8 @@ bool Ayudas::poner(const tablas::Tabla &t, const tablas::Escrita &e, bool junto)
 
 bool Ayudas::enTablaHacer(const QString &orden)
 {
+    if (componiendo())
+        soltarTeclado();
     if (!editable())
         return false;
     tras();
@@ -568,6 +584,8 @@ bool Ayudas::tablaElegida() const
 
 void Ayudas::insertarTabla()
 {
+    if (componiendo())
+        soltarTeclado();
     if (!editable())
         return;
     const QTextBlock b = m_doc->findBlock(cursor());
@@ -582,6 +600,8 @@ void Ayudas::insertarTabla()
 
 bool Ayudas::csvEnTabla()
 {
+    if (componiendo())
+        soltarTeclado();
     if (!editable() || desdeSel() == hastaSel())
         return false;
     // Las líneas enteras que toca la selección.
@@ -604,6 +624,8 @@ bool Ayudas::csvEnTabla()
 
 void Ayudas::pegar(bool sinConvertir)
 {
+    if (componiendo())
+        soltarTeclado();
     if (!m_editor || !m_doc || m_nota->soloLectura())
         return;
     const QMimeData *m = QGuiApplication::clipboard()->mimeData();
@@ -757,6 +779,18 @@ void Ayudas::mirarTabla()
 
 bool Ayudas::eventFilter(QObject *quien, QEvent *evento)
 {
+    if (quien != m_editor) { // la ventana, mientras hay un dedo: si se lo queda otro (al desplazar), el editor no se entera
+        const auto tipo = evento->type();
+        const bool fin = tipo == QEvent::TouchEnd || tipo == QEvent::TouchCancel;
+        const bool lejos = tipo == QEvent::TouchUpdate && !static_cast<QTouchEvent *>(evento)->points().isEmpty()
+            && !cerca(static_cast<QTouchEvent *>(evento)->points().constFirst().scenePosition());
+        if (m_tocando && m_abajo && (fin || lejos))
+            QMetaObject::invokeMethod(this, [this] {
+                if (m_abajo)
+                    levantar(false);
+            }, Qt::QueuedConnection);
+        return false;
+    }
     switch (evento->type()) {
     case QEvent::MouseButtonPress: {
         const auto *r = static_cast<QMouseEvent *>(evento);
@@ -776,37 +810,32 @@ bool Ayudas::eventFilter(QObject *quien, QEvent *evento)
             }
             return true;
         }
-        if (r->button() == Qt::LeftButton)
-            unCursor();
-        Q_FALLTHROUGH();
-    }
-    case QEvent::TouchBegin:
+        if (r->button() == Qt::LeftButton) {
+            if (r->pointingDevice() && r->pointingDevice()->type() == QInputDevice::DeviceType::TouchScreen)
+                tocar(r);
+            else {
+                unCursor();
+                m_editor->forceActiveFocus(Qt::MouseFocusReason); // en el móvil, con un ratón
+            }
+        }
         m_pulsado = true;
-        m_tocando = evento->type() == QEvent::TouchBegin;
         break;
+    }
     case QEvent::MouseButtonRelease:
-    case QEvent::TouchEnd:
-    case QEvent::TouchCancel:
     case QEvent::UngrabMouse:
+        if (m_tocando && m_abajo) {
+            m_abajo = false;
+            const bool toque = evento->type() == QEvent::MouseButtonRelease && cerca(static_cast<QMouseEvent *>(evento)->scenePosition());
+            QMetaObject::invokeMethod(this, [this, toque] { levantar(toque); }, Qt::QueuedConnection); // detrás de lo que haga el editor
+        }
         if (m_pulsado) {
             m_pulsado = false;
             QMetaObject::invokeMethod(this, [this] { alinearAlSalir(false); }, Qt::QueuedConnection);
         }
         break;
     case QEvent::InputMethod: {
-        const auto *m = static_cast<QInputMethodEvent *>(evento);
-        if (!m_otros.isEmpty() && !m_reenviando && !m->commitString().isEmpty()) { // una letra compuesta (á) o una palabra del móvil: en todos
-            QInputMethodEvent resto(m->preeditString(), m->attributes());
-            const QString texto = m->commitString();
-            m_reenviando = true;
-            QInputMethodEvent nada;
-            QCoreApplication::sendEvent(m_editor, &nada);
-            escribirEnTodos(texto);
-            if (!resto.preeditString().isEmpty())
-                QCoreApplication::sendEvent(m_editor, &resto);
-            m_reenviando = false;
+        if (!m_reenviando && delTeclado(static_cast<QInputMethodEvent *>(evento)))
             return true;
-        }
         m_tecleado = true;
         break;
     }
@@ -828,7 +857,7 @@ bool Ayudas::eventFilter(QObject *quien, QEvent *evento)
             // Con una letra a medias (una tilde), Tab en una tabla cambia de celda igual.
             if ((t->key() != Qt::Key_Tab && t->key() != Qt::Key_Backtab) || !tablas::esFila(m_doc->findBlock(cursor()).text()))
                 break;
-            QGuiApplication::inputMethod()->commit();
+            soltarTeclado();
         }
         if (!m_otros.isEmpty())
             return teclaEnTodos(t);
@@ -863,10 +892,125 @@ bool Ayudas::eventFilter(QObject *quien, QEvent *evento)
     return QQuickItem::eventFilter(quien, evento);
 }
 
+// Lo que llega del teclado de la pantalla, que casi nunca son teclas sueltas.
+bool Ayudas::delTeclado(QInputMethodEvent *m)
+{
+    const QString texto = m->commitString();
+    const bool vacio = texto.isEmpty() && m->preeditString().isEmpty() && !m->replacementLength();
+    if (std::exchange(m_tragar, false) && vacio)
+        return true; // pone el cursor donde él cree; lo último lo hemos escrito nosotros y ya está en su sitio
+    if (!m_doc || !m_nota || m_nota->soloLectura())
+        return false;
+    const auto aparte = [&](const auto &hacer) {
+        QScopedValueRollback guarda(m_enTeclado, true);
+        hacer();
+    };
+    const auto limpiar = [&] { // fuera la palabra a medias
+        QScopedValueRollback guarda(m_reenviando, true);
+        QInputMethodEvent nada;
+        QCoreApplication::sendEvent(m_editor, &nada);
+    };
+    const auto tragar = [&] {
+        m_tragar = true;
+        QMetaObject::invokeMethod(this, [this] { m_tragar = false; }, Qt::QueuedConnection);
+    };
+    // Intro llega como un salto de línea escrito: ha de seguir las listas, bajar en las tablas o elegir lo que se ofrece.
+    if (texto.endsWith(QLatin1Char('\n')) && texto.count(QLatin1Char('\n')) == 1) {
+        aparte([&] {
+            if (texto.size() > 1 || m->replacementLength() || componiendo()) {
+                QInputMethodEvent resto;
+                resto.setCommitString(texto.chopped(1), m->replacementStart(), m->replacementLength());
+                QCoreApplication::sendEvent(m_editor, &resto);
+            }
+            QKeyEvent abajo(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier, QStringLiteral("\r"));
+            QCoreApplication::sendEvent(m_editor, &abajo);
+            QKeyEvent arriba(QEvent::KeyRelease, Qt::Key_Return, Qt::NoModifier, QStringLiteral("\r"));
+            QCoreApplication::sendEvent(m_editor, &arriba);
+        });
+        return true;
+    }
+    if (m_otros.isEmpty()) {
+        if (texto == QLatin1String("#") && m_sugiriendo) { // con una nota marcada en «[[»: sus títulos
+            bool hecho = false;
+            aparte([&] { limpiar(); hecho = titulosDeMarcada(); });
+            if (hecho)
+                tragar();
+            return hecho;
+        }
+        return false;
+    }
+    if (!texto.isEmpty()) { // una letra compuesta (á) o una palabra del móvil: en todos
+        QInputMethodEvent resto(m->preeditString(), m->attributes());
+        limpiar();
+        escribirEnTodos(texto);
+        if (!resto.preeditString().isEmpty()) {
+            QScopedValueRollback guarda(m_reenviando, true);
+            QCoreApplication::sendEvent(m_editor, &resto);
+        }
+        tragar();
+        return true;
+    }
+    if (const int n = m->replacementLength(); n > 0 && m->replacementStart() == -n) { // borrar
+        for (int i = 0; i < n; ++i)
+            enTodos([](QTextCursor &c) { c.deletePreviousChar(); }, i > 0);
+        return true;
+    }
+    return false;
+}
+
+// Con el dedo, el cursor se pone al levantarlo y donde se tocó: entre medias sale el teclado y la nota se mueve.
+void Ayudas::tocar(const QMouseEvent *r)
+{
+    if (!m_doc)
+        return;
+    if (componiendo())
+        soltarTeclado(false);
+    int p = 0;
+    QMetaObject::invokeMethod(m_editor, "positionAt", Q_RETURN_ARG(int, p), Q_ARG(double, r->position().x()), Q_ARG(double, r->position().y()));
+    m_dedo = QTextCursor(m_doc);
+    m_dedo.setPosition(qBound(0, p, m_doc->characterCount() - 1));
+    m_dedoEn = r->scenePosition();
+    m_abajo = true;
+    m_dedoQuieto.start();
+    window()->installEventFilter(this);
+    if (!m_tocando) {
+        m_tocando = true;
+        emit cambioTocando();
+    }
+}
+
+bool Ayudas::cerca(const QPointF &p) const { return (p - m_dedoEn).manhattanLength() < 2 * QGuiApplication::styleHints()->startDragDistance(); }
+
+void Ayudas::levantar(bool toque)
+{
+    m_abajo = m_pulsado = false;
+    if (window())
+        window()->removeEventFilter(this);
+    m_dedoQuieto.stop();
+    if (toque && m_editor && !m_dedo.isNull() && desdeSel() == hastaSel()) { // si hay algo elegido, ha sido una pulsación larga
+        unCursor();
+        m_editor->forceActiveFocus(Qt::MouseFocusReason);
+        elegir(m_dedo.position(), m_dedo.position());
+        salirDeGuiones();
+        if (m_nota && !m_nota->soloLectura())
+            QGuiApplication::inputMethod()->show();
+    }
+    m_dedo = {};
+    if (m_tocando) {
+        m_tocando = false;
+        emit cambioTocando();
+    }
+}
+
 // En la fila de guiones no se escribe: la tabla dejaría de serlo. Lo escrito va a la celda de debajo.
 bool Ayudas::fueraDeGuiones(const QKeyEvent *t)
 {
-    if (!editable() || desdeSel() != hastaSel() || t->text().isEmpty() || !t->text()[0].isPrint() || QStringLiteral("-:| ").contains(t->text()))
+    return !t->text().isEmpty() && t->text()[0].isPrint() && !QStringLiteral("-:| ").contains(t->text()) && salirDeGuiones();
+}
+
+bool Ayudas::salirDeGuiones()
+{
+    if (!editable() || desdeSel() != hastaSel())
         return false;
     const QTextBlock l = m_doc->findBlock(cursor());
     const tablas::Tabla x = tablaEn(cursor());
@@ -912,6 +1056,8 @@ bool Ayudas::tabular(bool atras)
 
 void Ayudas::sangrar(bool dentro)
 {
+    if (componiendo())
+        soltarTeclado();
     if (!editable())
         return;
     if (!m_otros.isEmpty() && !m_turnando) {
@@ -1032,6 +1178,8 @@ bool Ayudas::intro(bool dentro)
 
 void Ayudas::moverLineas(int sentido)
 {
+    if (componiendo())
+        soltarTeclado();
     if (!editable())
         return;
     unCursor();

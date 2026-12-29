@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DOCTextPlus VERSION 0.2.9 LANGUAGES C CXX)
+project(DOCTextPlus VERSION 0.2.10 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -185,6 +185,8 @@ if(PRUEBAS)
     target_compile_definitions(escribir PRIVATE QML="${CMAKE_CURRENT_SOURCE_DIR}/qml")
     add_test(NAME escribir COMMAND escribir)
     set_tests_properties(sesion escribir PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+    add_test(NAME tactil COMMAND escribir) # con el dedo y un teclado como el de Android
+    set_tests_properties(tactil PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;DOCTEXT_TACTIL=1")
 endif()
 
 if(ANDROID)
@@ -193,7 +195,7 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "es.doc.doctextplus"
         QT_ANDROID_APP_NAME "DOCText Plus"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
-        QT_ANDROID_VERSION_CODE 13
+        QT_ANDROID_VERSION_CODE 14
         # 34, como DOCText: la barra de estado no tapa la app.
         QT_ANDROID_TARGET_SDK_VERSION 34
         QT_ANDROID_COMPILE_SDK_VERSION 36

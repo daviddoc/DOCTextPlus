@@ -30,7 +30,8 @@ public:
 #ifdef Q_OS_ANDROID
         return true;
 #else
-        return false;
+        static const bool si = qEnvironmentVariableIsSet("DOCTEXT_TACTIL"); // para las pruebas
+        return si;
 #endif
     }
     static int letraNormal() { return tactil() ? 17 : 15; }

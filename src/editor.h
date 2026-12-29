@@ -95,6 +95,7 @@ public:
     void renombrada(const QString &nueva);
 
     Q_INVOKABLE QString texto() const;
+    QString textoEntero() const; // con lo que el teclado tenga a medias
     Q_INVOKABLE bool guardar();
     // Antes de dejar la nota. Falso: hay que decidir algo (ver conflicto, error o sinGuardar).
     Q_INVOKABLE bool dejar();

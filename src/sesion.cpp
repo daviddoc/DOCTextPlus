@@ -1,4 +1,5 @@
 #include "sesion.h"
+#include "teclado.h"
 #include "externos.h"
 #include "resaltador.h"
 #include "texto.h"
@@ -218,6 +219,7 @@ void Sesion::ponerPermiso(bool si)
 
 void Sesion::cambiar(const std::function<void()> &cambio)
 {
+    teclado::soltar(true); // la palabra a medias es de la nota que se deja
     leerLugares();
     struct Antes {
         QList<std::pair<int, QString>> pestanas;

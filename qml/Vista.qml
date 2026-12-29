@@ -108,7 +108,7 @@ Item {
 
     // Mantiene a la vista el cursor al escribir y cuando el teclado encoge la ventana.
     function seguirCursor() {
-        if (!editor.activeFocus || puesto === 2)
+        if (!editor.activeFocus || puesto === 2 || ayudas.tocando) // con el dedo puesto no se mueve nada
             return
         const r = editor.cursorRectangle, y = editor.y + r.y
         if (y - 8 < carril.contentY)
@@ -329,6 +329,11 @@ Item {
                 wrapMode: TextEdit.Wrap
                 readOnly: !raiz.editable
                 selectByMouse: true
+                activeFocusOnPress: !tema.tactil
+                TapHandler {
+                    enabled: tema.tactil
+                    onTapped: { titulo.forceActiveFocus(); if (!titulo.readOnly) Qt.inputMethod.show() }
+                }
                 font.family: tema.letraEditor
                 font.pixelSize: Math.round(tema.letra * (tema.tactil ? 1.42 : 1.73))
                 font.bold: true
@@ -369,6 +374,7 @@ Item {
                 colorGuia: tema.borde
                 colorRama: tema.acento
                 onCambioPliegues: numeros.recolocar()
+                onTocandoChanged: if (!tocando) raiz.seguirCursor()
             }
 
             Loader { // marca lo que se busca, detrás del texto
@@ -406,6 +412,7 @@ Item {
                 wrapMode: raiz.ajustar ? TextEdit.Wrap : TextEdit.NoWrap
                 selectByMouse: true
                 persistentSelection: true
+                activeFocusOnPress: !tema.tactil // con el dedo, solo al tocar, no al desplazar: lo lleva Ayudas
                 font.family: tema.letraEditor
                 font.pixelSize: tema.letra
                 color: tema.texto

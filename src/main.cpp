@@ -66,7 +66,9 @@ int main(int argc, char *argv[])
 
     if (auto *v = qobject_cast<QQuickWindow *>(motor.rootObjects().constFirst())) {
         new Rueda(v);
+#ifndef Q_OS_ANDROID
         new Descanso(&motor, v);
+#endif
     }
 
     // DOCText Plus [carpeta]
@@ -76,7 +78,10 @@ int main(int argc, char *argv[])
 #ifdef Q_OS_ANDROID
     QObject::connect(&app, &QGuiApplication::applicationStateChanged, &sesion, [&](Qt::ApplicationState e) {
         if (e != Qt::ApplicationActive)
+        {
+            app.inputMethod()->commit(); // la palabra a medias
             sesion.alSalir();
+        }
     });
 #endif
 

@@ -7,7 +7,6 @@
 #include <QAbstractTextDocumentLayout>
 #include <QClipboard>
 #include <QGuiApplication>
-#include <QInputMethod>
 #include <QTextLayout>
 
 #include <algorithm>
@@ -101,7 +100,7 @@ bool Ayudas::anadirCursor(int sentido)
 {
     if (!m_doc || !m_nota || m_nota->soloLectura())
         return false;
-    QGuiApplication::inputMethod()->commit();
+    soltarTeclado();
     tras();
     int mia = 0;
     QList<Sel> s = seles(&mia);
@@ -125,7 +124,7 @@ bool Ayudas::siguienteAparicion()
 {
     if (!m_doc)
         return false;
-    QGuiApplication::inputMethod()->commit();
+    soltarTeclado();
     tras();
     int mia = 0;
     QList<Sel> s = seles(&mia);
@@ -477,7 +476,7 @@ QString Ayudas::transformar(const QString &orden)
 {
     if (!m_doc || !m_nota || m_nota->soloLectura())
         return tr("Aquí no se puede escribir.");
-    QGuiApplication::inputMethod()->commit();
+    soltarTeclado();
     unCursor();
     tras();
     const auto es = [&](const char *s) { return orden == QLatin1String(s); };

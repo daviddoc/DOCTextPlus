@@ -18,9 +18,9 @@ Rectangle {
         { id: "a-mayusculas", letra: "AA" }, { id: "a-minusculas", letra: "aa" }, { id: "a-oracion", letra: "Aa" }, { id: "a-camel", letra: "aA" },
         { id: "emojis", letra: "☺" }, { id: "cursor-arriba", letra: "I↑" }, { id: "cursor-abajo", letra: "I↓" }, { id: "seleccionar-siguiente", letra: "+ab" }, { id: "copiar-a-notas", icono: "edit-copy" },
         { id: "insertar-tabla", icono: "insert-table" }, { id: "insertar-llamada", letra: "[!]" }, { id: "insertar-enlace", icono: "insert-link" }, { id: "plegar", letra: "…" },
-        { id: "paleta", icono: "dialog-scripts" }, { id: "abrir-rapido", icono: "document-open" }, { id: "ocultar-teclado", icono: "input-keyboard-virtual-hide" }
+        { id: "ajuste-linea", icono: "text-wrap" }, { id: "paleta", icono: "dialog-scripts" }, { id: "abrir-rapido", icono: "document-open" }, { id: "ocultar-teclado", icono: "input-keyboard-virtual-hide" }
     ]
-    readonly property string deSiempre: "menu-barra insertar-etiqueta insertar-arroba insertar-wikilink negrita cursiva resaltar casilla lista-vinetas sangrar desangrar deshacer rehacer cursor-izq cursor-der seleccionar-linea paleta abrir-rapido ocultar-teclado"
+    readonly property string deSiempre: "menu-barra insertar-etiqueta insertar-arroba insertar-wikilink negrita cursiva resaltar casilla lista-vinetas sangrar desangrar deshacer rehacer ajuste-linea cursor-izq cursor-der seleccionar-linea paleta abrir-rapido ocultar-teclado"
     function dibujo(id: string): var { return posibles.find(p => p.id === id) || null }
 
     implicitHeight: 50

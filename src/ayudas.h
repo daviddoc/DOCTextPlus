@@ -8,7 +8,9 @@
 #include "tablas.h"
 
 #include <QElapsedTimer>
+#include <QInputMethodEvent>
 #include <QKeyEvent>
+#include <QMouseEvent>
 #include <QPointer>
 #include <QTimer>
 #include <QQuickItem>
@@ -48,6 +50,7 @@ class Ayudas : public QQuickItem
     Q_PROPERTY(Lista *sugerencias READ sugerencias CONSTANT)
     Q_PROPERTY(int marcada READ marcada NOTIFY cambioSugerencias)
     Q_PROPERTY(QRectF lugar READ lugar NOTIFY cambioSugerencias) // la letra desde la que se sugiere
+    Q_PROPERTY(bool tocando READ tocando NOTIFY cambioTocando) // hay un dedo en el texto
     Q_PROPERTY(int cursores READ cursores NOTIFY cambioCursores)
 
 public:
@@ -85,6 +88,7 @@ public:
     Q_INVOKABLE void insertar(const QString &texto, int atras = 0); // en lugar de la selección
     Q_INVOKABLE void deshacer(bool rehacer = false);
     Q_INVOKABLE void moverCursor(int paso);
+    bool tocando() const { return m_tocando; }
     bool sugiriendo() const { return m_sugiriendo; }
     Lista *sugerencias() { return &m_sugerencias; }
     int marcada() const { return m_marcada; }
@@ -133,6 +137,7 @@ signals:
     void cambioPliegues();
     void cambioSugerencias();
     void cambioCursores();
+    void cambioTocando();
     void pegadoDePdf(int desde, const QString &texto); // lo que se acaba de pegar parece de un PDF
 
 protected:
@@ -172,6 +177,11 @@ private:
     bool soyPrincipal() const { return m_doc && m_doc == principal(); }
     bool editable() const;
     bool componiendo() const;
+    void soltarTeclado(bool olvidar = true);
+    bool delTeclado(QInputMethodEvent *m); // si ya está hecho
+    void tocar(const QMouseEvent *r);
+    void levantar(bool toque);
+    bool cerca(const QPointF &p) const; // de donde se puso el dedo
     listas::Leer lector() const;
     tablas::Tabla tablaEn(int posicion) const;
     QSet<int> filasOcultas(const tablas::Tabla &t) const;
@@ -197,6 +207,7 @@ private:
     bool intro(bool dentro);
     bool tabular(bool atras);
     bool fueraDeGuiones(const QKeyEvent *t);
+    bool salirDeGuiones();
     bool titulosDeMarcada();
     void cambiarLineas(const QList<listas::Cambio> &cambios);
     void poner(int desde, int hasta, const QString &texto, int atras);
@@ -220,6 +231,10 @@ private:
     int m_a = -1, m_b = -1;   // qué ha cambiado
     int m_cambios = 0;
     bool m_cifras = false;    // solo se han escrito o borrado cifras
+    QTextCursor m_dedo;       // dónde se ha tocado
+    QPointF m_dedoEn;
+    QTimer m_dedoQuieto;
+    bool m_abajo = false, m_enTeclado = false, m_tragar = false;
     QTextCursor m_celda;      // la última celda en la que se ha escrito
 
     bool m_entera = false;

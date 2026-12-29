@@ -1,6 +1,8 @@
 #include "editor.h"
 #include "diferencias.h"
 #include "externos.h"
+#include "teclado.h"
+#include "tema.h"
 #include "texto.h"
 
 #include <QDateTime>
@@ -11,6 +13,7 @@
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextLayout>
 
 #include <algorithm>
 
@@ -103,7 +106,7 @@ Editor::Editor(std::shared_ptr<Entorno> entorno, QObject *padre)
         if (m_entorno->automatico && !m_conflicto && !m_borrada && !direccion())
             guardar();
         else if (historial() && !enMemoria()) // sin guardado automático, o si es de otra app (se escribe al salir): al menos, que no se pierda
-            historial()->ponerRecuperacion(m_ruta, texto());
+            historial()->ponerRecuperacion(m_ruta, textoEntero());
     });
     m_contar.setSingleShot(true);
     m_contar.setInterval(300);
@@ -120,7 +123,7 @@ Editor::Editor(std::shared_ptr<Entorno> entorno, QObject *padre)
 Editor::~Editor()
 {
     if (enMemoria() && abierta() && m_documento)
-        m_entorno->enMemoria.insert(m_ruta, texto());
+        m_entorno->enMemoria.insert(m_ruta, textoEntero());
     if (!m_vigilado.isEmpty())
         m_entorno->vigia.removePath(m_vigilado);
 }
@@ -223,6 +226,23 @@ QString Editor::estado() const
     return m_sinGuardar ? tr("Sin guardar") : tr("Guardado");
 }
 
+// En el móvil, la palabra que se está escribiendo aún no es parte del texto: al guardar no puede faltar.
+QString Editor::textoEntero() const
+{
+    QString t = texto();
+    if (!Tema::tactil() || !m_documento)
+        return t;
+    int puesto = 0;
+    for (QTextBlock b = m_documento->begin(); b.isValid(); b = b.next()) {
+        const QString medias = b.layout()->preeditAreaText();
+        if (medias.isEmpty())
+            continue;
+        t.insert(b.position() + b.layout()->preeditAreaPosition() + puesto, medias);
+        puesto += int(medias.size());
+    }
+    return t;
+}
+
 QString Editor::texto() const
 {
     return m_documento ? textoCrudo(m_documento) : QString();
@@ -239,6 +259,7 @@ void Editor::ponerTexto(const QString &texto)
 
 void Editor::reemplazar(const QString &nuevo)
 {
+    teclado::soltar(true);
     m_cargando = true;
     ponerIgual(m_documento, nuevo);
     m_cargando = false;
@@ -439,7 +460,7 @@ bool Editor::fallar(const QString &error)
 {
     m_error = error;
     if (historial())
-        historial()->ponerRecuperacion(m_ruta, texto());
+        historial()->ponerRecuperacion(m_ruta, textoEntero());
     avisar();
     return false;
 }
@@ -453,7 +474,7 @@ bool Editor::guardar()
         return fallar(m_motivo);
     if (m_recuperada)
         return false; // hay que elegir antes
-    const QByteArray datos = codificar(texto(), m_formato);
+    const QByteArray datos = codificar(textoEntero(), m_formato);
     const QByteArray huella = huellaDe(datos);
     const Contenido ahora = leerCualquiera(archivo());
     if (!ahora.existe) {
@@ -492,10 +513,10 @@ bool Editor::dejar()
         return true;
     if (!m_entorno->automatico && !m_conflicto && !m_borrada) {
         // Sin guardado automático decide la persona, salvo que lo de aquí sea igual que lo del disco.
-        if (huellaDe(codificar(texto(), m_formato)) == m_huella)
+        if (huellaDe(codificar(textoEntero(), m_formato)) == m_huella)
             return guardar();
         if (historial())
-            historial()->ponerRecuperacion(m_ruta, texto());
+            historial()->ponerRecuperacion(m_ruta, textoEntero());
         return false;
     }
     return guardar();
@@ -506,7 +527,7 @@ void Editor::descartar()
     if (!m_sinGuardar)
         return;
     if (historial()) {
-        historial()->anotar(m_ruta, texto(), true);
+        historial()->anotar(m_ruta, textoEntero(), true);
         historial()->quitarRecuperacion(m_ruta);
     }
     m_sinGuardar = m_conflicto = m_recuperada = m_aparcada = false;
@@ -526,7 +547,7 @@ bool Editor::aparcar()
 {
     if (!m_sinGuardar)
         return true;
-    if (!historial() || !historial()->ponerRecuperacion(m_ruta, texto()))
+    if (!historial() || !historial()->ponerRecuperacion(m_ruta, textoEntero()))
         return false;
     m_aparcada = true;
     m_espera.stop();
@@ -540,7 +561,7 @@ void Editor::alSalir()
     if (m_entorno->automatico && !m_conflicto && !m_borrada && !m_recuperada && guardar())
         return;
     if (historial())
-        historial()->ponerRecuperacion(m_ruta, texto());
+        historial()->ponerRecuperacion(m_ruta, textoEntero());
 }
 
 void Editor::comprobarDisco()
@@ -555,7 +576,7 @@ void Editor::comprobarDisco()
         if (falta && !m_borrada) {
             m_borrada = true;
             if (historial())
-                historial()->ponerRecuperacion(m_ruta, texto());
+                historial()->ponerRecuperacion(m_ruta, textoEntero());
             avisar();
         }
         return;
@@ -592,7 +613,7 @@ void Editor::comprobarDisco()
         emit cambiadaFuera(m_ruta);
         return;
     }
-    if (huellaDe(codificar(texto(), m_formato)) == c.huella) {
+    if (huellaDe(codificar(textoEntero(), m_formato)) == c.huella) {
         marcarGuardada(c.huella);
         return;
     }
@@ -605,7 +626,7 @@ void Editor::comprobarDisco()
 
 void Editor::prepararConflicto()
 {
-    QList<Fila> f = ::diferencias(texto(), leerCualquiera(archivo()).texto);
+    QList<Fila> f = ::diferencias(textoEntero(), leerCualquiera(archivo()).texto);
     marcarPalabras(f);
     m_diferencias.poner(std::move(f));
 }
@@ -614,7 +635,7 @@ bool Editor::quedarseLaMia()
 {
     const Contenido c = leerCualquiera(archivo());
     QString error;
-    const QByteArray datos = codificar(texto(), m_formato);
+    const QByteArray datos = codificar(textoEntero(), m_formato);
     if (c.existe && !c.legible)
         return fallar(tr("No se puede leer la nota en el disco."));
     if (c.existe && historial())
@@ -651,7 +672,7 @@ QString Editor::guardarAparte()
         const QString ruta = base + tr(" (mi versión %1)").arg(marca) + (i > 1 ? QStringLiteral(" %1").arg(i) : QString()) + (externa() ? m_ruta.mid(base.size()) : QStringLiteral(".md"));
         if (QFile::exists(carpeta + ruta))
             continue;
-        if (!crearArchivo(carpeta + ruta, codificar(texto(), m_formato), &error))
+        if (!crearArchivo(carpeta + ruta, codificar(textoEntero(), m_formato), &error))
             break;
         quedarseLaDelDisco();
         emit creada(ruta);
@@ -693,7 +714,7 @@ void Editor::restaurarVersion(int fila)
     const QString viejo = Historial::leer(v[fila].archivo, &bien);
     if (!bien)
         return;
-    historial()->anotar(m_ruta, texto(), true); // lo de ahora también queda apuntado
+    historial()->anotar(m_ruta, textoEntero(), true); // lo de ahora también queda apuntado
     reemplazar(viejo);
     m_documento->setModified(true);
     tocada();

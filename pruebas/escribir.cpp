@@ -4,6 +4,7 @@
 #include "externos.h"
 #include "hallador.h"
 #include "lectura.h"
+#include "movil.h"
 #include "numeros.h"
 #include "rueda.h"
 #include "sesion.h"
@@ -134,6 +135,206 @@ Item {
     double margen(int linea) const { return ed()->property("textDocument").value<QQuickTextDocument *>()->textDocument()->findBlockByNumber(linea).blockFormat().leftMargin(); }
 };
 
+// Con el dedo y con el teclado de la pantalla (DOCTEXT_TACTIL).
+static void conElDedo(Vistas &s)
+{
+    QDir(carpeta->path()).mkpath(".doctext");
+    const auto pon = [&](const QString &n, const char *t) { QFile f(carpeta->filePath(n)); if (f.open(QIODevice::WriteOnly)) f.write(t); };
+    pon(".doctext/etiquetas.md", "- #Huerto·cur\n- #hoja\n");
+    pon(".doctext/personas.md", "| Nombre | Centro |\n| --- | --- |\n| Ana Ruiz | CEIP Uno |\n| Óscar Gil | |\n");
+    pon("Destino largo.md", "# Primero\n## Segundo\n");
+    s.boveda.refrescar();
+    VER(QTest::qWaitFor([&] { return s.boveda.notaDe("Destino largo.md") >= 0; }, 5000));
+    const auto ofrece = [&] { return s.ay()->sugiriendo() ? s.ay()->sugerencias()->filas().value(s.ay()->marcada()).titulo : QString(); };
+    Movil m;
+    { // Lo que se ofrece se va filtrando con la palabra a medias.
+        s.nota("");
+        m.escribir("ver #");
+        VER(s.ay()->sugiriendo());
+        m.escribir("hue");
+        VER(ofrece() == QString::fromUtf8("#Huerto·cur") && s.ay()->sugerencias()->cuantas() == 1);
+        s.ay()->elegirSugerencia(0);
+        m.reanudar();
+        VER(s.texto() == QString::fromUtf8("ver #Huerto·cur"));
+        s.nota("");
+        m.escribir("/");
+        const int todas = s.ay()->sugerencias()->cuantas();
+        m.escribir("tab");
+        VER(s.ay()->sugiriendo() && s.ay()->sugerencias()->cuantas() < todas && ofrece().contains("abla"));
+        m.borrar();
+        m.borrar();
+        m.borrar();
+        VER(s.ay()->sugerencias()->cuantas() == todas);
+        m.escribir("tab");
+        m.intro();
+        VER(s.texto().startsWith("|"));
+        s.nota("");
+        m.escribir("@osc");
+        VER(ofrece() == QString::fromUtf8("@Óscar Gil"));
+        m.intro(); // con Intro, el marcado
+        VER(s.texto().contains(QString::fromUtf8("Óscar Gil")) && !s.texto().contains('\n'));
+        s.nota("");
+        m.escribir("[[desti");
+        VER(ofrece() == "Destino largo");
+        m.escribir("#");
+        VER(s.con() == QStringLiteral("[[Destino largo#\u2503") && s.ay()->sugiriendo() && s.ay()->sugerencias()->cuantas() == 2);
+        m.escribir("seg");
+        VER(s.ay()->sugerencias()->cuantas() == 1);
+        s.ay()->elegirSugerencia(0);
+        VER(s.con() == QStringLiteral("[[Destino largo#Segundo]]\u2503"));
+        s.nota(""); // sin nada que ofrecer, una etiqueta sigue siendo lo escrito
+        m.escribir("a #xyz b");
+        m.acabar();
+        VER(s.texto() == "a #xyz b");
+    }
+    { // Listas, citas y tablas con Intro.
+        s.nota("");
+        m.escribir("- uno");
+        m.intro();
+        VER(s.con() == QStringLiteral("- uno\n- \u2503"));
+        m.escribir("dos tres");
+        m.intro();
+        m.intro();
+        VER(s.con() == QStringLiteral("- uno\n- dos tres\n\u2503"));
+        m.escribir("1. a");
+        m.intro();
+        m.escribir("b");
+        m.intro();
+        VER(s.con() == QStringLiteral("- uno\n- dos tres\n1. a\n2. b\n3. \u2503"));
+        s.nota("- [ ] x");
+        s.en(7);
+        m.escribir("yz");
+        m.intro();
+        VER(s.con() == QStringLiteral("- [ ] xyz\n- [ ] \u2503"));
+        s.nota("| A | B |\n| --- | --- |\n| 1 | 2 |\n");
+        s.en(24);
+        s.tras("| 1");
+        m.escribir("hola");
+        m.intro();
+        VER(s.texto().contains("| 1hola | 2") && s.texto().count('\n') == 4 && s.cursor() > s.texto().indexOf("1hola") + 8);
+        s.nota("```\nab\n```");
+        s.tras("ab");
+        m.intro();
+        VER(s.texto() == "```\nab\n\n```");
+    }
+    { // Los botones de la barra, con una palabra a medias: el teclado no pone encima la que recuerda.
+        s.nota("");
+        m.escribir("hola");
+        s.ay()->formato("vinetas");
+        m.reanudar();
+        VER(s.texto() == "- hola");
+        s.ay()->formato("mayusculas");
+        m.reanudar();
+        VER(s.texto() == "- hola" || s.texto() == "- HOLA");
+        s.nota("");
+        m.escribir("casa");
+        s.ay()->formato("titulo1");
+        m.reanudar();
+        VER(s.texto() == "# casa");
+        m.escribir(" azul");
+        VER(s.texto() + s.ed()->property("preeditText").toString() == "# casa azul");
+        s.ay()->sangrar(true);
+        m.acabar();
+        VER(s.texto().contains("casa azul"));
+        s.nota("uno dos");
+        s.en(5);
+        m.coger(4, 7, s.texto());
+        s.ay()->formato("a-mayusculas");
+        m.reanudar();
+        VER(!s.texto().contains("dosdos") && s.texto().size() == 7);
+    }
+    { // Guardar con una palabra a medias: va entera.
+        s.nota("uno dos tres");
+        s.en(5);
+        m.coger(4, 7, s.texto());
+        VER(s.texto() == "uno  tres" && s.sesion.actual()->textoEntero() == "uno dos tres");
+        s.sesion.actual()->alSalir();
+        const auto enDisco = [&] { QFile f(carpeta->filePath(s.sesion.actual()->ruta())); return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString(); };
+        VER(enDisco() == "uno dos tres");
+        m.acabar();
+        m.escribir("x");
+        s.sesion.actual()->guardar();
+        VER(enDisco() == "uno dxos tres");
+        m.acabar();
+        VER(s.texto() == "uno dxos tres");
+    }
+    { // Varios cursores.
+        s.nota("ab\nab\n");
+        s.en(2);
+        s.ay()->anadirCursor(1);
+        m.escribir("cd ");
+        VER(s.texto() == "abcd \nabcd \n" && s.ay()->cursores() == 2);
+        m.borrar();
+        m.borrar();
+        VER(s.texto() == "abc\nabc\n");
+        m.intro();
+        VER(s.texto() == "abc\n\nabc\n\n");
+        s.t(Qt::Key_Escape);
+    }
+    { // El dedo.
+        auto *aparato = QTest::createTouchDevice();
+        QString g;
+        for (int i = 0; i < 200; ++i)
+            g += QStringLiteral("línea %1 con palabras\n").arg(i);
+        s.nota(g);
+        auto *zona = s.ed()->parentItem()->parentItem();
+        const auto encoge = [&](bool si) { s.una()->setHeight(si ? 300 : 600); }; // sale el teclado
+        const auto punto = [&](int p) {
+            QRectF r;
+            QMetaObject::invokeMethod(s.ed(), "positionToRectangle", Q_RETURN_ARG(QRectF, r), Q_ARG(int, p));
+            return s.ed()->mapToScene(r.center()).toPoint();
+        };
+        const auto sinFoco = [&] { s.ed()->setFocus(false); encoge(false); QTest::qWait(20); };
+        QObject::connect(s.ed(), &QQuickItem::activeFocusChanged, s.ed(), [&] { if (s.ed()->hasActiveFocus()) encoge(true); });
+        s.en(0);
+        sinFoco();
+        zona->setProperty("contentY", 1500);
+        QTest::qWait(20);
+        const int p = int(g.indexOf("línea 80 ")) + 12;
+        QPoint a = punto(p);
+        VER(a.y() > 0 && a.y() < 600);
+        // Un toque: el cursor, donde se tocó, aunque salga el teclado entre medias. Y queda a la vista.
+        QTest::touchEvent(ventana, aparato).press(0, a);
+        QTest::qWait(30);
+        VER(zona->property("contentY").toDouble() == 1500);
+        QTest::touchEvent(ventana, aparato).release(0, a);
+        QTest::qWait(50);
+        VER(s.cursor() == p && s.ed()->hasActiveFocus() && !s.ay()->tocando());
+        VER(punto(p).y() > 0 && punto(p).y() < 300);
+        // Desplazar no abre el teclado ni mueve el cursor.
+        sinFoco();
+        const double antes = zona->property("contentY").toDouble();
+        QTest::touchEvent(ventana, aparato).press(0, QPoint(300, 500));
+        for (int y = 490; y > 200; y -= 20) {
+            QTest::touchEvent(ventana, aparato).move(0, QPoint(300, y));
+            QTest::qWait(8);
+        }
+        QTest::touchEvent(ventana, aparato).release(0, QPoint(300, 200));
+        QTest::qWait(1200);
+        VER(!s.ed()->hasActiveFocus() && s.cursor() == p && zona->property("contentY").toDouble() > antes + 100 && !s.ay()->tocando());
+        // Con una palabra a medias, tocar en otro sitio la termina y va allí.
+        s.nota("uno dos tres\n\nfin de todo");
+        encoge(false);
+        s.en(3);
+        m.escribir("abc");
+        a = punto(int(s.texto().indexOf("de todo")) + 1);
+        QTest::touchEvent(ventana, aparato).press(0, a);
+        QTest::qWait(10);
+        QTest::touchEvent(ventana, aparato).release(0, a);
+        QTest::qWait(30);
+        VER(s.texto() == "unoabc dos tres\n\nfin de todo" && s.con().contains(QStringLiteral("d\u2503e todo")));
+        // En la fila de guiones de una tabla no se escribe.
+        s.nota("| A | B |\n| --- | --- |\n| 1 | 2 |\n");
+        encoge(false);
+        a = punto(14);
+        QTest::touchEvent(ventana, aparato).press(0, a);
+        QTest::qWait(10);
+        QTest::touchEvent(ventana, aparato).release(0, a);
+        QTest::qWait(30);
+        VER(s.con().contains(QStringLiteral("| 1\u2503 | 2 |")));
+    }
+}
+
 int main(int argc, char *argv[])
 {
     vigilar();
@@ -162,6 +363,12 @@ int main(int argc, char *argv[])
     VER(QTest::qWaitForWindowActive(&v));
     Vistas s(&tema);
     ver = [&] { if (s.sesion.actual()->documento()) std::printf("%s\n", qPrintable(s.con())); };
+    if (Tema::tactil()) {
+        conElDedo(s);
+        std::printf("Con el dedo, Qt %s: %d comprobaciones, %d fallos\n", qVersion(), hechas, fallos);
+        s.raiz->setParentItem(nullptr);
+        return fallos ? 1 : 0;
+    }
     const QString T = "| Nombre | Nota |\n| ------ | ---- |\n| Ana    | 5    |\n| Luis   | 7    |\n";
 
     { // Se alinea al salir de la celda, no mientras se escribe; y se deshace de una vez.

@@ -4,7 +4,6 @@
 #include "texto.h"
 
 #include <QGuiApplication>
-#include <QInputMethod>
 #include <QRegularExpression>
 
 using RE = QRegularExpression;
@@ -44,7 +43,7 @@ void Ayudas::insertar(const QString &texto, int atras)
 {
     if (!m_doc || !m_nota || m_nota->soloLectura())
         return;
-    QGuiApplication::inputMethod()->commit();
+    soltarTeclado();
     tras();
     if (!m_otros.isEmpty() && !m_turnando) {
         porCursor([&] { insertar(texto, atras); });
@@ -57,7 +56,7 @@ void Ayudas::deshacer(bool rehacer)
 {
     if (!m_nota || m_nota->soloLectura())
         return;
-    QGuiApplication::inputMethod()->commit();
+    soltarTeclado();
     cerrarSugerencias();
     if (!m_otros.isEmpty()) { // cada cursor sigue en su sitio
         QTextCursor mio(principal());
@@ -77,7 +76,7 @@ void Ayudas::moverCursor(int paso)
 {
     if (!m_doc)
         return;
-    QGuiApplication::inputMethod()->commit();
+    soltarTeclado(false);
     QTextCursor c(m_doc);
     c.setPosition(cursor());
     c.movePosition(paso < 0 ? QTextCursor::PreviousCharacter : QTextCursor::NextCharacter);
@@ -114,7 +113,7 @@ bool Ayudas::formato(const QString &orden)
 {
     if (!editable())
         return false;
-    QGuiApplication::inputMethod()->commit();
+    soltarTeclado();
     tras();
     if (!m_otros.isEmpty() && !m_turnando) {
         static const QStringList enTexto{QStringLiteral("negrita"), QStringLiteral("cursiva"), QStringLiteral("tachado"), QStringLiteral("resaltar"), QStringLiteral("codigo"),
@@ -324,7 +323,7 @@ void Ayudas::mirarSugerencias(bool pedido)
     x.pedido = pedido || m_sugiriendo;
     const Sugerencias s = m_fuente->sugerencias(x, m_nota->ruta(), m_doc);
     const int desde = l.position() + s.desde;
-    if (s.lista.isEmpty() || s.desde > c || desde == m_callado) {
+    if (s.lista.isEmpty() || s.desde > c + a_medias.size() || desde == m_callado) {
         if (desde != m_callado && !s.lista.isEmpty())
             m_callado = -1;
         cerrarSugerencias();
@@ -340,7 +339,7 @@ void Ayudas::mirarSugerencias(bool pedido)
     m_sugiriendo = true;
     m_marcada = 0;
     QRectF r;
-    QMetaObject::invokeMethod(m_editor, "positionToRectangle", Q_RETURN_ARG(QRectF, r), Q_ARG(int, desde));
+    QMetaObject::invokeMethod(m_editor, "positionToRectangle", Q_RETURN_ARG(QRectF, r), Q_ARG(int, qMin(desde, cursor())));
     m_lugar = r;
     emit cambioSugerencias();
 }
@@ -363,7 +362,7 @@ void Ayudas::elegirSugerencia(int cual)
         s.texto.replace(s.texto.indexOf(QLatin1Char(']')), 1, QStringLiteral("]-"));
     const int desde = m_sugDesde;
     m_tecleado = false;
-    QGuiApplication::inputMethod()->commit(); // la palabra a medias pasa al texto
+    soltarTeclado(); // la palabra a medias pasa al texto
     m_tecleado = false;
     tras();
     cerrarSugerencias();
@@ -398,7 +397,7 @@ bool Ayudas::titulosDeMarcada()
             return false;
     if (escrito.trimmed().isEmpty())
         return false;
-    QGuiApplication::inputMethod()->commit();
+    soltarTeclado();
     tras();
     cerrarSugerencias();
     poner(desde, cursor(), s.texto + QLatin1Char('#'), 0);
