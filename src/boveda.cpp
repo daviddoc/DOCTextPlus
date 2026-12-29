@@ -507,7 +507,10 @@ void Boveda::ponerArbol()
 
 bool Boveda::esCarpeta(const QString &ruta) const
 {
-    return !ruta.isEmpty() && m_indice->numeroDe(ruta) < 0 && QFileInfo(m_raiz + QLatin1Char('/') + ruta).isDir();
+    // Solo de dentro de la bóveda: ni «..», ni «.», ni rutas enteras.
+    if (ruta.isEmpty() || ruta == QLatin1String(".") || ruta == QLatin1String("..") || ruta.startsWith(QLatin1String("../")) || QDir::isAbsolutePath(ruta) || QDir::cleanPath(ruta) != ruta)
+        return false;
+    return m_indice->numeroDe(ruta) < 0 && QFileInfo(m_raiz + QLatin1Char('/') + ruta).isDir();
 }
 
 QStringList Boveda::notasEn(const QString &ruta) const
@@ -655,6 +658,8 @@ QString Boveda::guardado(const QString &ruta)
 QString Boveda::mudar(const QString &ruta, const QString &escrita)
 {
     QString destino;
+    if (!m_indice || (m_indice->numeroDe(ruta) < 0 && !esCarpeta(ruta)))
+        return tr("Ya no está ahí.");
     if (const QString e = darDestino(ruta, escrita, &destino); !e.isEmpty())
         return e;
     if (const QString e = guardado(ruta); !e.isEmpty())
@@ -826,7 +831,7 @@ QString Boveda::borrar(const QString &ruta, bool paraSiempre)
         return tr("No hay nada que borrar.");
     const bool carpeta = esCarpeta(ruta);
     const QStringList notas = notasEn(ruta);
-    if (!carpeta && notas.isEmpty())
+    if (!carpeta && m_indice->numeroDe(ruta) < 0)
         return tr("Ya no existe.");
     // Una versión de cada nota en el historial antes que nada: la del disco y, si es distinta, la de la pantalla.
     for (const QString &n : notas) {

@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QThread>
 #include <QStorageInfo>
 #include <QStandardPaths>
 #include <QStringDecoder>
@@ -81,7 +82,7 @@ QByteArray codificar(const QString &texto, const Formato &formato)
     return (formato.bom ? Bom : QByteArray()) + s.toUtf8();
 }
 
-bool escribirSeguro(const QString &archivo, const QByteArray &datos, QString *error)
+static bool escribirUnaVez(const QString &archivo, const QByteArray &datos, QString *error)
 {
     const auto fallo = [&](const QString &m) {
         if (error)
@@ -105,6 +106,25 @@ bool escribirSeguro(const QString &archivo, const QByteArray &datos, QString *er
     if (!leido.open(QIODevice::ReadOnly) || leido.readAll() != datos)
         return fallo(tr("Lo guardado no coincide con lo que hay en el disco."));
     return true;
+}
+
+bool escribirSeguro(const QString &archivo, const QByteArray &datos, QString *error)
+{
+#ifdef Q_OS_WIN
+    // El antivirus o el buscador de Windows pueden tener el archivo cogido un instante: se insiste un poco,
+    // siempre que siga siendo el mismo.
+    const QFileInfo antes(archivo);
+    (void)antes.exists(), (void)antes.size(), (void)antes.lastModified(); // que lo mire ahora, no luego
+    for (int espera : {30, 60, 120, 240}) {
+        if (escribirUnaVez(archivo, datos, error))
+            return true;
+        QThread::msleep(espera);
+        const QFileInfo ahora(archivo);
+        if (ahora.exists() != antes.exists() || ahora.size() != antes.size() || ahora.lastModified() != antes.lastModified() || (antes.exists() && !ahora.isWritable()))
+            return false;
+    }
+#endif
+    return escribirUnaVez(archivo, datos, error);
 }
 
 bool crearArchivo(const QString &archivo, const QByteArray &datos, QString *error)

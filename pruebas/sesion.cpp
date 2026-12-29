@@ -490,7 +490,12 @@ int main(int argc, char *argv[])
         int cual = s.boveda.textoDeBorrada(0).endsWith("editada!") ? 0 : 1;
         VER(s.boveda.recuperarBorrada(cual).isEmpty() && ver(t.filePath("Z/Nueva/uno.md")).endsWith("editada!"));
         ESPERAR(s.boveda.notaDe("Z/Nueva/uno.md") >= 0);
-        VER(!s.boveda.borrar("").isEmpty() && !s.boveda.borrar("../").isEmpty() && QFile::exists(t.filePath("fuera.md")));
+        for (const QString &r : {QString(), QString("../"), QString(".."), QString("."), QString("./"), QString("Z/.."), QString("Z/../.."), QString("../x"), QString("/tmp"), t.path()})
+            for (bool siempre : {false, true}) {
+                const QString e = s.boveda.borrar(r, siempre);
+                VER(!e.isEmpty() && e != "sin papelera" && QFile::exists(t.filePath("fuera.md")));
+            }
+        VER( QFile::exists(t.filePath("fuera.md")));
         VER(ver(t.filePath(".doctext/x.md")) == "oculta");
     }
     { // Mover: a carpetas de nombre raro (sin crear otra), y deshacer dejando todo igual.
@@ -543,7 +548,7 @@ int main(int argc, char *argv[])
         // Crear dentro: la carpeta se respeta, el nombre nuevo se limpia y las mayúsculas no crean otra.
         VER(s.boveda.crear(r1 + "/nue|va").isEmpty() && QFile::exists(t.filePath(r1 + "/nue va.md")));
         ESPERAR(!vistas.isEmpty() && vistas.last() == r1 + "/nue va.md");
-        VER(s.boveda.crear("r/cuatro").isEmpty() && QFile::exists(t.filePath("R/cuatro.md")) && !QFileInfo::exists(t.filePath("r")));
+        VER(s.boveda.crear("r/cuatro").isEmpty() && QFile::exists(t.filePath("R/cuatro.md")) && !QDir(t.path()).entryList().contains("r"));
         ESPERAR(s.boveda.notaDe("R/cuatro.md") >= 0);
         VER(s.boveda.crearCarpeta(r2 + "/Sub").isEmpty() && QFileInfo(t.filePath(r2 + "/Sub")).isDir());
         ESPERAR(!vistas.isEmpty() && vistas.last() == r2 + "/Sub");

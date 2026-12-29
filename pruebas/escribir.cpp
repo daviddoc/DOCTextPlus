@@ -487,6 +487,8 @@ int main(int argc, char *argv[])
         pon("personas.md", "| Nombre |\n| --- |\n| Otra |\n"); // cambia fuera entre medias
         VER(!d->guardar(Datos::Personas, -1, {"Nueva"}).isEmpty() && d->personas().filas.size() == 1 && lee("personas.md").contains("Otra"));
         VER(d->guardar(Datos::Personas, -1, {"Nueva"}).isEmpty() && d->personas().filas.size() == 2);
+        if (const QString a = s.sesion.atascada(); !a.isEmpty())
+            std::printf("sin guardar %s: %s\n", qPrintable(a), qPrintable(s.sesion.documentos()->de(a)->error()));
         s.boveda.permitirEscribir(false);
         VER(!d->escribible() && !d->guardar(Datos::Personas, -1, {"No"}).isEmpty());
         s.boveda.permitirEscribir(true);
