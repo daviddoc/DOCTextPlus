@@ -1,0 +1,271 @@
+#include "externos.h"
+#include "texto.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QHash>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSettings>
+#include <QUrl>
+
+#ifdef Q_OS_ANDROID
+#include <QJniEnvironment>
+#include <QJniObject>
+#endif
+
+Externos::Puente Externos::puente;
+
+namespace {
+
+Externos *elUnico = nullptr;
+QHash<QString, bool> escribibles;
+QHash<QString, QString> vistos; // dirección → nombre
+
+QSettings ajustes()
+{
+    return QSettings(QStringLiteral("DOCTextPlus"), QStringLiteral("DOCTextPlus"));
+}
+
+#ifdef Q_OS_ANDROID
+constexpr const char *Clase = "es/doc/doctextplus/Actividad";
+
+QString falloJava()
+{
+    return QJniObject::callStaticObjectMethod(Clase, "fallo", "()Ljava/lang/String;").toString();
+}
+
+void avisar(JNIEnv *, jclass)
+{
+    if (elUnico)
+        QMetaObject::invokeMethod(elUnico, &Externos::recoger, Qt::QueuedConnection);
+}
+
+QJniObject aBytes(const QByteArray &datos)
+{
+    QJniEnvironment env;
+    const jbyteArray a = env->NewByteArray(jsize(datos.size()));
+    env->SetByteArrayRegion(a, 0, jsize(datos.size()), reinterpret_cast<const jbyte *>(datos.constData()));
+    return QJniObject::fromLocalRef(a);
+}
+
+bool leerJava(const QString &uri, QByteArray *datos)
+{
+    const QJniObject r = QJniObject::callStaticObjectMethod(Clase, "leer", "(Ljava/lang/String;)[B", QJniObject::fromString(uri).object<jstring>());
+    if (!r.isValid())
+        return false;
+    QJniEnvironment env;
+    const auto a = r.object<jbyteArray>();
+    datos->resize(env->GetArrayLength(a));
+    env->GetByteArrayRegion(a, 0, jsize(datos->size()), reinterpret_cast<jbyte *>(datos->data()));
+    return true;
+}
+
+bool escribirJava(const QString &uri, const QByteArray &datos, QString *error)
+{
+    const bool bien = QJniObject::callStaticMethod<jboolean>(Clase, "escribir", "(Ljava/lang/String;[B)Z",
+                                                             QJniObject::fromString(uri).object<jstring>(), aBytes(datos).object<jbyteArray>());
+    if (!bien && error)
+        *error = Externos::tr("No se puede escribir en el archivo original (%1).").arg(falloJava());
+    return bien;
+}
+#endif
+
+} // namespace
+
+bool esDireccion(const QString &ruta)
+{
+    return ruta.startsWith(QLatin1String("content://"));
+}
+
+bool esExterna(const QString &ruta)
+{
+    return esDireccion(ruta) || ruta.startsWith(QLatin1Char('/'))
+        || (ruta.size() > 2 && ruta[1] == QLatin1Char(':') && ruta[2] == QLatin1Char('/')); // C:/
+}
+
+Contenido leerCualquiera(const QString &archivo)
+{
+    if (!esDireccion(archivo))
+        return leerNota(archivo);
+    QByteArray datos;
+    if (Externos::puente.leer && Externos::puente.leer(archivo, &datos))
+        return contenidoDe(datos);
+    Contenido c;
+    c.existe = true; // que no se deje leer no quiere decir que no esté
+    return c;
+}
+
+bool escribirCualquiera(const QString &archivo, const QByteArray &datos, QString *error)
+{
+    if (!esDireccion(archivo))
+        return escribirSeguro(archivo, datos, error);
+    if (!Externos::puente.escribir || !Externos::puente.escribir(archivo, datos, error))
+        return false;
+    // La otra app puede decir que sí y no haberlo guardado bien.
+    QByteArray leido;
+    if (Externos::puente.leer(archivo, &leido) && leido == datos)
+        return true;
+    if (error)
+        *error = Externos::tr("Lo guardado no coincide con lo que hay en el archivo original.");
+    return false;
+}
+
+Externos::Externos(QObject *padre)
+    : QObject(padre)
+{
+    elUnico = this;
+#ifdef Q_OS_ANDROID
+    puente = {leerJava, escribirJava};
+    QJniEnvironment env;
+    env.registerNativeMethods(Clase, {{"avisar", "()V", reinterpret_cast<void *>(avisar)}});
+#endif
+}
+
+Externos::~Externos()
+{
+    if (elUnico == this)
+        elUnico = nullptr;
+}
+
+bool Externos::android()
+{
+#ifdef Q_OS_ANDROID
+    return true;
+#else
+    return false;
+#endif
+}
+
+void Externos::apuntar(const QString &ruta, const QString &nombre, bool escribe)
+{
+    escribibles.insert(ruta, escribe);
+    if (!esDireccion(ruta) || nombre.isEmpty())
+        return;
+    vistos.insert(ruta, nombre);
+    // Las últimas: hacen falta otro día si queda algo sin guardar.
+    QSettings a = ajustes();
+    QStringList l = a.value(QStringLiteral("externos/nombres")).toStringList();
+    const QString fila = ruta + QLatin1Char('\n') + nombre;
+    l.removeAll(fila);
+    l.prepend(fila);
+    a.setValue(QStringLiteral("externos/nombres"), l.mid(0, 60));
+}
+
+QString Externos::nombre(const QString &ruta)
+{
+    if (!esDireccion(ruta))
+        return ruta.mid(ruta.lastIndexOf(QLatin1Char('/')) + 1);
+    if (const auto it = vistos.constFind(ruta); it != vistos.cend())
+        return *it;
+    const QStringList l = ajustes().value(QStringLiteral("externos/nombres")).toStringList();
+    for (const QString &f : l)
+        if (f.section(QLatin1Char('\n'), 0, 0) == ruta)
+            return *vistos.insert(ruta, f.section(QLatin1Char('\n'), 1));
+    const QString fin = QUrl::fromPercentEncoding(ruta.toUtf8());
+    return fin.mid(fin.lastIndexOf(QLatin1Char('/')) + 1);
+}
+
+bool Externos::escribible(const QString &ruta)
+{
+    return esDireccion(ruta) ? escribibles.value(ruta, false) : QFileInfo(ruta).isWritable();
+}
+
+QString Externos::rutaReal(const QString &direccion)
+{
+    // DOCFiles+ pone la ruta en la dirección; el selector de Android, el disco y la ruta.
+    static const QString docfiles = QStringLiteral("content://es.doc.docfilesplus.work/storage/");
+    static const QString android = QStringLiteral("content://com.android.externalstorage.documents/document/");
+    if (direccion.startsWith(docfiles))
+        return QStringLiteral("/storage/") + QUrl::fromPercentEncoding(direccion.mid(docfiles.size()).toUtf8());
+    if (direccion.startsWith(android)) {
+        const QString id = QUrl::fromPercentEncoding(direccion.mid(android.size()).toUtf8());
+        const QString disco = id.section(QLatin1Char(':'), 0, 0), resto = id.section(QLatin1Char(':'), 1);
+        return (disco == QLatin1String("primary") ? QStringLiteral("/storage/emulated/0/") : QStringLiteral("/storage/%1/").arg(disco)) + resto;
+    }
+    return {};
+}
+
+QString Externos::titulo(const QString &ruta) const
+{
+    return nombreDeNota(esExterna(ruta) ? nombre(ruta) : ruta);
+}
+
+void Externos::recoger()
+{
+#ifdef Q_OS_ANDROID
+    for (;;) {
+        const QString s = QJniObject::callStaticObjectMethod(Clase, "tomar", "()Ljava/lang/String;").toString();
+        if (s.isEmpty())
+            return;
+        const QJsonObject o = QJsonDocument::fromJson(s.toUtf8()).object();
+        const QString tipo = o.value(QStringLiteral("tipo")).toString(), ruta = o.value(QStringLiteral("ruta")).toString();
+        if (const QString e = o.value(QStringLiteral("error")).toString(); !e.isEmpty()) {
+            emit fallo(e);
+        } else if (tipo == QLatin1String("permiso")) {
+            emit permiso(o.value(QStringLiteral("vale")).toBool());
+        } else if (tipo == QLatin1String("carpeta")) {
+            emit carpeta(ruta);
+        } else {
+            apuntar(ruta, o.value(QStringLiteral("nombre")).toString(), o.value(QStringLiteral("escribe")).toBool());
+            if (tipo == QLatin1String("guardada"))
+                emit guardada(ruta);
+            else
+                emit abierta(ruta);
+        }
+    }
+#endif
+}
+
+bool Externos::hayDocfiles() const
+{
+#ifdef Q_OS_ANDROID
+    return QJniObject::callStaticMethod<jboolean>(Clase, "hayDocfiles", "()Z");
+#else
+    return false;
+#endif
+}
+
+void Externos::elegirArchivo(int con)
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>(Clase, "elegirArchivo", "(I)V", jint(con));
+#else
+    Q_UNUSED(con)
+#endif
+}
+
+void Externos::elegirCarpeta()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>(Clase, "elegirCarpeta", "()V");
+#endif
+}
+
+bool Externos::tienePermiso() const
+{
+#ifdef Q_OS_ANDROID
+    return QJniObject::callStaticMethod<jboolean>(Clase, "tienePermiso", "()Z");
+#else
+    return true;
+#endif
+}
+
+void Externos::pedirPermiso()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>(Clase, "pedirPermiso", "()V");
+#endif
+}
+
+void Externos::guardarComo(const QString &nombre, const QString &texto)
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>(Clase, "guardarComo", "(Ljava/lang/String;[B)V",
+                                       QJniObject::fromString(nombre).object<jstring>(), aBytes(texto.toUtf8()).object<jbyteArray>());
+#else
+    Q_UNUSED(nombre)
+    Q_UNUSED(texto)
+#endif
+}

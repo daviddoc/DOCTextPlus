@@ -1,4 +1,5 @@
 #include "boveda.h"
+#include "externos.h"
 #include "numeros.h"
 #include "preferencias.h"
 #include "selector.h"
@@ -27,6 +28,7 @@ int main(int argc, char *argv[])
     Tema tema;
     Sesion sesion;
     Boveda boveda(&sesion);
+    Externos externos;
     Selector selector;
     Teclas teclas;
     Preferencias prefs;
@@ -38,6 +40,7 @@ int main(int argc, char *argv[])
     motor.setInitialProperties({{QStringLiteral("boveda"), QVariant::fromValue(&boveda)},
                                 {QStringLiteral("sesion"), QVariant::fromValue(&sesion)},
                                 {QStringLiteral("selector"), QVariant::fromValue(&selector)},
+                                {QStringLiteral("externos"), QVariant::fromValue(&externos)},
                                 {QStringLiteral("teclas"), QVariant::fromValue(&teclas)}});
     motor.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
     if (motor.rootObjects().isEmpty())
@@ -45,6 +48,14 @@ int main(int argc, char *argv[])
 
     // DOCText Plus [carpeta]
     boveda.abrirInicial(QGuiApplication::arguments().value(1));
+
+    externos.recoger(); // lo que otra app haya pedido abrir mientras arrancaba
+#ifdef Q_OS_ANDROID
+    QObject::connect(&app, &QGuiApplication::applicationStateChanged, &sesion, [&](Qt::ApplicationState e) {
+        if (e != Qt::ApplicationActive)
+            sesion.alSalir();
+    });
+#endif
 
     return QGuiApplication::exec();
 }

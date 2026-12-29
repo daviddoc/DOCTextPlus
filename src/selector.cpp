@@ -12,12 +12,13 @@ static const QString Servicio = QStringLiteral("org.freedesktop.portal.Desktop")
 static const QString Peticion = QStringLiteral("org.freedesktop.portal.Request");
 #endif
 
-void Selector::pedirCarpeta(const QString &titulo)
+void Selector::pedir(const QString &titulo, bool carpeta)
 {
+    m_carpeta = carpeta;
 #ifdef CON_PORTAL
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
-        emit sinPortal();
+        emit sinPortal(m_carpeta);
         return;
     }
     if (!m_peticion.isEmpty())
@@ -31,14 +32,14 @@ void Selector::pedirCarpeta(const QString &titulo)
     QDBusMessage m = QDBusMessage::createMethodCall(Servicio, QStringLiteral("/org/freedesktop/portal/desktop"),
                                                     QStringLiteral("org.freedesktop.portal.FileChooser"), QStringLiteral("OpenFile"));
     m << QString() << titulo
-      << QVariantMap{{QStringLiteral("handle_token"), testigo}, {QStringLiteral("directory"), true},
+      << QVariantMap{{QStringLiteral("handle_token"), testigo}, {QStringLiteral("directory"), carpeta},
                      {QStringLiteral("modal"), true}, {QStringLiteral("multiple"), false}};
     auto *espera = new QDBusPendingCallWatcher(bus.asyncCall(m), this);
     connect(espera, &QDBusPendingCallWatcher::finished, this, [this, espera] {
         const QDBusPendingReply<QDBusObjectPath> r = *espera;
         espera->deleteLater();
         if (r.isError())
-            emit sinPortal();
+            emit sinPortal(m_carpeta);
         else if (const QString ruta = r.value().path(); ruta != m_peticion) { // portales antiguos
             QDBusConnection::sessionBus().connect(Servicio, ruta, Peticion, QStringLiteral("Response"), this, SLOT(respuesta(uint, QVariantMap)));
             m_peticion = ruta;
@@ -46,7 +47,7 @@ void Selector::pedirCarpeta(const QString &titulo)
     });
 #else
     Q_UNUSED(titulo)
-    emit sinPortal();
+    emit sinPortal(m_carpeta);
 #endif
 }
 
@@ -55,6 +56,10 @@ void Selector::respuesta(uint codigo, const QVariantMap &datos)
     if (codigo != 0)
         return; // cancelado
     const QStringList uris = datos.value(QStringLiteral("uris")).toStringList();
-    if (!uris.isEmpty())
+    if (uris.isEmpty())
+        return;
+    if (m_carpeta)
         emit elegida(QUrl(uris.first()));
+    else
+        emit elegidoArchivo(QUrl(uris.first()));
 }

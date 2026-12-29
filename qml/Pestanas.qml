@@ -77,6 +77,7 @@ ListView {
         required property bool sinGuardar
         required property bool problema
         required property bool activa
+        required property bool externa
 
         width: Math.max(96, Math.min(210, nombre.implicitWidth + 48))
         height: barra.height
@@ -92,10 +93,11 @@ ListView {
         Text {
             id: nombre
             anchors { left: parent.left; leftMargin: 12; right: cierre.left; rightMargin: 4; verticalCenter: parent.verticalCenter; verticalCenterOffset: 2 }
-            text: pestana.titulo
+            text: (pestana.externa ? "↗ " : "") + pestana.titulo
             textFormat: Text.PlainText
             elide: Text.ElideRight
             font.pixelSize: 14
+            font.italic: pestana.externa
             color: pestana.problema ? tema.negativo : (pestana.activa && !barra.apagada) || raton.containsMouse ? tema.texto : tema.tenue
         }
         MouseArea {
@@ -143,7 +145,7 @@ ListView {
             }
             ToolTip.visible: containsMouse && !pressed && barra.cogida < 0
             ToolTip.delay: 800
-            ToolTip.text: pestana.ruta
+            ToolTip.text: pestana.ruta.startsWith("content://") ? "Archivo de otra app" : pestana.ruta
         }
         Rectangle {
             id: cierre

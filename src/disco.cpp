@@ -51,10 +51,14 @@ Contenido leerNota(const QString &archivo)
     c.existe = f.exists();
     if (!c.existe || !f.open(QIODevice::ReadOnly))
         return c;
-    QByteArray datos = f.readAll();
-    c.legible = f.error() == QFileDevice::NoError;
-    if (!c.legible)
-        return c;
+    const QByteArray datos = f.readAll();
+    return f.error() == QFileDevice::NoError ? contenidoDe(datos) : c;
+}
+
+Contenido contenidoDe(QByteArray datos)
+{
+    Contenido c;
+    c.existe = c.legible = true;
     c.huella = huellaDe(datos);
     if (datos.startsWith(Bom)) {
         c.formato.bom = true;

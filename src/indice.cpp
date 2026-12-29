@@ -243,6 +243,11 @@ QString sinCodigo(const QString &texto)
     return s;
 }
 
+void analizarNota(const QString &texto, Nota &nota, QStringList &etiquetas)
+{
+    analizar(texto, nota, etiquetas);
+}
+
 std::shared_ptr<const Indice> Indice::construir(const QString &raiz, const std::atomic_bool &cancelar,
                                                 const Avance &avance, std::shared_ptr<const Indice> anterior)
 {

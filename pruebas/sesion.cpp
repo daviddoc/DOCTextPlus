@@ -1,5 +1,6 @@
 // Pruebas de una sesión entera con un editor de verdad: guardar, cambios desde fuera, conflictos y operaciones.
 #include "boveda.h"
+#include "externos.h"
 #include "texto.h"
 
 #include <QDir>
@@ -658,6 +659,102 @@ int main(int argc, char *argv[])
         s.escribir("!");
         VER(s.boveda.mudar("Sin.md", "Car/Sin").contains("sin guardar") && s.boveda.mudar("Car", "Coche").isEmpty());
         s.sesion.ponerAutomatico(true);
+    }
+    { // Archivos de fuera, con otra app de Android de mentira.
+        QTemporaryDir t, u;
+        poner(t.filePath("Meta.md"), "m");
+        const QString b = QFileInfo(t.path()).absoluteFilePath();
+        QHash<QString, QByteArray> nube;
+        int escrituras = 0;
+        bool lee = true, escribe = true, corta = false;
+        Externos externos;
+        Externos::puente = {[&](const QString &r, QByteArray *d) { if (!lee || !nube.contains(r)) return false; *d = nube.value(r); return true; },
+                            [&](const QString &r, const QByteArray &d, QString *e) {
+                                ++escrituras;
+                                if (!escribe) { *e = "no"; return false; }
+                                nube[r] = corta ? d.left(3) : d;
+                                return true; }};
+        const QString uno = "content://otra.app/1", dos = "content://otra.app/2", tres = "content://otra.app/3";
+        nube = {{uno, "# Uno\r\n[[Meta]] #t\r\n"}, {dos, "a;b\n"}, {tres, QByteArray("PK\0\1", 4)}};
+        Externos::apuntar(uno, "Uno.md", true);
+        Externos::apuntar(dos, "dos.csv", true);
+        Externos::apuntar(tres, "cosa.zip", true);
+        {
+            Caso s(b);
+            VER(s.boveda.abrirExterna(uno).isEmpty() && s.ed().externa() && s.ed().titulo() == "Uno" && !s.ed().soloLectura());
+            VER(s.boveda.abrirExterna(tres).contains("no es un archivo de texto") && !s.boveda.abrirExterna("content://otra.app/9").isEmpty() && s.sesion.cuantas() == 1);
+            ESPERAR(s.boveda.seccionesDe(uno, 1).size() == 1);
+            s.escribir("mas");
+            VER(s.ed().estado() == "Se guardará al salir");
+            QTest::qWait(1300);
+            VER(escrituras == 0 && s.ed().sinGuardar()); // escribir no sube nada
+            s.sesion.alSalir();
+            VER(escrituras == 1 && nube[uno] == "# Uno\r\n[[Meta]] #t\r\nmas" && !s.ed().sinGuardar());
+            s.sesion.alSalir();
+            VER(escrituras == 1);
+            // Otra pestaña; volver a abrirla no la repite.
+            VER(s.boveda.abrirExterna(dos).isEmpty() && s.sesion.cuantas() == 2 && s.ed().titulo() == "dos.csv");
+            VER(s.boveda.abrirExterna(uno).isEmpty() && s.sesion.cuantas() == 2 && s.ed().ruta() == uno);
+            // Cambió por otro lado: no se pisa.
+            s.escribir("X");
+            nube[uno] = "otra cosa";
+            s.sesion.alSalir();
+            VER(nube[uno] == "otra cosa" && s.ed().conflicto());
+            VER(s.ed().quedarseLaMia() && nube[uno].endsWith("masX"));
+            // No deja escribir: el texto queda a salvo, y al poder, se escribe.
+            escribe = false;
+            s.escribir("Y");
+            VER(!s.ed().guardar() && !s.ed().error().isEmpty() && s.ed().sinGuardar());
+            escribe = true;
+            corta = true; // dice que sí, pero guarda a medias
+            VER(!s.ed().guardar() && s.ed().sinGuardar() && !s.ed().conflicto());
+            corta = false;
+            VER(s.ed().guardar() && nube[uno].endsWith("masXY"));
+            // Cambiar de bóveda no cierra lo de fuera.
+            poner(u.filePath("Meta.md"), "otra");
+            s.boveda.abrir(u.path());
+            ESPERAR(s.boveda.ruta() == QFileInfo(u.path()).absoluteFilePath() && s.boveda.estado() == "lista");
+            VER(s.sesion.cuantas() == 2 && s.ed().ruta() == uno && s.ed().texto().endsWith("masXY"));
+            // Se cierra de golpe con algo sin guardar, y ya no se puede leer.
+            s.escribir("Z");
+            lee = false;
+            s.sesion.alSalir();
+        }
+        {
+            Sesion sesion;
+            Boveda boveda(&sesion);
+            boveda.abrirSinBoveda();
+            VER(boveda.suelta() && boveda.estado() == "lista" && boveda.pendientes() == QStringList(uno) && externos.titulo(uno) == "Uno");
+        }
+        {
+            Caso s(b);
+            VER(s.boveda.pendientes().contains(uno));
+            s.abrir(uno);
+            VER(s.ed().texto().endsWith("masXYZ") && s.ed().borradaFuera() && !s.ed().guardar() && !s.boveda.pendientes().contains(uno));
+            s.ed().descartar();
+            VER(s.sesion.cerrar(0));
+        }
+        lee = true;
+        {
+            // Un archivo del disco: se guarda solo, y si es de la bóveda se abre como nota suya.
+            QTemporaryDir f;
+            poner(f.filePath("x.txt"), "x");
+            Caso s(b);
+            VER(s.boveda.abrirExterna(f.filePath("x.txt")).isEmpty() && s.ed().titulo() == "x.txt");
+            s.escribir("1");
+            ESPERAR(ver(f.filePath("x.txt")) == "x1");
+            VER(s.boveda.abrirExterna(b + "/Meta.md").isEmpty() && s.ed().ruta() == "Meta.md" && !s.ed().externa());
+            VER(s.boveda.guardarEnBoveda("x.txt", "copia").isEmpty() && ver(b + "/x.md") == "copia" && s.boveda.guardarEnBoveda("Meta.md", "2").isEmpty() && ver(b + "/Meta 2.md") == "2");
+            s.sesion.irA(f.filePath("x.txt"));
+            QFile::remove(f.filePath("x.txt"));
+            s.boveda.refrescar();
+            VER(s.ed().borradaFuera());
+            s.ed().descartar();
+        }
+        VER(Externos::rutaReal("content://es.doc.docfilesplus.work/storage/emulated/0/Notas/a%20b.md") == "/storage/emulated/0/Notas/a b.md");
+        VER(Externos::rutaReal("content://com.android.externalstorage.documents/document/primary%3ANotas%2Fa.md") == "/storage/emulated/0/Notas/a.md");
+        VER(Externos::rutaReal(uno).isEmpty() && esExterna("/a/b.md") && esExterna("C:/a.md") && !esExterna("a/b.md") && !esExterna("a:b.md"));
+        Externos::puente = {};
     }
     { // Teclado en el árbol: vecina al borrar y búsqueda por palabras.
         Arbol a;

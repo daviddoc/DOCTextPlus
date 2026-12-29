@@ -9,13 +9,14 @@ ApplicationWindow {
     required property var sesion
     required property var selector
     required property var teclas
+    required property var externos
     readonly property var nota: sesion.actual
     property bool eligiendo: false
     property bool saliendo: false
     property bool avisoLectura: true
     property var pendiente: null // lo que se iba a hacer cuando hubo que preguntar
     readonly property bool ancha: width >= 720
-    readonly property bool hayBoveda: boveda.estado === "lista"
+    readonly property bool hayBoveda: boveda.estado === "lista" || boveda.suelta // o sin ella, pero listo para archivos sueltos
     readonly property bool abierta: nota.ruta !== ""
 
     width: 1280
@@ -162,6 +163,22 @@ ApplicationWindow {
         if (saliendo)
             return
         cierre.accepted = false
+        // En Android, esto es el botón Atrás: primero deshace el camino, y al final sale.
+        if (externos.android) {
+            if (cajon.opened || cajonDerecho.opened) {
+                cajon.close()
+                cajonDerecho.close()
+                return
+            }
+            if (eligiendo && hayBoveda) {
+                eligiendo = false
+                return
+            }
+            if (sesion.puedeAtras) {
+                sesion.navegar(-1)
+                return
+            }
+        }
         dejarYLuego([], () => {
             sesion.apuntar()
             saliendo = true
@@ -194,10 +211,73 @@ ApplicationWindow {
         function onAparte(titulo) { ventana.fallo("«" + titulo + "» no se ha podido guardar: sigue abierta en su pestaña.") }
         function onCambioActual() { if (!panel.arbol.activeFocus) ventana.enfocar() }
     }
+    // ---------- Archivos de fuera de la bóveda ----------
+
+    function abrirExterna(ruta: string) {
+        if (!hayBoveda)
+            boveda.abrirSinBoveda()
+        eligiendo = false
+        cajon.close()
+        const e = boveda.abrirExterna(ruta)
+        fallo(e)
+        if (e === "") {
+            enfocar()
+            if (nota.conflicto)
+                decidir()
+        }
+    }
+    function pedirArchivo() {
+        cajon.close()
+        if (!externos.android) {
+            selector.pedirArchivo("Abrir un archivo")
+            return
+        }
+        const con = externos.hayDocfiles() ? prefs.valor("selector", 0) : 1
+        if (con === 0)
+            dlgSelector.open()
+        else
+            externos.elegirArchivo(con)
+    }
+    function pedirBoveda() {
+        cajon.close()
+        if (!externos.android)
+            eligiendo = true
+        else if (externos.tienePermiso())
+            externos.elegirCarpeta()
+        else
+            dlgPermisoArchivos.open()
+    }
+    property string guardandoComo: "" // la nota que se está guardando en otro sitio
+    function guardarComo() {
+        guardandoComo = nota.ruta
+        externos.guardarComo(nota.nombre, nota.texto())
+    }
+    Connections {
+        target: ventana.externos
+        function onAbierta(ruta) { ventana.abrirExterna(ruta) }
+        function onFallo(texto) { ventana.fallo(texto) }
+        function onPermiso(vale) { if (vale) ventana.externos.elegirCarpeta(); else ventana.fallo("Sin ese permiso no se puede tener la bóveda en una carpeta. Los archivos sueltos sí se pueden abrir.") }
+        function onCarpeta(ruta) { ventana.dejarYLuego([], () => ventana.boveda.abrir(ruta)) }
+        function onGuardada(ruta) {
+            // Lo escrito ya está en el archivo nuevo: se sigue con él.
+            const s = ventana.sesion, de = ventana.guardandoComo
+            ventana.guardandoComo = ""
+            if (de !== "" && de !== ruta) {
+                s.irA(de)
+                if (ventana.nota.ruta === de) {
+                    ventana.nota.descartar()
+                    s.cerrar(s.activa)
+                }
+            }
+            ventana.abrirExterna(ruta)
+            ventana.avisar("Guardado como «" + ventana.nota.nombre + "»")
+        }
+    }
     Connections {
         target: ventana.selector
+        function onElegidoArchivo(archivo) { ventana.abrirExterna(ventana.rutaDeUrl(archivo)) }
         function onElegida(carpeta) { ventana.dejarYLuego([], () => ventana.boveda.abrirUrl(carpeta)) }
-        function onSinPortal() { selectorQt.mostrar() }
+        function onSinPortal(carpeta) { if (carpeta) selectorQt.mostrar(); else archivoQt.mostrar() }
     }
 
     Comandos {
@@ -207,9 +287,10 @@ ApplicationWindow {
             const b = ventana.boveda, s = ventana.sesion
             const hay = () => ventana.hayBoveda, abierta = () => ventana.abierta
             const escribe = () => ventana.hayBoveda && b.escribible
-            const editable = () => escribe() && ventana.abierta && !ventana.nota.soloLectura
+            const editable = () => escribe() && ventana.abierta && !ventana.nota.soloLectura && !ventana.nota.externa
             return [
                 { id: "abrir-rapido", nombre: "Abrir una nota", atajo: "Ctrl+O", cuando: hay, hacer: () => rapida.open() },
+                { id: "abrir-archivo", nombre: "Abrir un archivo de fuera de la bóveda", atajo: "Ctrl+Shift+O", hacer: () => ventana.pedirArchivo() },
                 { id: "paleta", nombre: "Paleta de comandos", atajo: "Ctrl+P", hacer: () => paleta.open() },
                 { id: "buscar-global", nombre: "Buscar en todas las notas", atajo: "Ctrl+Shift+F", cuando: hay, hacer: () => ventana.buscar() },
                 { id: "mostrar-archivos", nombre: "Ir al árbol de notas", atajo: "Ctrl+Shift+E", cuando: hay, hacer: () => { ventana.panelVisto = true; if (!ventana.ancha) cajon.open(); panel.irANotas() } },
@@ -226,7 +307,7 @@ ApplicationWindow {
                 { id: "deshacer-mudanza", nombre: "Deshacer el último cambio de nombre o de carpeta", cuando: () => escribe() && b.puedeDeshacer, hacer: () => ventana.deshacerMudanza() },
                 { id: "ajuste-linea", nombre: "Partir o no las líneas largas", atajo: "Alt+Z", hacer: () => ventana.ponerAjuste(!ventana.ajustar) },
                 { id: "numeros-linea", nombre: "Mostrar u ocultar los números de línea", hacer: () => ventana.ponerNumeros(!ventana.numerar) },
-                { id: "eliminar", nombre: "Borrar la nota", cuando: () => escribe() && ventana.abierta, hacer: () => dlgBorrar.pedir(ventana.nota.ruta) },
+                { id: "eliminar", nombre: "Borrar la nota", cuando: () => escribe() && ventana.abierta && !ventana.nota.externa, hacer: () => dlgBorrar.pedir(ventana.nota.ruta) },
                 { id: "historial-nota", nombre: "Versiones anteriores de la nota", cuando: () => ventana.abierta && !b.esEjemplo, hacer: () => dlgVersiones.open() },
                 { id: "notas-borradas", nombre: "Recuperar una nota borrada", cuando: () => ventana.hayBoveda && !b.esEjemplo, hacer: () => dlgBorradas.open() },
                 { id: "abrir-enlace", nombre: "Abrir el enlace que hay bajo el cursor", atajo: "Alt+Return", cuando: abierta, hacer: () => ventana.seguirEnlace(ventana.editor.cursorPosition, false) },
@@ -246,7 +327,7 @@ ApplicationWindow {
                 { id: "mover-pestana-panel", nombre: "Mover la pestaña al panel siguiente", atajo: "Ctrl+Alt+M", cuando: () => ventana.abierta && ventana.ancha, hacer: () => s.llevarAlSiguiente() },
                 { id: "cerrar-panel", nombre: "Cerrar este panel", cuando: () => s.grupos.cuantos > 1, hacer: () => ventana.cerrarPestanas(ventana.todasMenos(-1)) },
                 { id: "juntar-paneles", nombre: "Juntar todos los paneles", cuando: () => s.grupos.cuantos > 1, hacer: () => s.juntar() },
-                { id: "cambiar-boveda", nombre: "Cambiar de bóveda", atajo: "Ctrl+Alt+O", cuando: hay, hacer: () => { cajon.close(); ventana.eligiendo = true } },
+                { id: "cambiar-boveda", nombre: "Cambiar de bóveda", atajo: "Ctrl+Alt+O", cuando: hay, hacer: () => ventana.pedirBoveda() },
                 { id: "recargar", nombre: "Volver a mirar los archivos de la bóveda", cuando: hay, hacer: () => b.refrescar() },
                 { id: "ajustes", nombre: "Ajustes", atajo: "Ctrl+,", hacer: () => dlgAjustes.open() },
                 { id: "tema", nombre: "Cambiar entre tema claro y oscuro", hacer: () => tema.claro = !tema.claro },
@@ -370,7 +451,8 @@ ApplicationWindow {
         rutaActual: ventana.nota.ruta
         menuAbierto: menuBoveda.visible
         onAbrirNota: (n, linea) => ventana.abrirNota(n, linea, false)
-        onAbrirRapida: rapida.open()
+        onAbrirArchivo: ventana.pedirArchivo()
+        onElegirBoveda: ventana.pedirBoveda()
         onPaletaPedida: paleta.open()
         onSalir: ventana.enfocar()
         onMenuBoveda: menuBoveda.popup(panel, 8, tema.tactil ? 54 : 42)
@@ -398,6 +480,7 @@ ApplicationWindow {
         boveda: ventana.boveda
         onAbrirNota: (n, linea) => { cajonDerecho.close(); ventana.abrirNota(n, linea, false) }
         onSalir: { cajonDerecho.close(); ventana.enfocar() }
+        onIrALinea: linea => { cajonDerecho.close(); if (ventana.vista) ventana.vista.irALinea(linea); ventana.enfocar() }
         onBuscarEtiqueta: etiqueta => { cajonDerecho.close(); ventana.panelVisto = true; if (!ventana.ancha) cajon.open(); panel.irABuscar(etiqueta) }
     }
     onCabeDerechaChanged: if (cabeDerecha) cajonDerecho.close()
@@ -420,7 +503,7 @@ ApplicationWindow {
         Franja {
             visible: ventana.nota.conflicto || ventana.nota.borradaFuera
             grave: true
-            texto: ventana.nota.borradaFuera ? "Esta nota se ha borrado o movido fuera del programa."
+            texto: ventana.nota.borradaFuera && ventana.nota.direccion ? "Lo que escribiste está a salvo, pero Android ya no deja abrir el archivo original." : ventana.nota.borradaFuera ? "Esta nota se ha borrado o movido fuera del programa."
                                              : "Esta nota tiene cambios aquí y otros distintos en el disco. No se guarda hasta que elijas."
             accion: "Resolver"
             onPulsada: ventana.decidir()
@@ -442,13 +525,13 @@ ApplicationWindow {
         Franja {
             visible: ventana.boveda.pendientes.length > 0
             texto: ventana.boveda.pendientes.length === 1
-                ? "Quedó texto sin guardar en «" + ventana.boveda.pendientes[0] + "»."
-                : "Quedó texto sin guardar en " + ventana.boveda.pendientes.length + " notas. La primera: «" + ventana.boveda.pendientes[0] + "»."
+                ? "Quedó texto sin guardar en «" + ventana.externos.titulo(ventana.boveda.pendientes[0]) + "»."
+                : "Quedó texto sin guardar en " + ventana.boveda.pendientes.length + " notas. La primera: «" + ventana.externos.titulo(ventana.boveda.pendientes[0]) + "»."
             accion: "Ver"
             onPulsada: ventana.abrirRuta(ventana.boveda.pendientes[0], ventana.sesion.cuantas > 0, true)
         }
         Franja {
-            visible: ventana.avisoLectura && !ventana.boveda.escribible && !ventana.boveda.esEjemplo
+            visible: ventana.avisoLectura && !ventana.boveda.escribible && !ventana.boveda.esEjemplo && !ventana.boveda.suelta
             texto: "Bóveda abierta en solo lectura."
             accion: "Permitir guardar…"
             otra: "Ocultar"
@@ -488,13 +571,13 @@ ApplicationWindow {
         id: pie
         anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; bottom: parent.bottom }
         visible: ventana.hayBoveda && ventana.abierta
-        height: visible ? 26 : 0
+        height: visible ? (tema.tactil ? 34 : 26) : 0
         color: tema.ventana
         Rectangle { width: parent.width; height: 1; color: tema.borde; opacity: 0.6 }
         Text {
             anchors { left: parent.left; leftMargin: 12; right: cuentas.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
             visible: ventana.ancha
-            text: ventana.nota.ruta.slice(ventana.nota.ruta.lastIndexOf("/") + 1)
+            text: ventana.nota.nombre
             textFormat: Text.PlainText
             elide: Text.ElideRight
             font.pixelSize: 12
@@ -527,6 +610,12 @@ ApplicationWindow {
             font.pixelSize: 12
             color: tema.tenue
         }
+        MouseArea { // tocar el estado guarda ya
+            anchors { left: luz.left; leftMargin: -8; right: parent.right; top: parent.top; bottom: parent.bottom }
+            enabled: ventana.nota.sinGuardar
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: if (!ventana.nota.guardar()) ventana.decidir()
+        }
     }
 
     // ---------- Menús ----------
@@ -539,7 +628,7 @@ ApplicationWindow {
         id: menuBoveda
         tope: ventana.width
         Opcion { text: ventana.boveda.resumen; enabled: false }
-        Opcion { text: "Cambiar de bóveda…"; atajo: ventana.teclasDe("cambiar-boveda"); onTriggered: { cajon.close(); ventana.eligiendo = true } }
+        Opcion { text: "Cambiar de bóveda…"; atajo: ventana.teclasDe("cambiar-boveda"); onTriggered: ventana.pedirBoveda() }
         Opcion { text: "Volver a mirar los archivos"; onTriggered: ventana.boveda.refrescar() }
         Opcion { text: "Plegar todas las carpetas"; onTriggered: ventana.boveda.arbol.plegarTodo() }
         Opcion { text: "Recuperar una nota borrada…"; enabled: !ventana.boveda.esEjemplo; onTriggered: dlgBorradas.open() }
@@ -548,17 +637,21 @@ ApplicationWindow {
     Menus {
         id: menuNota
         tope: ventana.width
+        Opcion { text: "Guardar"; atajo: ventana.teclasDe("guardar"); enabled: ventana.nota.sinGuardar; onTriggered: if (!ventana.nota.guardar()) ventana.decidir() }
+        Opcion { text: "Guardar como…"; visible: ventana.externos.android; enabled: ventana.abierta; onTriggered: ventana.guardarComo() }
+        Opcion { text: "Guardar una copia en la bóveda"; visible: ventana.nota.externa; enabled: ventana.boveda.escribible; onTriggered: ventana.fallo(ventana.boveda.guardarEnBoveda(ventana.nota.nombre, ventana.nota.texto())) }
+        Opcion { text: "Abrir un archivo…"; atajo: ventana.teclasDe("abrir-archivo"); onTriggered: ventana.pedirArchivo() }
         Opcion { text: "Todas las órdenes…"; atajo: ventana.teclasDe("paleta"); onTriggered: paleta.open() }
         Opcion { text: "Nueva nota…"; atajo: ventana.teclasDe("nueva-nota"); enabled: ventana.boveda.escribible; onTriggered: dlgNueva.pedir("", false) }
-        Opcion { text: "Renombrar o mover…"; atajo: ventana.teclasDe("renombrar"); enabled: ventana.abierta && ventana.boveda.escribible && !ventana.nota.soloLectura; onTriggered: dlgRenombrar.pedir(ventana.nota.ruta, false) }
+        Opcion { text: "Renombrar o mover…"; atajo: ventana.teclasDe("renombrar"); enabled: ventana.abierta && ventana.boveda.escribible && !ventana.nota.soloLectura && !ventana.nota.externa; onTriggered: dlgRenombrar.pedir(ventana.nota.ruta, false) }
         Opcion { text: "Versiones anteriores…"; enabled: ventana.abierta && !ventana.boveda.esEjemplo; onTriggered: dlgVersiones.open() }
-        Opcion { text: "Borrar la nota…"; enabled: ventana.abierta && ventana.boveda.escribible; onTriggered: dlgBorrar.pedir(ventana.nota.ruta) }
-        Opcion { text: "Dividir a la derecha"; atajo: ventana.teclasDe("dividir-derecha"); enabled: ventana.abierta && ventana.ancha; onTriggered: ventana.sesion.dividir(ventana.sesion.grupo, 1) }
-        Opcion { text: "Dividir abajo"; atajo: ventana.teclasDe("dividir-abajo"); enabled: ventana.abierta && ventana.ancha; onTriggered: ventana.sesion.dividir(ventana.sesion.grupo, 3) }
-        Opcion { text: "Cerrar este panel"; enabled: paneles.varios; onTriggered: ventana.cerrarPestanas(ventana.todasMenos(-1)) }
-        Opcion { text: "Juntar todos los paneles"; enabled: paneles.varios; onTriggered: ventana.sesion.juntar() }
+        Opcion { text: "Borrar la nota…"; enabled: ventana.abierta && ventana.boveda.escribible && !ventana.nota.externa; onTriggered: dlgBorrar.pedir(ventana.nota.ruta) }
+        Opcion { text: "Dividir a la derecha"; visible: ventana.ancha; atajo: ventana.teclasDe("dividir-derecha"); enabled: ventana.abierta && ventana.ancha; onTriggered: ventana.sesion.dividir(ventana.sesion.grupo, 1) }
+        Opcion { text: "Dividir abajo"; visible: ventana.ancha; atajo: ventana.teclasDe("dividir-abajo"); enabled: ventana.abierta && ventana.ancha; onTriggered: ventana.sesion.dividir(ventana.sesion.grupo, 3) }
+        Opcion { text: "Cerrar este panel"; visible: paneles.varios; enabled: paneles.varios; onTriggered: ventana.cerrarPestanas(ventana.todasMenos(-1)) }
+        Opcion { text: "Juntar todos los paneles"; visible: paneles.varios; enabled: paneles.varios; onTriggered: ventana.sesion.juntar() }
         Opcion { text: ventana.ajustar ? "No partir las líneas largas" : "Partir las líneas largas"; atajo: ventana.teclasDe("ajuste-linea"); onTriggered: ventana.ponerAjuste(!ventana.ajustar) }
-        Opcion { text: ventana.numerar ? "Ocultar los números de línea" : "Mostrar los números de línea"; onTriggered: ventana.ponerNumeros(!ventana.numerar) }
+        Opcion { visible: ventana.ancha; text: ventana.numerar ? "Ocultar los números de línea" : "Mostrar los números de línea"; onTriggered: ventana.ponerNumeros(!ventana.numerar) }
         Opcion { text: "Ajustes…"; atajo: ventana.teclasDe("ajustes"); onTriggered: dlgAjustes.open() }
     }
     Menus {
@@ -677,21 +770,39 @@ ApplicationWindow {
             }
             Campo {
                 id: rutaEscrita
+                visible: !ventana.externos.android
                 width: parent.width
                 placeholderText: "Ruta de la carpeta"
                 onAccepted: ventana.dejarYLuego([], () => ventana.boveda.abrir(text))
             }
-            Row {
+            Flow {
+                width: parent.width
                 spacing: 8
                 enabled: ventana.boveda.estado !== "cargando"
-                Boton { text: "Elegir carpeta…"; relleno: true; visible: selectorQt.status !== Loader.Error; onClicked: ventana.selector.pedirCarpeta("Elige la carpeta de tu bóveda") }
-                Boton { text: "Abrir ruta"; enabled: rutaEscrita.text !== ""; onClicked: ventana.dejarYLuego([], () => ventana.boveda.abrir(rutaEscrita.text)) }
+                Boton { text: "Elegir carpeta…"; relleno: true; visible: selectorQt.status !== Loader.Error; onClicked: if (ventana.externos.android) ventana.pedirBoveda(); else ventana.selector.pedirCarpeta("Elige la carpeta de tu bóveda") }
+                Boton { text: "Abrir un archivo…"; onClicked: ventana.pedirArchivo() }
+                Boton { text: "Abrir ruta"; visible: !ventana.externos.android; enabled: rutaEscrita.text !== ""; onClicked: ventana.dejarYLuego([], () => ventana.boveda.abrir(rutaEscrita.text)) }
                 Boton { text: "Ejemplo"; onClicked: ventana.dejarYLuego([], () => ventana.boveda.abrirEjemplo()) }
                 Boton { text: "Volver"; visible: ventana.eligiendo && ventana.hayBoveda; onClicked: ventana.eligiendo = false }
             }
         }
     }
 
+    function rutaDeUrl(u: url): string { return decodeURIComponent(u.toString().replace(/^file:\/\/(\/(?=[A-Za-z]:))?/, "")) }
+    Loader {
+        id: archivoQt
+        active: false
+        source: "ElegirArchivo.qml"
+        function mostrar() {
+            active = true
+            if (item)
+                item.open()
+        }
+        Connections {
+            target: archivoQt.item
+            function onAccepted() { ventana.abrirExterna(ventana.rutaDeUrl(archivoQt.item.selectedFile)) }
+        }
+    }
     // El selector de carpetas solo se carga si hace falta (y si el sistema lo tiene).
     Loader {
         id: selectorQt
@@ -721,7 +832,39 @@ ApplicationWindow {
     }
 
     Dialogo {
+        id: dlgPermisoArchivos
+        titulo: "Permiso para la bóveda"
+        mensaje: "Para trabajar con una carpeta entera, Android pide que le des a DOCText Plus «Acceso a todos los archivos».\n\nSe abrirá esa pantalla: actívalo y vuelve atrás. Después elegirás la carpeta. El programa no usa internet."
+        principal: botonPermiso
+        botones: [
+            Boton { id: botonPermiso; text: "Dar permiso"; relleno: true; onClicked: { dlgPermisoArchivos.close(); ventana.externos.pedirPermiso() } },
+            Boton { text: "Cancelar"; onClicked: dlgPermisoArchivos.close() }
+        ]
+    }
+
+    Dialogo {
+        id: dlgSelector
+        titulo: "Abrir un archivo con…"
+        mensaje: "Android: su selector, con OneDrive si tienes la app.\n\nDOCFiles+: se abre la app; toca allí el archivo y elige DOCText Plus."
+        onAboutToShow: siempreEste.checked = false
+        function con(n: int) {
+            if (siempreEste.checked)
+                prefs.poner("selector", n)
+            close()
+            ventana.externos.elegirArchivo(n)
+        }
+        Interruptor { id: siempreEste; text: "Usar siempre el que elija" }
+        botones: [
+            Boton { text: "Android"; relleno: true; onClicked: dlgSelector.con(1) },
+            Boton { text: "DOCFiles+"; relleno: true; onClicked: dlgSelector.con(2) },
+            Boton { text: "Cancelar"; onClicked: dlgSelector.close() }
+        ]
+    }
+
+    Dialogo {
         id: dlgAjustes
+        property int selectorPorDefecto: 0
+        onAboutToShow: selectorPorDefecto = prefs.valor("selector", 0)
         titulo: "Ajustes"
         Interruptor {
             text: "Guardado automático"
@@ -736,7 +879,7 @@ ApplicationWindow {
             color: tema.tenue
         }
         Interruptor {
-            visible: !ventana.boveda.esEjemplo
+            visible: !ventana.boveda.esEjemplo && !ventana.boveda.suelta
             text: "Permitir guardar en esta bóveda"
             checked: ventana.boveda.escribible
             onToggled: {
@@ -748,6 +891,20 @@ ApplicationWindow {
                 }
                 checked = Qt.binding(() => ventana.boveda.escribible)
             }
+        }
+        Text {
+            visible: elegirSelector.visible
+            text: "Abrir archivos con"
+            font.pixelSize: 14
+            color: tema.texto
+        }
+        Segmentos {
+            id: elegirSelector
+            width: parent.width
+            visible: ventana.externos.android && ventana.externos.hayDocfiles()
+            opciones: [{ texto: "Preguntar" }, { texto: "Android" }, { texto: "DOCFiles+" }]
+            actual: dlgAjustes.selectorPorDefecto
+            onElegida: n => { dlgAjustes.selectorPorDefecto = n; prefs.poner("selector", n) }
         }
         Interruptor {
             text: "Partir las líneas largas"
@@ -1099,6 +1256,7 @@ ApplicationWindow {
         mensaje: ventana.nota.error + "\n\nEl texto está a salvo en este equipo: puedes seguir y te lo ofreceré al volver a abrir la nota."
         botones: [
             Boton { text: "Reintentar"; relleno: true; onClicked: if (ventana.nota.guardar()) dlgError.listo(); else dlgError.problema = "Sigue sin poderse guardar." },
+            Boton { text: "Guardar como…"; visible: ventana.nota.direccion; onClicked: { dlgError.close(); ventana.guardarComo() } },
             Boton { text: "Seguir y decidir luego"; visible: ventana.pendiente !== null; onClicked: if (ventana.nota.aparcar()) dlgError.listo(); else dlgError.problema = "Tampoco se puede guardar la copia. Copia el texto a mano." },
             Boton { text: "Volver"; onClicked: dlgError.close() }
         ]
@@ -1107,9 +1265,11 @@ ApplicationWindow {
     Decision {
         id: dlgBorrada
         titulo: "La nota ya no está"
-        mensaje: "«" + ventana.nota.titulo + "» se ha borrado o movido fuera del programa. Aquí sigue su texto."
+        mensaje: ventana.nota.direccion ? "Android ya no deja abrir el archivo original de «" + ventana.nota.titulo + "», pero lo que escribiste está aquí. Guárdalo en un archivo, o copia el texto."
+               : "«" + ventana.nota.titulo + "» se ha borrado o movido fuera del programa. Aquí sigue su texto."
         botones: [
-            Boton { text: "Volver a crearla"; relleno: true; enabled: ventana.boveda.escribible; onClicked: if (ventana.nota.quedarseLaMia()) dlgBorrada.listo(); else dlgBorrada.problema = ventana.nota.error },
+            Boton { text: "Guardar como…"; relleno: true; visible: ventana.nota.direccion; onClicked: { dlgBorrada.close(); ventana.guardarComo() } },
+            Boton { text: "Volver a crearla"; relleno: true; visible: !ventana.nota.direccion; enabled: ventana.boveda.escribible || ventana.nota.externa; onClicked: if (ventana.nota.quedarseLaMia()) dlgBorrada.listo(); else dlgBorrada.problema = ventana.nota.error },
             Boton { text: "Cerrarla"; onClicked: { ventana.nota.descartar(); if (!ventana.pendiente) ventana.pendiente = () => ventana.sesion.cerrar(ventana.sesion.activa); dlgBorrada.listo() } },
             Boton { text: "Volver"; onClicked: dlgBorrada.close() }
         ]
@@ -1149,7 +1309,7 @@ ApplicationWindow {
         botones: [
             Boton { text: "Quedarme con la mía"; relleno: true; onClicked: if (ventana.nota.quedarseLaMia()) dlgConflicto.listo(); else dlgConflicto.problema = ventana.nota.error },
             Boton { text: "Quedarme con la del disco"; onClicked: { ventana.nota.quedarseLaDelDisco(); dlgConflicto.listo() } },
-            Boton { text: "Guardar la mía como otra nota"; onClicked: if (ventana.nota.guardarAparte() !== "") dlgConflicto.listo(); else dlgConflicto.problema = ventana.nota.error },
+            Boton { text: "Guardar la mía como otra nota"; visible: !ventana.nota.direccion; onClicked: if (ventana.nota.guardarAparte() !== "") dlgConflicto.listo(); else dlgConflicto.problema = ventana.nota.error },
             Boton { text: "Decidir luego"; onClicked: { if (ventana.pendiente === null) dlgConflicto.close(); else if (ventana.nota.aparcar()) dlgConflicto.listo(); else dlgConflicto.problema = "No se puede guardar la copia de recuperación." } }
         ]
     }

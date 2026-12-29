@@ -4,6 +4,7 @@ import QtQuick
 Rectangle {
     id: barra
     property string ruta: ""
+    property string titulo: "" // si es un archivo de fuera: sin carpetas
     property var secciones: []
     signal carpetaPulsada(string carpeta)
     signal notaPulsada()
@@ -12,7 +13,7 @@ Rectangle {
     readonly property var trozos: {
         if (ruta === "")
             return []
-        const p = ruta.split("/"), r = []
+        const p = titulo !== "" ? [titulo] : ruta.split("/"), r = []
         for (let i = 0; i + 1 < p.length; ++i)
             r.push({ texto: p[i], tipo: "carpeta", dato: p.slice(0, i + 1).join("/") })
         r.push({ texto: p[p.length - 1].replace(/\.(md|markdown)$/i, ""), tipo: "nota", dato: "" })

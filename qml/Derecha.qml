@@ -11,6 +11,7 @@ Rectangle {
     signal abrirNota(int nota, int linea)
     signal buscarEtiqueta(string etiqueta)
     signal salir()
+    signal irALinea(int linea) // de la nota abierta
 
     function ver(n: int) {
         cual = n
@@ -49,6 +50,8 @@ Rectangle {
             onElegida: (tipo, titulo, nota, linea) => {
                 if (tipo === "etiqueta")
                     panel.buscarEtiqueta(titulo)
+                else if (tipo === "titulo")
+                    panel.irALinea(linea)
                 else if (nota >= 0)
                     panel.abrirNota(nota, linea)
             }

@@ -21,6 +21,7 @@ struct Contenido {
 };
 
 Contenido leerNota(const QString &archivo);
+Contenido contenidoDe(QByteArray datos); // lo mismo, con los bytes ya leídos
 QByteArray codificar(const QString &texto, const Formato &formato);
 QByteArray huellaDe(const QByteArray &datos);
 

@@ -11,11 +11,12 @@ Rectangle {
     property int pestana: 0
     readonly property alias arbol: arbol
     signal abrirNota(int nota, int linea)
-    signal abrirRapida()
+    signal abrirArchivo()
     signal crear(bool carpeta)
     property bool menuAbierto: false
     signal menuBoveda()
     signal paletaPedida()
+    signal elegirBoveda()
     signal salir() // Esc: volver a la nota
 
     function irANotas() {
@@ -73,7 +74,7 @@ Rectangle {
             }
             Boton { text: "Nueva nota"; icono: "document-new"; soloIcono: true; enabled: panel.boveda.escribible; onClicked: panel.crear(false) }
             Boton { text: "Nueva carpeta"; icono: "folder-new"; soloIcono: true; enabled: panel.boveda.escribible; onClicked: panel.crear(true) }
-            Boton { text: "Abrir una nota"; icono: "document-open"; soloIcono: true; onClicked: panel.abrirRapida() }
+            Boton { text: "Abrir un archivo de fuera de la bóveda"; icono: "document-open"; soloIcono: true; onClicked: panel.abrirArchivo() }
         }
         Segmentos {
             Layout.fillWidth: true
@@ -92,6 +93,23 @@ Rectangle {
 
             Arbol {
                 id: arbol
+                Column { // aún no hay bóveda
+                    parent: arbol
+                    anchors.centerIn: parent
+                    width: parent.width - 32
+                    spacing: 12
+                    visible: panel.boveda.suelta
+                    Text {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        text: "Sin bóveda. Puedes abrir archivos sueltos, o elegir una carpeta con tus notas."
+                        font.pixelSize: 14
+                        color: tema.tenue
+                    }
+                    Boton { anchors.horizontalCenter: parent.horizontalCenter; text: "Elegir una bóveda…"; relleno: true; onClicked: panel.elegirBoveda() }
+                    Boton { anchors.horizontalCenter: parent.horizontalCenter; text: "Abrir un archivo…"; onClicked: panel.abrirArchivo() }
+                }
                 modelo: panel.boveda.arbol
                 rutaActual: panel.rutaActual
                 conPermiso: panel.boveda.escribible

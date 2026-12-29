@@ -33,7 +33,7 @@ public:
         QList<Lugar> atras, adelante;
         int id = 0; // para saber si es la misma
     };
-    enum Papel { Titulo = Qt::UserRole + 1, Ruta, SinGuardar, Problema, Activa };
+    enum Papel { Titulo = Qt::UserRole + 1, Ruta, SinGuardar, Problema, Activa, Externa };
 
     Grupo(Sesion *sesion, int numero);
 
@@ -168,7 +168,7 @@ public:
     Documentos *documentos() { return &m_documentos; }
     std::shared_ptr<Entorno> entorno() const { return m_entorno; }
 
-    // Cierra todo (sin preguntar) y prepara otra bóveda. «existe» dice si una ruta es de una nota.
+    // Cierra todo lo de la bóveda (sin preguntar) y prepara otra. Los archivos de fuera siguen abiertos. «existe» dice si una ruta es de una nota.
     void ponerBoveda(const QString &raiz, bool permiso, bool memoria, std::shared_ptr<Historial> historial,
                      std::function<bool(const QString &)> existe);
     void ponerPermiso(bool si);
@@ -191,6 +191,9 @@ public:
     Q_INVOKABLE QStringList rutasDe(const QList<int> &pestanas) const; // las que dejarían de estar abiertas
     // Primera nota (de esas, o de todas) que no se puede dejar sin decidir algo. Vacío si ninguna.
     Q_INVOKABLE QString atascada(const QStringList &rutas = {});
+    bool abierta(const QString &ruta) const { return usos(ruta) > 0; } // en alguna pestaña
+    // Al pasar a otra app: escribe los archivos de fuera que esperan a ese momento y apunta lo demás.
+    void alSalir();
     Q_INVOKABLE void irA(const QString &ruta); // activa la pestaña que la tenga
     Q_INVOKABLE void apuntar(); // guarda las pestañas para la próxima vez
 
@@ -213,6 +216,7 @@ signals:
     void guardada(const QString &ruta);
     void cambiadaFuera(const QString &ruta);
     void creada(const QString &ruta);
+    void externaCambiada(const QString &ruta);
     void soltada(); // se ha cerrado alguna nota: hay memoria que devolver
 
 protected:
@@ -221,6 +225,7 @@ protected:
 private:
     friend class Grupo;
     int usos(const QString &ruta) const;
+    bool existe(const QString &ruta) const;
     Editor *asegurar(const QString &ruta);
     void quitarVista(VistaNota *v);
     void soltarSobrantes();

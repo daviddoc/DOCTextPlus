@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DOCTextPlus VERSION 0.2.2 LANGUAGES CXX)
+project(DOCTextPlus VERSION 0.2.3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -25,6 +25,8 @@ qt_add_executable(doctextplus
     src/editor.h
     src/enlaces.cpp
     src/enlaces.h
+    src/externos.cpp
+    src/externos.h
     src/historial.cpp
     src/historial.h
     src/indice.cpp
@@ -68,6 +70,7 @@ qt_add_resources(doctextplus recursos
         qml/Campo.qml
         qml/Dialogo.qml
         qml/Elegir.qml
+        qml/ElegirArchivo.qml
         qml/Icono.qml
         qml/Interruptor.qml
         qml/Filas.qml
@@ -117,7 +120,7 @@ if(PRUEBAS)
     add_test(NAME etapa1 COMMAND etapa1)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     qt_add_executable(sesion pruebas/sesion.cpp ${NUCLEO}
-        src/arbol.cpp src/arbol.h src/boveda.cpp src/boveda.h src/diferencias.cpp src/editor.cpp src/editor.h
+        src/arbol.cpp src/arbol.h src/boveda.cpp src/boveda.h src/diferencias.cpp src/editor.cpp src/editor.h src/externos.cpp src/externos.h
         src/lista.cpp src/lista.h src/reparto.cpp src/resaltador.cpp src/sesion.cpp src/sesion.h src/tema.cpp src/tema.h)
     target_include_directories(sesion PRIVATE src)
     target_link_libraries(sesion PRIVATE Qt6::Quick Qt6::Svg Qt6::Test)
@@ -131,7 +134,7 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "es.doc.doctextplus"
         QT_ANDROID_APP_NAME "DOCText Plus"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
-        QT_ANDROID_VERSION_CODE 6
+        QT_ANDROID_VERSION_CODE 7
         # 34, como DOCText: la barra de estado no tapa la app.
         QT_ANDROID_TARGET_SDK_VERSION 34
         QT_ANDROID_COMPILE_SDK_VERSION 36

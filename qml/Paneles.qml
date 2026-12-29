@@ -97,7 +97,7 @@ Item {
             height: Math.max(1, sitio.height)
             ajustar: paneles.ajustar
             numerar: paneles.numerar && paneles.ancha
-            editable: paneles.boveda.escribible && !documento.soloLectura
+            editable: paneles.boveda.escribible && !documento.soloLectura && !documento.externa
             onMenuPedido: paneles.menuTexto()
             onEnlacePulsado: posicion => paneles.enlacePulsado(posicion)
             onRenombrar: nombre => paneles.renombrar(documento.ruta, nombre)

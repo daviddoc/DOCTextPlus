@@ -22,6 +22,7 @@ class Boveda : public QObject
     Q_PROPERTY(QString resumen READ resumen NOTIFY cambioEstado)
     Q_PROPERTY(QString aviso READ aviso NOTIFY cambioEstado) // carpetas que no se leen, bóveda desconectada…
     Q_PROPERTY(bool esEjemplo READ esEjemplo NOTIFY cambioEstado)
+    Q_PROPERTY(bool suelta READ suelta NOTIFY cambioEstado) // sin bóveda: solo archivos sueltos
     Q_PROPERTY(bool escribible READ escribible NOTIFY cambioEstado)
     Q_PROPERTY(bool buscando READ buscando NOTIFY cambioBuscando)
     Q_PROPERTY(int notaActual READ notaActual NOTIFY cambioIndice)
@@ -45,6 +46,7 @@ public:
     QString resumen() const { return m_resumen; }
     QString aviso() const { return m_aviso; }
     bool esEjemplo() const { return m_raiz.startsWith(QLatin1Char(':')); }
+    bool suelta() const { return m_indice && m_raiz.isEmpty(); }
     bool escribible() const { return m_escribible; }
     bool buscando() const { return m_buscando; }
     int notaActual() const;
@@ -63,6 +65,10 @@ public:
     Q_INVOKABLE void abrir(const QString &carpeta);
     Q_INVOKABLE void abrirUrl(const QUrl &carpeta) { abrir(carpeta.toLocalFile()); }
     Q_INVOKABLE void abrirEjemplo();
+    Q_INVOKABLE void abrirSinBoveda();
+    // Un archivo de fuera de la bóveda (o de dentro: entonces se abre como nota suya). Devuelve por qué no se puede, o vacío.
+    Q_INVOKABLE QString abrirExterna(const QString &ruta);
+    Q_INVOKABLE QString guardarEnBoveda(const QString &nombre, const QString &texto); // una copia, en la raíz
     Q_INVOKABLE void permitirEscribir(bool si);
 
     Q_INVOKABLE void filtrarRapida(const QString &texto) { filtrar(m_rapida, texto, 50); }
@@ -129,6 +135,9 @@ private:
     void ponerResumen();
     void vigilar();
     QString textoDe(int nota) const;
+    const Nota *notaDeRuta(const QString &ruta) const; // también de los externos abiertos; nulo si no hay
+    void analizarExterna(const QString &ruta);
+    void abrirAparte(const QString &ruta);
 
     // Lo necesario para deshacer la última mudanza.
     struct Hecha {
@@ -141,6 +150,12 @@ private:
         QStringList carpetas; // las que hubo que crear
         QList<Nota> notas;
     };
+
+    struct Externa {
+        Nota nota;
+        QStringList etiquetas;
+    };
+    QHash<QString, Externa> m_externas;
 
     Sesion *m_sesion;
     Hecha m_ultima;

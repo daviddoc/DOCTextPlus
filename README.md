@@ -10,7 +10,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 2. **Uso diario en escritorio** (en curso): pestañas, árbol de carpetas, paleta de comandos, atajos, panel derecho y paneles divididos, hechos; faltan lectura y buscar y reemplazar.
 3. **Escribir**: tablas, listas, snippets, personas, etiquetas y autocompletado, con la carpeta `.doctext`.
 4. **Agenda y Procesos.**
-5. **Android completo.** De momento abre una bóveda inventada (carpeta `ejemplo`) y no guarda.
+5. **Android** (primera versión hecha): archivos sueltos de otras apps y bóveda en una carpeta del dispositivo. Falta la barra de botones sobre el teclado.
 6. **El resto**: PDF, audio, exportar, tarjetas, temas y actualizaciones.
 
 ## Cómo cuida las notas
@@ -36,6 +36,12 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 - El título de arriba es el nombre del archivo: al cambiarlo se renombra.
 - **Ctrl+Mayús+F**: buscar en todas. Vale `"frase exacta"`, `#etiqueta` y `ruta:carpeta`.
 - **Ctrl+clic** en un enlace `[[ ]]`: abrir esa nota.
+
+## Archivos de fuera de la bóveda
+
+**Ctrl+Mayús+O**, o `./doctextplus archivo.md`. Vale cualquier archivo de texto. Llevan una flecha (↗) en la pestaña.
+
+En Android llegan con «Abrir con» o «Compartir». Mientras se escribe, el texto queda a salvo en el dispositivo; en el original se escribe al salir de la app, al cerrar la nota o al pulsar «Guardar», para no subir a la nube a cada letra. Si el original ha cambiado, no se pisa: se enseñan las dos versiones.
 
 ## Compilar
 

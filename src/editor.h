@@ -19,6 +19,7 @@ struct Entorno {
     bool memoria = false; // la de ejemplo: los cambios no van al disco
     bool automatico = true;
     std::shared_ptr<Historial> historial;
+    std::shared_ptr<Historial> historialExternas; // el de los archivos de fuera de la bóveda
     QHash<QString, QString> enMemoria;
     QFileSystemWatcher vigia; // uno para todas: el sistema limita cuántos puede haber
 };
@@ -30,6 +31,9 @@ class Editor : public QObject
     Q_OBJECT
     Q_PROPERTY(QString ruta READ ruta NOTIFY cambioNota)
     Q_PROPERTY(QString titulo READ titulo NOTIFY cambioNota)
+    Q_PROPERTY(QString nombre READ nombre NOTIFY cambioNota)   // con su extensión
+    Q_PROPERTY(bool externa READ externa NOTIFY cambioNota)    // de fuera de la bóveda
+    Q_PROPERTY(bool direccion READ direccion NOTIFY cambioNota) // de otra app de Android
     Q_PROPERTY(bool soloLectura READ soloLectura NOTIFY cambioNota)
     Q_PROPERTY(bool sinGuardar READ sinGuardar NOTIFY cambioEstado)
     Q_PROPERTY(bool conflicto READ conflicto NOTIFY cambioEstado)
@@ -57,6 +61,9 @@ public:
 
     QString ruta() const { return m_ruta; }
     QString titulo() const;
+    QString nombre() const;
+    bool externa() const;
+    bool direccion() const;
     bool soloLectura() const { return m_soloLectura; }
     bool sinGuardar() const { return m_sinGuardar; }
     bool conflicto() const { return m_conflicto; }
@@ -71,6 +78,7 @@ public:
     QTextDocument *documento() const { return m_documento; }
     bool abierta() const { return !m_ruta.isEmpty(); }
 
+    void anunciar(const QString &ruta) { m_ruta = ruta; } // se va a abrir esta: la vista ya puede saber de qué clase es
     void abrir(const QString &ruta);
     void renombrada(const QString &nueva);
 
@@ -83,6 +91,7 @@ public:
     // Deja los cambios en una copia de recuperación para decidir otro día.
     Q_INVOKABLE bool aparcar();
     Q_INVOKABLE void comprobarDisco();
+    void alSalir(); // se pasa a otra app, y puede que no se vuelva
 
     Q_INVOKABLE void prepararConflicto();
     Q_INVOKABLE bool quedarseLaMia();
@@ -102,7 +111,9 @@ signals:
     void creada(const QString &ruta);
 
 private:
-    QString archivo() const { return m_entorno->raiz + QLatin1Char('/') + m_ruta; }
+    QString archivo() const { return externa() ? m_ruta : m_entorno->raiz + QLatin1Char('/') + m_ruta; }
+    bool enMemoria() const { return m_entorno->memoria && !externa(); }
+    bool hayCarpeta() const; // la bóveda, o la carpeta del archivo, sigue ahí
     void tocada();
     void contar();
     void ponerTexto(const QString &texto);        // sin poder deshacer: nota nueva
@@ -113,7 +124,7 @@ private:
     bool fallar(const QString &error);
     void limpiar();
     void reflejar(QTextDocument *desde);
-    Historial *historial() const { return m_entorno->historial.get(); }
+    Historial *historial() const { return (externa() ? m_entorno->historialExternas : m_entorno->historial).get(); }
     void avisar() { emit cambioEstado(); }
 
     QPointer<QObject> m_textEdit;

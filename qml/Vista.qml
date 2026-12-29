@@ -138,7 +138,7 @@ Item {
             readOnly: !raiz.editable
             selectByMouse: true
             font.family: tema.letraEditor
-            font.pixelSize: 26
+            font.pixelSize: tema.tactil ? 24 : 26
             font.bold: true
             color: tema.texto
             selectionColor: tema.seleccion
@@ -175,7 +175,7 @@ Item {
             selectByMouse: true
             persistentSelection: true
             font.family: tema.letraEditor
-            font.pixelSize: 15
+            font.pixelSize: tema.tactil ? 17 : 15
             color: tema.texto
             selectionColor: tema.seleccion
             selectedTextColor: tema.texto

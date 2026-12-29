@@ -1,9 +1,11 @@
 #include "sesion.h"
+#include "externos.h"
 #include "resaltador.h"
 #include "texto.h"
 
 #include <QCryptographicHash>
 #include <QEvent>
+#include <QFileInfo>
 #include <QFont>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -81,18 +83,19 @@ QVariant Grupo::data(const QModelIndex &i, int papel) const
     const QString &ruta = m_pestanas[i.row()].aqui.ruta;
     const Editor *e = m_sesion->m_documentos.de(ruta);
     switch (papel) {
-    case Titulo: return nombreDeNota(ruta);
+    case Titulo: return nombreDeNota(esExterna(ruta) ? Externos::nombre(ruta) : ruta);
     case Ruta: return ruta;
     case SinGuardar: return e && e->sinGuardar();
     case Problema: return e && (e->conflicto() || e->borradaFuera() || !e->error().isEmpty());
     case Activa: return i.row() == m_activa;
+    case Externa: return esExterna(ruta);
     }
     return {};
 }
 
 QHash<int, QByteArray> Grupo::roleNames() const
 {
-    return {{Titulo, "titulo"}, {Ruta, "ruta"}, {SinGuardar, "sinGuardar"}, {Problema, "problema"}, {Activa, "activa"}};
+    return {{Titulo, "titulo"}, {Ruta, "ruta"}, {SinGuardar, "sinGuardar"}, {Problema, "problema"}, {Activa, "activa"}, {Externa, "externa"}};
 }
 
 Editor *Grupo::actual() const
@@ -165,8 +168,17 @@ void Sesion::ponerBoveda(const QString &raiz, bool permiso, bool memoria, std::s
     apuntar();
     cambiar([&] {
         for (Grupo *g : std::as_const(m_porNumero)) {
-            g->m_pestanas.clear();
-            g->m_activa = -1;
+            for (int i = g->cuantas() - 1; i >= 0; --i)
+                if (!esExterna(g->m_pestanas[i].aqui.ruta)) {
+                    g->m_pestanas.removeAt(i);
+                    if (i < g->m_activa || g->m_activa >= g->m_pestanas.size())
+                        --g->m_activa;
+                }
+            for (Pestana &p : g->m_pestanas) {
+                const auto suya = [](const Lugar &l) { return !esExterna(l.ruta); };
+                p.atras.removeIf(suya);
+                p.adelante.removeIf(suya);
+            }
         }
         m_cerradas.clear();
     });
@@ -273,6 +285,13 @@ void Sesion::avisarEstado(const QString &ruta)
                 emit g->dataChanged(g->index(i), g->index(i), {Grupo::SinGuardar, Grupo::Problema});
 }
 
+bool Sesion::existe(const QString &ruta) const
+{
+    if (esExterna(ruta)) // de una dirección de Android no se sabe hasta que se intenta
+        return esDireccion(ruta) || QFileInfo::exists(ruta);
+    return m_existe && m_existe(ruta);
+}
+
 int Sesion::usos(const QString &ruta) const
 {
     int n = 0;
@@ -291,6 +310,11 @@ Editor *Sesion::asegurar(const QString &ruta)
     connect(e, &Editor::guardada, this, &Sesion::guardada);
     connect(e, &Editor::cambiadaFuera, this, &Sesion::cambiadaFuera);
     connect(e, &Editor::creada, this, &Sesion::creada);
+    connect(e, &Editor::cambioCuenta, this, [this, e] {
+        if (e->externa())
+            emit externaCambiada(e->ruta());
+    });
+    e->anunciar(ruta);
     m_documentos.m_lista.append(e);
     auto *v = new VistaNota(e, false, this);
     m_listaVistas.append(v);
@@ -311,7 +335,8 @@ void Sesion::conectar(VistaNota *vista, QObject *textEdit, QObject *flickable)
     if (vista->m_espejo)
         vista->m_documento->anadirEspejo(texto->textDocument());
     // El documento es el dueño del resaltador y lo borra al cerrarse.
-    new Resaltador(texto->textDocument(), textEdit->property("font").value<QFont>().pixelSize());
+    if (const Editor *e = vista->m_documento; !e->externa() || esMarkdown(e->nombre()) || e->nombre().endsWith(QLatin1String(".txt"), Qt::CaseInsensitive))
+        new Resaltador(texto->textDocument(), textEdit->property("font").value<QFont>().pixelSize());
     if (!vista->m_espejo)
         vista->m_documento->conectar(textEdit, texto->textDocument());
 }
@@ -494,7 +519,7 @@ bool Sesion::cursorVisible(const Grupo *g) const
 
 void Sesion::abrir(const QString &ruta, bool nueva)
 {
-    if (!m_existe || !m_existe(ruta))
+    if (!existe(ruta))
         return;
     if (!nueva) {
         // Si ya está abierta, se va a ella: antes en este panel, y si no, en otro.
@@ -555,7 +580,7 @@ void Sesion::navegar(int paso)
     leerLugares();
     Pestana &p = g->m_pestanas[g->m_activa];
     QList<Lugar> &pila = paso < 0 ? p.atras : p.adelante;
-    while (!pila.isEmpty() && !m_existe(pila.last().ruta))
+    while (!pila.isEmpty() && !existe(pila.last().ruta))
         pila.removeLast(); // la nota ya no existe
     if (pila.isEmpty()) {
         emit g->cambioPestanas();
@@ -624,7 +649,7 @@ bool Sesion::cerrar(int i)
 
 void Sesion::reabrir()
 {
-    while (!m_cerradas.isEmpty() && !m_existe(m_cerradas.last().aqui.ruta))
+    while (!m_cerradas.isEmpty() && !existe(m_cerradas.last().aqui.ruta))
         m_cerradas.removeLast();
     if (m_cerradas.isEmpty()) {
         emit cambioPestanas();
@@ -653,6 +678,14 @@ QString Sesion::atascada(const QStringList &rutas)
         if ((rutas.isEmpty() || rutas.contains(e->ruta())) && !e->dejar())
             return e->ruta();
     return {};
+}
+
+void Sesion::alSalir()
+{
+    const auto lista = m_documentos.lista();
+    for (Editor *e : lista)
+        e->alSalir();
+    apuntar();
 }
 
 void Sesion::irA(const QString &ruta)
@@ -856,9 +889,12 @@ void Sesion::restaurar()
     if (o.isEmpty()) // de la 0.2.1 o anterior
         o = {{QStringLiteral("pestanas"), QJsonArray::fromStringList(a.value(clave + QStringLiteral("/lista")).toStringList())},
              {QStringLiteral("activa"), a.value(clave + QStringLiteral("/activa"), 0).toInt()}};
+    // Lo que ya estuviera abierto de fuera de la bóveda se queda, y a la vista.
+    QList<Pestana> sueltas;
+    for (Grupo *g : listaGrupos())
+        sueltas += g->m_pestanas;
     // Solo se leen las notas que se ven; las demás, al pasar a ellas.
     cambiar([&] {
-        Grupo *const previo = m_foco;
         Grupo *foco = nullptr;
         const Reparto r = Reparto::leer(o, [&](const QJsonObject &hoja) {
             QList<Pestana> lista;
@@ -866,7 +902,7 @@ void Sesion::restaurar()
             const QJsonArray filas = hoja.value(QStringLiteral("pestanas")).toArray();
             for (int i = 0; i < filas.size(); ++i) {
                 const Lugar l = deTexto(filas[i].toString());
-                if (!m_existe(l.ruta))
+                if (!existe(l.ruta) || esDireccion(l.ruta))
                     continue;
                 if (i == hoja.value(QStringLiteral("activa")).toInt())
                     cual = int(lista.size());
@@ -883,10 +919,17 @@ void Sesion::restaurar()
         });
         if (!foco)
             return;
+        const auto antes = listaGrupos();
         m_reparto = r;
         m_foco = foco;
-        m_porNumero.remove(previo->numero()); // estaba vacío
-        m_grupos.quitar(previo);
-        previo->deleteLater();
+        for (const Pestana &p : std::as_const(sueltas)) {
+            foco->m_pestanas.append(p);
+            foco->m_activa = foco->cuantas() - 1;
+        }
+        for (Grupo *g : antes) {
+            m_porNumero.remove(g->numero());
+            m_grupos.quitar(g);
+            g->deleteLater();
+        }
     });
 }

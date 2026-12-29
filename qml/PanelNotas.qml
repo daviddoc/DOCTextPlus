@@ -70,9 +70,10 @@ Item {
         height: visible ? implicitHeight : 0
         visible: panel.grupo.actual.ruta !== "" && panel.ancha
         ruta: panel.grupo.actual.ruta
+        titulo: panel.grupo.actual.externa ? "↗ " + panel.grupo.actual.nombre : ""
         secciones: { version; return panel.vista ? panel.boveda.seccionesDe(ruta, panel.vista.linea) : [] }
         onCarpetaPulsada: carpeta => panel.carpetaPulsada(carpeta)
-        onNotaPulsada: panel.carpetaPulsada(ruta)
+        onNotaPulsada: if (titulo === "") panel.carpetaPulsada(ruta)
         onSeccionPulsada: linea => { panel.enfocar(); panel.seccionPulsada(linea) }
         Connections {
             target: panel.boveda

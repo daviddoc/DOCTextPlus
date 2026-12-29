@@ -63,6 +63,9 @@ struct Resultado {
 // Tapa el código y las propiedades con espacios, sin mover nada de sitio.
 QString sinCodigo(const QString &texto);
 
+// Enlaces, encabezados y etiquetas de un texto que no es de la bóveda.
+void analizarNota(const QString &texto, Nota &nota, QStringList &etiquetas);
+
 class Indice
 {
 public:
