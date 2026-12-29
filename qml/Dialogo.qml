@@ -11,6 +11,7 @@ Popup {
     default property alias contenido: hueco.data
     property alias botones: fila.data
     property int anchura: 520
+    property Item principal: null // el botón que se pulsa con Intro
 
     x: (parent.width - width) / 2
     y: Math.max(8, (parent.height - height) / 3)
@@ -23,6 +24,9 @@ Popup {
 
     contentItem: Column {
         spacing: 12
+        focus: true
+        Keys.onReturnPressed: if (dialogo.principal) dialogo.principal.clicked()
+        Keys.onEnterPressed: if (dialogo.principal) dialogo.principal.clicked()
         Text {
             width: parent.width
             text: dialogo.titulo

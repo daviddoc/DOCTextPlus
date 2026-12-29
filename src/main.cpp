@@ -1,4 +1,6 @@
 #include "boveda.h"
+#include "numeros.h"
+#include "preferencias.h"
 #include "selector.h"
 #include "sesion.h"
 #include "teclas.h"
@@ -27,9 +29,12 @@ int main(int argc, char *argv[])
     Boveda boveda(&sesion);
     Selector selector;
     Teclas teclas;
+    Preferencias prefs;
+    qmlRegisterType<Numeros>("DOCText", 1, 0, "Numeros");
     QQmlApplicationEngine motor;
     motor.addImageProvider(QStringLiteral("icono"), new Iconos);
     motor.rootContext()->setContextProperty(QStringLiteral("tema"), &tema);
+    motor.rootContext()->setContextProperty(QStringLiteral("prefs"), &prefs);
     motor.setInitialProperties({{QStringLiteral("boveda"), QVariant::fromValue(&boveda)},
                                 {QStringLiteral("sesion"), QVariant::fromValue(&sesion)},
                                 {QStringLiteral("selector"), QVariant::fromValue(&selector)},

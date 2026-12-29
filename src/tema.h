@@ -12,8 +12,9 @@ class Tema : public QObject
 #define COLOR(n) Q_PROPERTY(QColor n READ n NOTIFY cambio)
     COLOR(vista) COLOR(ventana) COLOR(cabecera) COLOR(texto) COLOR(tenue) COLOR(acento) COLOR(enlace)
     COLOR(negativo) COLOR(neutro) COLOR(positivo) COLOR(borde) COLOR(sobre) COLOR(pulsado) COLOR(marcado)
-    COLOR(seleccion) COLOR(sobreAcento) COLOR(fondoNegativo) COLOR(fondoPositivo)
+    COLOR(seleccion) COLOR(sobreAcento) COLOR(fondoNegativo) COLOR(fondoPositivo) COLOR(lineaActiva)
 #undef COLOR
+    Q_PROPERTY(bool tactil READ tactil CONSTANT) // botones y filas más grandes
     Q_PROPERTY(QString letraEditor READ letraEditor CONSTANT)
 
 public:
@@ -22,6 +23,14 @@ public:
 
     bool claro() const { return m_claro; }
     void ponerClaro(bool si);
+    static bool tactil()
+    {
+#ifdef Q_OS_ANDROID
+        return true;
+#else
+        return false;
+#endif
+    }
     QString letraEditor() const { return QStringLiteral("DejaVu Sans Mono"); }
 
     QColor vista() const { return m_claro ? QColor(255, 255, 255) : QColor(20, 22, 24); }
@@ -43,6 +52,7 @@ public:
     QColor sobreAcento() const { return m_claro ? QColor(255, 255, 255) : QColor(20, 22, 24); }
     QColor fondoNegativo() const { return mezcla(ventana(), negativo(), 0.3); }
     QColor fondoPositivo() const { return mezcla(ventana(), positivo(), 0.25); }
+    QColor lineaActiva() const { return mezcla(vista(), texto(), 0.045); }
 
 signals:
     void cambio();

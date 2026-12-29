@@ -6,6 +6,6 @@
 | DejaVu Sans Mono (`recursos/fuentes`), versión 2.37 | © 2003 Bitstream, Inc.; © 2006 Tavmjong Bah; los cambios de DejaVu son de dominio público. <https://dejavu-fonts.github.io> | Bitstream Vera y Arev | `licencias/dejavu.txt` |
 | Qt 6 (bibliotecas que usa el programa, sin modificar) | The Qt Company Ltd. y otros. <https://www.qt.io> | LGPL 3 | `licencias/LGPL-3.txt`, `licencias/GPL-3.txt` |
 
-Los iconos no se han modificado: el programa los tiñe con el color del tema al dibujarlos. `folder.svg` y `folder-open.svg` son `folder-symbolic.svg` y `folder-open-symbolic.svg` con otro nombre.
+Los iconos no se han modificado: el programa los tiñe con el color del tema al dibujarlos. `folder.svg` es `folder-symbolic.svg` con otro nombre, y `view-more-horizontal.svg`, `view-more-horizontal-symbolic.svg`.
 
 Los colores de la interfaz son los de los esquemas Breeze Dark y Breeze Light, de KDE (<https://invent.kde.org/plasma/breeze>, LGPL 2 o posterior).

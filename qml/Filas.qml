@@ -51,7 +51,8 @@ ListView {
         }
 
         width: lista.width
-        height: tipo === "linea" ? 34 : tipo === "seccion" ? 38 : dosLineas ? 50 : 40
+        height: (tipo === "linea" ? 26 : tipo === "seccion" ? 36 : dosLineas ? 44 : 30) + (tema.tactil ? 10 : 0)
+        radius: 6
         color: raton.pressed && pulsable ? tema.borde
              : (lista.conCursor && ListView.isCurrentItem) ? tema.marcado
              : (tipo === "nota" && nota === lista.notaActual) ? tema.marcado
@@ -60,13 +61,14 @@ ListView {
         Text {
             id: texto
             x: 14 + Math.min(fila.sangria, 5) * 14
-            y: fila.dosLineas ? 7 : (fila.height - height) / 2
+            y: fila.dosLineas ? 5 : (fila.height - height) / 2
             width: fila.width - x - 14 - (cuenta.visible ? cuenta.width + 8 : 0)
             text: fila.tipo === "linea" ? fila.titulo.replace(/\uE000/g, tema.enlace) : fila.titulo
             textFormat: fila.tipo === "linea" ? Text.StyledText : Text.PlainText
             elide: Text.ElideRight
             maximumLineCount: 1
-            font.pixelSize: fila.tipo === "linea" ? 13 : fila.tipo === "seccion" || fila.tipo === "aviso" ? 13 : 15
+            font.pixelSize: fila.tipo === "seccion" ? 12 : fila.tipo === "linea" || fila.tipo === "aviso" ? 13 : 14
+            font.capitalization: fila.tipo === "seccion" ? Font.AllUppercase : Font.MixedCase
             font.bold: fila.tipo === "seccion"
             font.strikeout: fila.tipo === "rota"
             color: fila.tipo === "linea" ? tema.tenue

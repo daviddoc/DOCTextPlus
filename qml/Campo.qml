@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Controls.Basic
 
 TextField {
-    implicitHeight: 42
-    font.pixelSize: 16
+    implicitHeight: tema.tactil ? 44 : 34
+    font.pixelSize: tema.tactil ? 16 : 14
     color: tema.texto
     placeholderTextColor: tema.tenue
     selectionColor: tema.seleccion

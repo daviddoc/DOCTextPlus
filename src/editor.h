@@ -12,8 +12,6 @@
 
 #include <memory>
 
-
-
 // Lo que comparten todas las notas abiertas de una bóveda.
 struct Entorno {
     QString raiz;
@@ -38,6 +36,8 @@ class Editor : public QObject
     Q_PROPERTY(bool borradaFuera READ borradaFuera NOTIFY cambioEstado)
     Q_PROPERTY(QString estado READ estado NOTIFY cambioEstado) // para enseñarlo: «Guardado», «Sin guardar»…
     Q_PROPERTY(QString error READ error NOTIFY cambioEstado)
+    Q_PROPERTY(int palabras READ palabras NOTIFY cambioCuenta)
+    Q_PROPERTY(int caracteres READ caracteres NOTIFY cambioCuenta)
     Q_PROPERTY(Lista *diferencias READ diferencias CONSTANT)
     Q_PROPERTY(Lista *versiones READ versiones CONSTANT)
 
@@ -57,6 +57,8 @@ public:
     bool borradaFuera() const { return m_borrada; }
     QString estado() const;
     QString error() const { return m_error; }
+    int palabras() const { return m_palabras; }
+    int caracteres() const { return m_caracteres; }
     void cambiaAutomatico();
     Lista *diferencias() { return &m_diferencias; }
     Lista *versiones() { return &m_versiones; }
@@ -88,6 +90,7 @@ public:
 signals:
     void cambioNota();
     void cambioEstado();
+    void cambioCuenta();
     void guardada(const QString &ruta);      // se ha escrito en el disco
     void cambiadaFuera(const QString &ruta); // se ha recargado del disco
     void creada(const QString &ruta);
@@ -95,6 +98,7 @@ signals:
 private:
     QString archivo() const { return m_entorno->raiz + QLatin1Char('/') + m_ruta; }
     void tocada();
+    void contar();
     void ponerTexto(const QString &texto);        // sin poder deshacer: nota nueva
     void reemplazar(const QString &texto);        // solo lo que cambia, y se puede deshacer
     void cargarDe(const Contenido &c);
@@ -113,7 +117,8 @@ private:
     bool m_cargando = false, m_recuperada = false, m_aparcada = false;
     Formato m_formato;
     QByteArray m_huella; // la del disco la última vez que lo leímos o escribimos
-    QTimer m_espera, m_mirar;
+    QTimer m_espera, m_mirar, m_contar;
+    int m_palabras = 0, m_caracteres = 0;
     QString m_vigilado;
     Lista m_diferencias, m_versiones;
 };

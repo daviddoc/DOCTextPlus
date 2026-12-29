@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DOCTextPlus VERSION 0.2.0 LANGUAGES CXX)
+project(DOCTextPlus VERSION 0.2.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -33,6 +33,9 @@ qt_add_executable(doctextplus
     src/lista.h
     src/nombres.cpp
     src/nombres.h
+    src/numeros.cpp
+    src/numeros.h
+    src/preferencias.h
     src/texto.cpp
     src/texto.h
     src/resaltador.cpp
@@ -68,7 +71,13 @@ qt_add_resources(doctextplus recursos
         qml/Filas.qml
         qml/Comandos.qml
         qml/Main.qml
+        qml/Menus.qml
+        qml/Opcion.qml
         qml/Paleta.qml
+        qml/Derecha.qml
+        qml/Segmentos.qml
+        qml/Tirador.qml
+        qml/Ubicacion.qml
         qml/Pestanas.qml
         qml/Panel.qml
         qml/Rapida.qml
@@ -118,7 +127,7 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "es.doc.doctextplus"
         QT_ANDROID_APP_NAME "DOCText Plus"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
-        QT_ANDROID_VERSION_CODE 4
+        QT_ANDROID_VERSION_CODE 5
         # 34, como DOCText: la barra de estado no tapa la app.
         QT_ANDROID_TARGET_SDK_VERSION 34
         QT_ANDROID_COMPILE_SDK_VERSION 36

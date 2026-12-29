@@ -105,9 +105,41 @@ int Arbol::mostrar(const QString &ruta)
         rehacer();
         emit cambioAbiertas();
     }
+    return filaDe(ruta);
+}
+
+int Arbol::filaDe(const QString &ruta) const
+{
     for (int i = 0; i < m_filas.size(); ++i)
         if (m_filas[i].ruta == ruta)
             return i;
+    return -1;
+}
+
+QString Arbol::vecina(const QString &ruta) const
+{
+    const int i = filaDe(ruta);
+    if (i < 0)
+        return {};
+    int j = i + 1;
+    while (j < m_filas.size() && m_filas[j].nivel > m_filas[i].nivel)
+        ++j;
+    return rutaEn(j < m_filas.size() ? j : i - 1);
+}
+
+int Arbol::buscar(const QString &texto, int desde) const
+{
+    const QString q = sinTildes(texto);
+    const int n = int(m_filas.size());
+    if (q.isEmpty())
+        return -1;
+    for (int k = 0; k < n; ++k) {
+        const int i = (qMax(0, desde) + k) % n;
+        const QString s = sinTildes(data(index(i), Nombre).toString());
+        for (qsizetype p = s.indexOf(q); p >= 0; p = s.indexOf(q, p + 1))
+            if (p == 0 || !s[p - 1].isLetterOrNumber())
+                return i;
+    }
     return -1;
 }
 

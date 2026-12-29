@@ -2,24 +2,25 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-// Panel lateral: notas, búsqueda, etiquetas y ficha de la nota abierta.
+// Panel izquierdo: la bóveda, sus archivos y la búsqueda.
 Rectangle {
     id: panel
 
     required property var boveda
-    property int notaActual: -1
     property string rutaActual: ""
     property int pestana: 0
+    readonly property alias arbol: arbol
     signal abrirNota(int nota, int linea)
-    signal abrirRuta(string ruta, bool nueva)
-    signal menuPedido(string ruta, bool carpeta)
-    signal mover(string ruta, string carpeta)
-    signal cambiarBoveda()
+    signal abrirRapida()
+    signal crear(bool carpeta)
+    property bool menuAbierto: false
+    signal menuBoveda()
+    signal paletaPedida()
 
     function irANotas() {
         pestana = 0
-        arbol.revelar()
-        filtro.forceActiveFocus()
+        arbol.enfocar()
+        arbol.mostrar(arbol.marcada)
     }
 
     function irABuscar(texto: string) {
@@ -33,16 +34,7 @@ Rectangle {
         buscador.selectAll()
     }
 
-    function lanzar() {
-        boveda.buscar(buscador.text)
-    }
-
-    function elegir(tipo: string, titulo: string, nota: int, linea: int) {
-        if (tipo === "etiqueta")
-            irABuscar(titulo)
-        else if (nota >= 0)
-            abrirNota(nota, linea)
-    }
+    function lanzar() { boveda.buscar(buscador.text) }
 
     color: tema.ventana
 
@@ -52,21 +44,44 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth: true
+            Layout.margins: 6
+            Layout.leftMargin: 8
             spacing: 0
-            Repeater {
-                model: [["Notas", "view-list-tree"], ["Buscar", "edit-find"], ["Etiquetas", "tag"], ["Ficha", "documentinfo"]]
-                Boton {
-                    required property int index
-                    required property var modelData
-                    Layout.fillWidth: true
-                    implicitWidth: 60
-                    text: modelData[0]
-                    icono: modelData[1]
-                    soloIcono: true
-                    activo: panel.pestana === index
-                    onClicked: panel.pestana = index
+            Rectangle { // la bóveda
+                Layout.fillWidth: true
+                implicitHeight: tema.tactil ? 44 : 32
+                radius: 6
+                color: sobre.containsMouse ? tema.sobre : "transparent"
+                Rectangle { id: cuadro; x: 8; width: 10; height: 10; radius: 3; anchors.verticalCenter: parent.verticalCenter; color: tema.acento }
+                Text {
+                    id: letrero
+                    anchors { left: cuadro.right; leftMargin: 8; verticalCenter: parent.verticalCenter }
+                    width: Math.min(implicitWidth, parent.width - 48)
+                    text: panel.boveda.nombre
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    font.pixelSize: 14
+                    font.bold: true
+                    color: tema.texto
                 }
+                Icono { anchors { left: letrero.right; leftMargin: 6; verticalCenter: parent.verticalCenter } width: 14; height: 14; nombre: "go-down"; color: tema.tenue }
+                MouseArea { id: sobre; anchors.fill: parent; hoverEnabled: true; onClicked: panel.menuBoveda() }
+                ToolTip.visible: sobre.containsMouse && !panel.menuAbierto
+                ToolTip.delay: 700
+                ToolTip.text: panel.boveda.resumen
             }
+            Boton { text: "Nueva nota"; icono: "document-new"; soloIcono: true; enabled: panel.boveda.escribible; onClicked: panel.crear(false) }
+            Boton { text: "Nueva carpeta"; icono: "folder-new"; soloIcono: true; enabled: panel.boveda.escribible; onClicked: panel.crear(true) }
+            Boton { text: "Abrir una nota"; icono: "document-open"; soloIcono: true; onClicked: panel.abrirRapida() }
+        }
+        Segmentos {
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            Layout.rightMargin: 8
+            Layout.bottomMargin: 6
+            opciones: [{ texto: "Archivos", icono: "folder" }, { texto: "Buscar", icono: "edit-find" }]
+            actual: panel.pestana
+            onElegida: n => { if (n === 1) panel.irABuscar(""); else panel.irANotas() }
         }
 
         StackLayout {
@@ -74,42 +89,20 @@ Rectangle {
             Layout.fillHeight: true
             currentIndex: panel.pestana
 
-            ColumnLayout {
-                spacing: 0
-                Campo {
-                    id: filtro
-                    Layout.fillWidth: true
-                    Layout.margins: 8
-                    placeholderText: "Filtrar notas"
-                    onDisplayTextChanged: panel.boveda.filtrarNotas(displayText)
-                }
-                Arbol {
-                    id: arbol
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    visible: filtro.displayText === ""
-                    modelo: panel.boveda.arbol
-                    rutaActual: panel.rutaActual
-                    conPermiso: panel.boveda.escribible
-                    onAbrir: (ruta, nueva) => panel.abrirRuta(ruta, nueva)
-                    onMenuPedido: (ruta, carpeta) => panel.menuPedido(ruta, carpeta)
-                    onMover: (ruta, carpeta) => panel.mover(ruta, carpeta)
-                }
-                Filas {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    visible: filtro.displayText !== ""
-                    model: panel.boveda.notas
-                    notaActual: panel.notaActual
-                    onElegida: (tipo, titulo, nota, linea) => panel.elegir(tipo, titulo, nota, linea)
-                }
+            Arbol {
+                id: arbol
+                modelo: panel.boveda.arbol
+                rutaActual: panel.rutaActual
+                conPermiso: panel.boveda.escribible
             }
             ColumnLayout {
                 spacing: 0
                 Campo {
                     id: buscador
                     Layout.fillWidth: true
-                    Layout.margins: 8
+                    Layout.leftMargin: 8
+                    Layout.rightMargin: 8
+                    Layout.bottomMargin: 6
                     placeholderText: "Buscar en todas las notas"
                     onTextEdited: espera.restart()
                     onAccepted: { espera.stop(); panel.lanzar() }
@@ -129,61 +122,28 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     model: panel.boveda.resultados
-                    notaActual: panel.notaActual
+                    notaActual: panel.boveda.notaActual
                     opacity: panel.boveda.buscando ? 0.5 : 1
-                    onElegida: (tipo, titulo, nota, linea) => panel.elegir(tipo, titulo, nota, linea)
+                    onElegida: (tipo, titulo, nota, linea) => { if (nota >= 0) panel.abrirNota(nota, linea) }
                 }
-            }
-            ColumnLayout {
-                spacing: 0
-                Campo {
-                    id: filtroEtiquetas
-                    Layout.fillWidth: true
-                    Layout.margins: 8
-                    placeholderText: "Filtrar etiquetas"
-                    onDisplayTextChanged: panel.boveda.filtrarEtiquetas(displayText)
-                }
-                Filas {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    model: panel.boveda.etiquetas
-                    onElegida: (tipo, titulo, nota, linea) => panel.elegir(tipo, titulo, nota, linea)
-                }
-            }
-            Filas {
-                model: panel.boveda.ficha
-                notaActual: panel.notaActual
-                onElegida: (tipo, titulo, nota, linea) => panel.elegir(tipo, titulo, nota, linea)
             }
         }
 
-        Rectangle {
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: tema.borde; opacity: 0.6 }
+        RowLayout {
             Layout.fillWidth: true
-            implicitHeight: 48
-            color: tema.cabecera
-            Column {
-                anchors { left: parent.left; leftMargin: 14; right: cambiar.left; verticalCenter: parent.verticalCenter }
-                Text { width: parent.width; text: panel.boveda.nombre; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 13; font.bold: true; color: tema.texto }
-                Text { width: parent.width; text: panel.boveda.resumen; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 12; color: tema.tenue }
-            }
-            Boton {
-                id: cambiar
-                enabled: panel.boveda.estado === "lista"
-                anchors.right: parent.right
-                visible: Qt.platform.os !== "android"
-                width: visible ? implicitWidth : 0
-                text: "Cambiar"
-                onClicked: panel.cambiarBoveda()
-            }
+            Layout.margins: 6
+            spacing: 2
+            Boton { text: "Todas las órdenes"; icono: "dialog-scripts"; soloIcono: true; onClicked: panel.paletaPedida() }
+            Boton { text: "Buscar en todas las notas"; icono: "edit-find"; soloIcono: true; onClicked: panel.irABuscar("") }
+            Item { Layout.fillWidth: true }
+            Boton { text: "Tema claro"; icono: "brightness-high"; soloIcono: true; activo: tema.claro; onClicked: tema.claro = true }
+            Boton { text: "Tema oscuro"; icono: "redshift-status-on"; soloIcono: true; activo: !tema.claro; onClicked: tema.claro = false }
         }
     }
 
     Connections {
         target: panel.boveda
-        function onAbierta() {
-            filtro.clear()
-            filtroEtiquetas.clear()
-            buscador.clear()
-        }
+        function onAbierta() { buscador.clear() }
     }
 }

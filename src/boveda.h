@@ -25,13 +25,12 @@ class Boveda : public QObject
     Q_PROPERTY(bool escribible READ escribible NOTIFY cambioEstado)
     Q_PROPERTY(bool buscando READ buscando NOTIFY cambioBuscando)
     Q_PROPERTY(int notaActual READ notaActual NOTIFY cambioIndice)
+    Q_PROPERTY(bool puedeDeshacer READ puedeDeshacer NOTIFY cambioMudanza)
     Q_PROPERTY(QStringList pendientes READ pendientes NOTIFY cambioEstado) // notas con texto sin guardar de otra vez
     Q_PROPERTY(Arbol *arbol READ arbol CONSTANT)
-    Q_PROPERTY(Lista *notas READ notas CONSTANT)
     Q_PROPERTY(Lista *rapida READ rapida CONSTANT)
     Q_PROPERTY(Lista *resultados READ resultados CONSTANT)
-    Q_PROPERTY(Lista *etiquetas READ etiquetas CONSTANT)
-    Q_PROPERTY(Lista *ficha READ ficha CONSTANT)
+    Q_PROPERTY(Lista *ficha READ ficha CONSTANT) // el panel derecho
     Q_PROPERTY(Lista *afectadas READ afectadas CONSTANT)
     Q_PROPERTY(Lista *borradas READ borradas CONSTANT)
 
@@ -51,10 +50,8 @@ public:
     int notaActual() const;
     QStringList pendientes() const { return m_pendientes; }
     Arbol *arbol() { return &m_arbol; }
-    Lista *notas() { return &m_notas; }
     Lista *rapida() { return &m_rapida; }
     Lista *resultados() { return &m_resultados; }
-    Lista *etiquetas() { return &m_etiquetas; }
     Lista *ficha() { return &m_ficha; }
     Lista *afectadas() { return &m_afectadas; }
     Lista *borradas() { return &m_borradas; }
@@ -68,15 +65,18 @@ public:
     Q_INVOKABLE void abrirEjemplo();
     Q_INVOKABLE void permitirEscribir(bool si);
 
-    Q_INVOKABLE void filtrarNotas(const QString &texto);
     Q_INVOKABLE void filtrarRapida(const QString &texto) { filtrar(m_rapida, texto, 50); }
-    Q_INVOKABLE void filtrarEtiquetas(const QString &texto);
+    // Qué enseña el panel derecho.
+    enum Ficha { Enlaces, Esquema, Etiquetas };
+    Q_INVOKABLE void verFicha(int cual, const QString &filtro);
     Q_INVOKABLE void buscar(const QString &texto);
 
     Q_INVOKABLE int notaDe(const QString &ruta) const { return m_indice ? m_indice->numeroDe(ruta) : -1; }
     Q_INVOKABLE QString rutaDe(int nota) const { return valida(nota) ? m_indice->notas[nota].ruta : QString(); }
     // Nota a la que lleva el enlace [[ ]] que hay en esa posición del texto; -1 si no hay.
     Q_INVOKABLE int enlaceEn(const QString &texto, int posicion) const;
+    // Encabezados que contienen esa línea de la nota actual, del más general al más concreto: [{texto, linea}].
+    Q_INVOKABLE QVariantList seccionesDe(int linea) const;
     // Mira si algo ha cambiado en la carpeta (al volver a la ventana y cuando avisa el sistema).
     Q_INVOKABLE void refrescar();
 
@@ -88,6 +88,8 @@ public:
     Q_INVOKABLE QString crearCarpeta(const QString &escrita);
     Q_INVOKABLE QString prepararMudanza(const QString &ruta, const QString &escrita); // rellena «afectadas»
     Q_INVOKABLE QString mudar(const QString &ruta, const QString &escrita);
+    bool puedeDeshacer() const { return !m_ultima.hasta.isEmpty(); }
+    Q_INVOKABLE QString deshacerMudanza(); // la última; también deja los enlaces como estaban
     Q_INVOKABLE QVariantMap resumenDe(const QString &ruta) const; // antes de borrar: notas, otros archivos y quién enlaza
     Q_INVOKABLE QString borrar(const QString &ruta, bool paraSiempre = false); // «sin papelera» si no hay dónde dejarla
 
@@ -101,11 +103,19 @@ signals:
     void cambioIndice();
     void abierta();
     void notaCreada(const QString &ruta);
+    void mudada(const QString &desde, const QString &hasta, const QString &fallos); // «fallos»: enlaces que no se han podido cambiar
+    void deshecha(const QString &ruta);
+    void aparecida(const QString &ruta); // lo creado, movido o recuperado ya está en el árbol
+    void cambioMudanza();
 
 private:
     bool valida(int nota) const { return m_indice && nota >= 0 && nota < m_indice->notas.size(); }
     QString destinoValido(const QString &escrita, QString *ruta) const;
     QString darDestino(const QString &ruta, const QString &escrita, QString *destino) const;
+    QString choque(const QString &ruta, const QString &destino) const;
+    QString todoGuardado();
+    void ponerAlDia(); // como refrescar(), pero sin dejarlo para luego: la siguiente operación necesita la lista de verdad
+    QString mudarA(const QString &ruta, const QString &destino, QStringList *fallos);
     bool esCarpeta(const QString &ruta) const;
     QStringList notasEn(const QString &ruta) const; // ella misma, o las de la carpeta
     void ponerArbol();
@@ -120,9 +130,24 @@ private:
     void vigilar();
     QString textoDe(int nota) const;
 
+    // Lo necesario para deshacer la última mudanza.
+    struct Hecha {
+        struct Nota {
+            QString ruta; // la de después
+            Contenido antes;
+            QByteArray huella; // la de después: si ha cambiado, no se toca
+        };
+        QString desde, hasta;
+        QStringList carpetas; // las que hubo que crear
+        QList<Nota> notas;
+    };
+
     Sesion *m_sesion;
+    Hecha m_ultima;
+    QString m_porMostrar;
+    int m_verFicha = Enlaces;
     QString m_estado, m_error, m_raiz, m_resumen, m_aviso;
-    QString m_filtroNotas, m_filtroEtiquetas, m_consulta;
+    QString m_filtroFicha, m_consulta;
     QStringList m_pendientes;
     bool m_escribible = false, m_buscando = false, m_refrescando = false, m_otraVez = false;
     std::shared_ptr<const Indice> m_indice;
@@ -131,7 +156,7 @@ private:
     std::shared_ptr<std::atomic_bool> m_cancelarCarga, m_cancelarBusqueda;
     QFileSystemWatcher m_vigia;
     QTimer m_calma;
-    Lista m_notas, m_rapida, m_resultados, m_etiquetas, m_ficha, m_afectadas, m_borradas;
+    Lista m_rapida, m_resultados, m_ficha, m_afectadas, m_borradas;
     Arbol m_arbol;
     QStringList m_rutasBorradas;
 };

@@ -7,6 +7,7 @@
 #include <QFileInfo>
 #include <QLocale>
 #include <QRegularExpression>
+#include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
 
@@ -37,6 +38,9 @@ Editor::Editor(std::shared_ptr<Entorno> entorno, QObject *padre)
         else if (historial() && !m_entorno->memoria) // sin guardado automático: al menos, que no se pierda
             historial()->ponerRecuperacion(m_ruta, texto());
     });
+    m_contar.setSingleShot(true);
+    m_contar.setInterval(300);
+    connect(&m_contar, &QTimer::timeout, this, &Editor::contar);
     m_mirar.setSingleShot(true);
     m_mirar.setInterval(400); // da tiempo a que el otro programa termine de escribir
     connect(&m_mirar, &QTimer::timeout, this, &Editor::comprobarDisco);
@@ -59,9 +63,37 @@ void Editor::conectar(QObject *textEdit, QTextDocument *documento)
     m_textEdit = textEdit;
     m_documento = documento;
     connect(documento, &QTextDocument::contentsChanged, this, [this] {
+        m_contar.start();
         if (!m_cargando && m_documento->isModified())
             tocada();
     });
+}
+
+// Palabras: letras y cifras seguidas; un guion o un apóstrofo en medio no las parte. Como en DOCText.
+void Editor::contar()
+{
+    if (!m_documento)
+        return;
+    int palabras = 0;
+    for (QTextBlock b = m_documento->begin(); b.isValid(); b = b.next()) {
+        const QString t = b.text();
+        bool dentro = false;
+        for (qsizetype i = 0; i < t.size(); ++i) {
+            const QChar c = t[i];
+            const bool letra = c.isLetterOrNumber() || c.isSurrogate();
+            if (letra && !dentro && (!c.isSurrogate() || QChar::isLetterOrNumber(c.isHighSurrogate() && i + 1 < t.size() ? QChar::surrogateToUcs4(c, t[i + 1]) : 0))) {
+                ++palabras;
+                dentro = true;
+            } else if (!letra) {
+                const bool une = c == QLatin1Char('-') || c == QLatin1Char('\'') || c == QChar(0x2019);
+                if (!(dentro && une && i + 1 < t.size() && t[i + 1].isLetterOrNumber()))
+                    dentro = false;
+            }
+        }
+    }
+    m_palabras = palabras;
+    m_caracteres = m_documento->characterCount() - 1;
+    emit cambioCuenta();
 }
 
 void Editor::recargarPermiso()

@@ -27,6 +27,16 @@ public:
     Q_INVOKABLE void plegarTodo();
     Q_INVOKABLE int mostrar(const QString &ruta); // despliega hasta ella y devuelve su fila
 
+    // Para moverse con el teclado. Filas: de 0 en adelante; -1 si no hay.
+    Q_INVOKABLE int filaDe(const QString &ruta) const;
+    Q_INVOKABLE QString rutaEn(int fila) const { return fila >= 0 && fila < m_filas.size() ? m_filas[fila].ruta : QString(); }
+    Q_INVOKABLE bool esCarpetaEn(int fila) const { return fila >= 0 && fila < m_filas.size() && m_filas[fila].carpeta; }
+    Q_INVOKABLE bool abiertaEn(int fila) const { return fila >= 0 && fila < m_filas.size() && m_filas[fila].abierta; }
+    // La fila que queda en su sitio si se quita esa (con lo que lleva dentro).
+    Q_INVOKABLE QString vecina(const QString &ruta) const;
+    // Siguiente fila, a partir de esa, con una palabra que empiece así.
+    Q_INVOKABLE int buscar(const QString &texto, int desde) const;
+
 signals:
     void antes();
     void cambio();

@@ -3,6 +3,8 @@
 #include "texto.h"
 
 #include <QDir>
+#include <QDirIterator>
+#include <QMap>
 #include <QFile>
 #include <QGuiApplication>
 #include <QQmlComponent>
@@ -69,6 +71,16 @@ Item {
         boveda.permitirEscribir(permitir);
     }
     ~Caso() { QTest::qWait(0); }
+    int etiquetas() // las de la bóveda: la cuenta de la última sección
+    {
+        boveda.verFicha(Boveda::Etiquetas, {});
+        const Lista *l = boveda.ficha();
+        int n = -1;
+        for (int i = 0; i < l->cuantas(); ++i)
+            if (l->data(l->index(i), Lista::Tipo) == "seccion")
+                n = l->data(l->index(i), Lista::Detalle).toInt();
+        return n;
+    }
     Editor &ed() { return *sesion.actual(); }
     QObject *vista() { return buscar(qobject_cast<QQuickItem *>(interfaz.get())); }
     QObject *buscar(QQuickItem *i)
@@ -141,7 +153,7 @@ int main(int argc, char *argv[])
         VER(ver(t.filePath("a.md")).endsWith("x!") && s.ed().texto() == "[[a]] #x");
         // El índice se entera de lo guardado.
         s.escribir(" #nueva");
-        VER(s.ed().guardar() && s.boveda.etiquetas()->cuantas() == 2);
+        VER(s.ed().guardar() && s.etiquetas() == 2);
         VER(QDir(t.path()).entryList(QDir::Files | QDir::Hidden).size() == 2);
         s.abrir("a.md");
         s.ed().cargarVersiones();
@@ -263,7 +275,8 @@ int main(int argc, char *argv[])
         VER(!s.ed().guardar() && !s.ed().borradaFuera() && !QFile::exists(b));
         s.boveda.refrescar();
         ESPERAR(!s.boveda.aviso().isEmpty());
-        VER(s.boveda.notas()->cuantas() == 2 && s.ed().texto() == "unoXY");
+        s.boveda.filtrarRapida({});
+        VER(s.boveda.rapida()->cuantas() == 2 && s.ed().texto() == "unoXY");
         QDir().rename(b + "-fuera", b);
         VER(s.ed().guardar() && ver(b + "/a.md") == "unoXY");
         s.boveda.refrescar();
@@ -462,6 +475,86 @@ int main(int argc, char *argv[])
         ESPERAR(s.boveda.notaDe("Z/Nueva/uno.md") >= 0);
         VER(!s.boveda.borrar("").isEmpty() && !s.boveda.borrar("../").isEmpty() && QFile::exists(t.filePath("fuera.md")));
         VER(ver(t.filePath(".doctext/x.md")) == "oculta");
+    }
+    { // Mover: a carpetas de nombre raro (sin crear otra), y deshacer dejando todo igual.
+        QTemporaryDir t;
+        const QString r1 = "│█│ 06 RECURSOS | VIBE CODING", r2 = "│█│ 07  AUTO: uno.";
+        poner(t.filePath("! ≡ 01  a|b.md"), "[[dos]] [x](R/dos.md)");
+        poner(t.filePath("R/dos.md"), "[[! ≡ 01  a|b]] ![](img.png)");
+        poner(t.filePath("R/img.png"), "png");
+        poner(t.filePath("tres.md"), "[a](R/dos.md) y [[R/dos]]\r\nfin\r\n");
+        poner(t.filePath(r1 + "/x.md"), "x");
+        poner(t.filePath(r2 + "/B/y.md"), "y");
+        const auto foto = [&] {
+            QMap<QString, QByteArray> f;
+            QDirIterator it(t.path(), QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+            while (it.hasNext()) {
+                const QString a = it.next();
+                f.insert(a.mid(t.path().size() + 1), it.fileInfo().isDir() ? QByteArray("<dir>") : ver(a));
+            }
+            return f;
+        };
+        const auto antes = foto();
+        QStringList vistas, mudadas;
+        Caso s(t.path());
+        QObject::connect(&s.boveda, &Boveda::aparecida, [&](const QString &r) { vistas += r; });
+        QObject::connect(&s.boveda, &Boveda::mudada, [&](const QString &, const QString &r, const QString &) { mudadas += r; });
+        VER(!s.boveda.puedeDeshacer() && !s.boveda.deshacerMudanza().isEmpty());
+        const std::pair<QString, QString> viajes[] = {
+            {"! ≡ 01  a|b.md", r1 + "/! ≡ 01  a|b.md"}, {"! ≡ 01  a|b.md", r2 + "/B/! ≡ 01  a|b.md"}, {"R/dos.md", r2 + "/dos.md"},
+            {"R", r1 + "/R"}, {r2, "R/" + r2}, {"tres.md", "Nueva/Otra/tres.md"}, {r1, "Limpio"}};
+        for (const auto &[desde, hasta] : viajes) {
+            const QString e = s.boveda.mudar(desde, hasta);
+            VER(e.isEmpty() && mudadas.last() == hasta && !QFileInfo::exists(t.filePath(desde)) && QFileInfo::exists(t.filePath(hasta)));
+            if (hasta != "Nueva/Otra/tres.md")
+                VER(foto().size() == antes.size()); // ni carpetas ni archivos de más
+            ESPERAR(vistas.contains(hasta));
+            VER(s.boveda.arbol()->mostrar(hasta) >= 0);
+            VER(s.boveda.puedeDeshacer() && s.boveda.deshacerMudanza().isEmpty() && !s.boveda.puedeDeshacer());
+            VER(foto() == antes);
+            ESPERAR(vistas.last() == desde);
+        }
+        // Lo que se ha tocado después de mover no se pisa al deshacer.
+        VER(s.boveda.mudar("R/dos.md", "dos.md").isEmpty());
+        poner(t.filePath("tres.md"), "otra cosa [[dos]]");
+        VER(s.boveda.deshacerMudanza().isEmpty() && ver(t.filePath("tres.md")).startsWith("otra cosa"));
+        ESPERAR(s.boveda.notaDe("R/dos.md") >= 0);
+        // Crear dentro: la carpeta se respeta, el nombre nuevo se limpia y las mayúsculas no crean otra.
+        VER(s.boveda.crear(r1 + "/nue|va").isEmpty() && QFile::exists(t.filePath(r1 + "/nue va.md")));
+        ESPERAR(vistas.last() == r1 + "/nue va.md");
+        VER(s.boveda.crear("r/cuatro").isEmpty() && QFile::exists(t.filePath("R/cuatro.md")) && !QFileInfo::exists(t.filePath("r")));
+        ESPERAR(s.boveda.notaDe("R/cuatro.md") >= 0);
+        VER(s.boveda.crearCarpeta(r2 + "/Sub").isEmpty() && QFileInfo(t.filePath(r2 + "/Sub")).isDir());
+        ESPERAR(vistas.last() == r2 + "/Sub");
+        VER(s.boveda.crear("../fuera").isEmpty() && QFile::exists(t.filePath("fuera.md")));
+        ESPERAR(s.boveda.notaDe("fuera.md") >= 0);
+    }
+    { // Teclado en el árbol: vecina al borrar y búsqueda por palabras.
+        Arbol a;
+        a.poner({"│█│ 01 INBOX/n.md", "#-ABIERT---cur---ALFOMBRA.md", "z.md"}, {"│█│ 01 INBOX", "│█│ 02 ÁREAS"});
+        a.alternar("│█│ 01 INBOX");
+        VER(a.rowCount() == 5 && a.vecina("│█│ 01 INBOX") == "│█│ 02 ÁREAS" && a.vecina("│█│ 01 INBOX/n.md") == "│█│ 02 ÁREAS");
+        VER(a.vecina(a.rutaEn(4)) == a.rutaEn(3) && a.vecina("no").isEmpty());
+        VER(a.rutaEn(a.buscar("alf", 0)).endsWith("ALFOMBRA.md") && a.buscar("are", 0) == 2 && a.buscar("ombra", 0) == -1 && a.buscar("inb", 3) == 0);
+    }
+    { // Lo que enseñan el panel derecho y la ruta de arriba.
+        QTemporaryDir t;
+        poner(t.filePath("a.md"), "# Uno\ntexto [[b]] [[no]]\n## Dos\n### Tres\nx\n## Cuatro\n#eti dos palabras, y-más");
+        poner(t.filePath("b.md"), "[[a]]");
+        Caso s(t.path());
+        s.abrir("a.md");
+        ESPERAR(s.boveda.notaActual() >= 0);
+        const auto textos = [&] { QStringList l; for (const QVariant &v : s.boveda.seccionesDe(4)) l += v.toMap()["texto"].toString(); return l; };
+        VER(textos() == QStringList({"Uno", "Dos", "Tres"}) && s.boveda.seccionesDe(5).size() == 2);
+        s.boveda.verFicha(Boveda::Enlaces, {});
+        VER(s.boveda.ficha()->cuantas() == 6); // dos secciones, b y su línea, y dos salientes
+        s.boveda.verFicha(Boveda::Enlaces, "zzz");
+        VER(s.boveda.ficha()->cuantas() == 4);
+        s.boveda.verFicha(Boveda::Esquema, "cua");
+        VER(s.boveda.ficha()->cuantas() == 1);
+        ESPERAR(s.ed().palabras() == 12 && s.ed().caracteres() == s.ed().texto().size());
+        s.escribir(" otra");
+        ESPERAR(s.ed().palabras() == 13);
     }
     std::printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos ? 1 : 0;
