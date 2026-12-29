@@ -109,6 +109,15 @@ bool Grupo::enfocado() const
     return m_sesion->m_foco == this;
 }
 
+void Grupo::ponerModo(int modo)
+{
+    if (modo == m_modo || modo < 0 || modo > 2)
+        return;
+    m_modo = modo;
+    emit cambioModo();
+    m_sesion->m_apuntar.start();
+}
+
 // ---------- Sesión ----------
 
 Sesion::Sesion(QObject *padre)
@@ -134,9 +143,10 @@ Sesion::~Sesion()
     qDeleteAll(m_documentos.m_lista);
 }
 
-Grupo *Sesion::crearGrupo()
+Grupo *Sesion::crearGrupo(int modo)
 {
     auto *g = new Grupo(this, m_sigNumero++);
+    g->m_modo = qBound(0, modo, 2);
     m_porNumero.insert(g->numero(), g);
     m_grupos.anadir(g);
     return g;
@@ -768,7 +778,7 @@ void Sesion::dividir(Grupo *g, int lado, Grupo *de, int pestana)
     leerLugares();
     const bool aLaVista = cursorVisible(g);
     cambiar([&] {
-        Grupo *nuevo = crearGrupo();
+        Grupo *nuevo = crearGrupo(de->m_modo);
         m_reparto.dividir(g->numero(), Reparto::Lado(lado), nuevo->numero());
         if (llevarla) {
             nuevo->m_pestanas = {de->m_pestanas.takeAt(pestana)};
@@ -777,7 +787,7 @@ void Sesion::dividir(Grupo *g, int lado, Grupo *de, int pestana)
         } else {
             Pestana copia = g->m_pestanas[g->m_activa];
             copia.id = m_sigId++;
-            if (aLaVista)
+            if (aLaVista && g->m_modo != 2)
                 copia.aqui.altura = -1; // con otro ancho, la misma altura sería otro sitio
             nuevo->m_pestanas = {copia};
         }
@@ -870,7 +880,7 @@ void Sesion::apuntar()
         QJsonArray lista;
         for (const Pestana &p : g->m_pestanas)
             lista += aTexto(p.aqui);
-        return QJsonObject{{QStringLiteral("pestanas"), lista}, {QStringLiteral("activa"), g->m_activa}, {QStringLiteral("foco"), g == m_foco}};
+        return QJsonObject{{QStringLiteral("pestanas"), lista}, {QStringLiteral("activa"), g->m_activa}, {QStringLiteral("foco"), g == m_foco}, {QStringLiteral("modo"), g->m_modo}};
     });
     QSettings a = ajustes();
     const QString clave = claveDe(m_entorno->raiz);
@@ -910,7 +920,7 @@ void Sesion::restaurar()
             }
             if (lista.isEmpty())
                 return -1;
-            Grupo *g = crearGrupo();
+            Grupo *g = crearGrupo(hoja.value(QStringLiteral("modo")).toInt());
             g->m_pestanas = lista;
             g->m_activa = cual;
             if (!foco || hoja.value(QStringLiteral("foco")).toBool())

@@ -21,6 +21,7 @@ class Grupo : public QAbstractListModel
     Q_PROPERTY(bool puedeAdelante READ puedeAdelante NOTIFY cambioPestanas)
     Q_PROPERTY(bool enfocado READ enfocado NOTIFY cambioFoco)
     Q_PROPERTY(QRectF zona READ zona NOTIFY cambioZona) // de 0 a 1
+    Q_PROPERTY(int modo READ modo WRITE ponerModo NOTIFY cambioModo) // 0 editar, 1 las dos cosas, 2 leer
 
 public:
     struct Lugar {
@@ -49,12 +50,15 @@ public:
     bool enfocado() const;
     QRectF zona() const { return m_zona; }
     int numero() const { return m_numero; }
+    int modo() const { return m_modo; }
+    void ponerModo(int modo);
 
 signals:
     void cambioActual();
     void cambioPestanas();
     void cambioFoco();
     void cambioZona();
+    void cambioModo();
 
 private:
     friend class Sesion;
@@ -64,6 +68,7 @@ private:
     int m_numero;
     QList<Pestana> m_pestanas;
     int m_activa = -1;
+    int m_modo = 0;
     QRectF m_zona{0, 0, 1, 1};
 };
 
@@ -238,7 +243,7 @@ private:
     // Todo cambio de pestañas o paneles pasa por aquí.
     void cambiar(const std::function<void()> &cambio);
     void avisarEstado(const QString &ruta);
-    Grupo *crearGrupo();
+    Grupo *crearGrupo(int modo = 0);
 
     std::shared_ptr<Entorno> m_entorno;
     std::unique_ptr<Editor> m_vacio;

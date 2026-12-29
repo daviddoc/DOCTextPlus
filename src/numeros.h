@@ -36,6 +36,10 @@ public:
     Q_INVOKABLE void recolocar(); // el cursor o el texto han cambiado
     Q_INVOKABLE bool enFlecha(double x, double y) const; // en este elemento
     Q_INVOKABLE int lineaEn(double y) const;
+    // Para ir a la par con la vista de lectura: la línea con decimales, y su altura en el editor.
+    Q_INVOKABLE double lineaExacta(double y) const;
+    Q_INVOKABLE double alturaDe(double linea) const;
+    Q_INVOKABLE int posicionDe(int linea) const;
     Q_INVOKABLE void seleccionar(int desde, int hasta); // líneas enteras
 
 signals:

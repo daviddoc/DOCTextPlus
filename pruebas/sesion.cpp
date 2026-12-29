@@ -19,15 +19,22 @@
 #include <QTextCursor>
 #include <QTextDocument>
 
+#include <chrono>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <thread>
 #include <cstdlib>
 #include <functional>
 
 static int fallos = 0, hechas = 0;
 static volatile int por = 0; // si se rompe, por dónde iba
-static void roto(int) { std::printf("ROTO tras la linea %d\n", int(por)); std::fflush(stdout); std::_Exit(3); }
+static void roto(int) { std::fprintf(stderr, "ROTO tras la linea %d\n", int(por)); std::_Exit(3); }
+static void vigilar() // si se queda parado, que diga dónde
+{
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    std::thread([] { std::this_thread::sleep_for(std::chrono::seconds(240)); std::fprintf(stderr, "PARADO tras la linea %d\n", int(por)); std::_Exit(4); }).detach();
+}
 #define VER(x) do { por = __LINE__; ++hechas; if (!(x)) { ++fallos; std::printf("MAL linea %d  %s\n", __LINE__, #x); } } while (0)
 #define ESPERAR(x) VER(QTest::qWaitFor([&] { return bool(x); }, 6000))
 
@@ -111,6 +118,7 @@ Item {
 
 int main(int argc, char *argv[])
 {
+    vigilar();
     std::signal(SIGSEGV, roto);
     std::signal(SIGABRT, roto);
     QStandardPaths::setTestModeEnabled(true);
@@ -487,9 +495,13 @@ int main(int argc, char *argv[])
     }
     { // Mover: a carpetas de nombre raro (sin crear otra), y deshacer dejando todo igual.
         QTemporaryDir t;
-        const QString r1 = "│█│ 06 RECURSOS | VIBE CODING", r2 = "│█│ 07  AUTO: uno.";
-        poner(t.filePath("! ≡ 01  a|b.md"), "[[dos]] [x](R/dos.md)");
-        poner(t.filePath("R/dos.md"), "[[! ≡ 01  a|b]] ![](img.png)");
+#ifdef Q_OS_WIN // aquí no valen ni «|» ni «:» ni acabar en punto
+        const QString r1 = "│█│ 06 RECURSOS - VIBE CODING", r2 = "│█│ 07  AUTO uno", rara = "! ≡ 01  a-b";
+#else
+        const QString r1 = "│█│ 06 RECURSOS | VIBE CODING", r2 = "│█│ 07  AUTO: uno.", rara = "! ≡ 01  a|b";
+#endif
+        poner(t.filePath(rara + ".md"), "[[dos]] [x](R/dos.md)");
+        poner(t.filePath("R/dos.md"), ("[[" + rara + "]] ![](img.png)").toUtf8());
         poner(t.filePath("R/img.png"), "png");
         poner(t.filePath("tres.md"), "[a](R/dos.md) y [[R/dos]]\r\nfin\r\n");
         poner(t.filePath(r1 + "/x.md"), "x");
@@ -510,18 +522,18 @@ int main(int argc, char *argv[])
         QObject::connect(&s.boveda, &Boveda::mudada, [&](const QString &, const QString &r, const QString &) { mudadas += r; });
         VER(!s.boveda.puedeDeshacer() && !s.boveda.deshacerMudanza().isEmpty());
         const std::pair<QString, QString> viajes[] = {
-            {"! ≡ 01  a|b.md", r1 + "/! ≡ 01  a|b.md"}, {"! ≡ 01  a|b.md", r2 + "/B/! ≡ 01  a|b.md"}, {"R/dos.md", r2 + "/dos.md"},
+            {rara + ".md", r1 + "/" + rara + ".md"}, {rara + ".md", r2 + "/B/" + rara + ".md"}, {"R/dos.md", r2 + "/dos.md"},
             {"R", r1 + "/R"}, {r2, "R/" + r2}, {"tres.md", "Nueva/Otra/tres.md"}, {r1, "Limpio"}};
         for (const auto &[desde, hasta] : viajes) {
             const QString e = s.boveda.mudar(desde, hasta);
-            VER(e.isEmpty() && mudadas.last() == hasta && !QFileInfo::exists(t.filePath(desde)) && QFileInfo::exists(t.filePath(hasta)));
+            VER(e.isEmpty() && !mudadas.isEmpty() && mudadas.last() == hasta && !QFileInfo::exists(t.filePath(desde)) && QFileInfo::exists(t.filePath(hasta)));
             if (hasta != "Nueva/Otra/tres.md")
                 VER(foto().size() == antes.size()); // ni carpetas ni archivos de más
             ESPERAR(vistas.contains(hasta));
             VER(s.boveda.arbol()->mostrar(hasta) >= 0);
             VER(s.boveda.puedeDeshacer() && s.boveda.deshacerMudanza().isEmpty() && !s.boveda.puedeDeshacer());
             VER(foto() == antes);
-            ESPERAR(vistas.last() == desde);
+            ESPERAR(!vistas.isEmpty() && vistas.last() == desde);
         }
         // Lo que se ha tocado después de mover no se pisa al deshacer.
         VER(s.boveda.mudar("R/dos.md", "dos.md").isEmpty());
@@ -530,11 +542,11 @@ int main(int argc, char *argv[])
         ESPERAR(s.boveda.notaDe("R/dos.md") >= 0);
         // Crear dentro: la carpeta se respeta, el nombre nuevo se limpia y las mayúsculas no crean otra.
         VER(s.boveda.crear(r1 + "/nue|va").isEmpty() && QFile::exists(t.filePath(r1 + "/nue va.md")));
-        ESPERAR(vistas.last() == r1 + "/nue va.md");
+        ESPERAR(!vistas.isEmpty() && vistas.last() == r1 + "/nue va.md");
         VER(s.boveda.crear("r/cuatro").isEmpty() && QFile::exists(t.filePath("R/cuatro.md")) && !QFileInfo::exists(t.filePath("r")));
         ESPERAR(s.boveda.notaDe("R/cuatro.md") >= 0);
         VER(s.boveda.crearCarpeta(r2 + "/Sub").isEmpty() && QFileInfo(t.filePath(r2 + "/Sub")).isDir());
-        ESPERAR(vistas.last() == r2 + "/Sub");
+        ESPERAR(!vistas.isEmpty() && vistas.last() == r2 + "/Sub");
         VER(s.boveda.crear("../fuera").isEmpty() && QFile::exists(t.filePath("fuera.md")));
         ESPERAR(s.boveda.notaDe("fuera.md") >= 0);
     }

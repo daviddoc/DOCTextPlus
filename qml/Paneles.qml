@@ -25,6 +25,11 @@ Item {
     signal carpetaPulsada(string carpeta)
     signal enlacePulsado(int posicion)
     signal renombrar(string ruta, string nombre)
+    signal enlaceLeido(string enlace, bool nueva)
+
+    // En una ventana estrecha no caben las dos cosas a la vez.
+    function modoDe(grupo: var): int { return !grupo ? 0 : grupo.modo === 1 && !ancha ? 0 : grupo.modo }
+    function ponerModo(grupo: var, modo: int) { if (grupo) grupo.modo = modo }
 
     function panelDe(grupo: var): var {
         for (let i = 0; i < celdas.count; ++i) {
@@ -64,6 +69,8 @@ Item {
             vista: { paneles.version; vistas.count; return paneles.vistaDe(grupo) }
             ancha: paneles.ancha
             varios: paneles.varios
+            modo: paneles.modoDe(grupo)
+            onModoPedido: m => paneles.ponerModo(grupo, m)
             conIzquierda: sitio.x < 0.001 && sitio.y < 0.001
             conDerecha: sitio.x + sitio.width > 0.999 && sitio.y < 0.001
             izquierdaVista: paneles.izquierdaVista
@@ -75,7 +82,7 @@ Item {
             onMenuPestana: i => paneles.menuPestana(i)
             onCerrarPedido: i => paneles.cerrarPedido(i)
             onCarpetaPulsada: c => paneles.carpetaPulsada(c)
-            onSeccionPulsada: linea => { if (vista) { vista.irALinea(linea); vista.texto.forceActiveFocus() } }
+            onSeccionPulsada: linea => { if (vista) { vista.irALinea(linea); vista.enfocar() } }
             onArrastrada: (i, x, y) => arrastre.seguir(grupo, i, mapToItem(paneles, x, y))
             onSoltada: vale => arrastre.soltar(vale)
         }
@@ -103,13 +110,18 @@ Item {
             comandos: paneles.comandos
             boveda: paneles.boveda
             editable: paneles.boveda.escribible && !documento.soloLectura && !documento.externa
+            modo: ayudas.prosa ? paneles.modoDe(vista.grupo || ultimo) : 0
+            property var ultimo: null // sin panel, como estaba
+            Component.onCompleted: ultimo = vista.grupo
+            onEnlaceLeido: (enlace, nueva) => paneles.enlaceLeido(enlace, nueva)
+            onEditarPedido: linea => { paneles.ponerModo(vista.grupo, 0); Qt.callLater(() => { irALinea(linea); enfocar() }) }
             onMenuPedido: paneles.menuTexto()
             onEnlacePulsado: posicion => paneles.enlacePulsado(posicion)
             onRenombrar: nombre => paneles.renombrar(documento.ruta, nombre)
             onEnfocada: if (vista.grupo) paneles.sesion.enfocar(vista.grupo)
             Connections {
                 target: una.vista
-                function onCambioGrupo() { ++paneles.version }
+                function onCambioGrupo() { if (una.vista.grupo) una.ultimo = una.vista.grupo; ++paneles.version }
             }
         }
     }

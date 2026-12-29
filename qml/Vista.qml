@@ -16,10 +16,16 @@ Item {
     property var boveda: null
     property bool editable: true // se puede renombrar desde el título
     readonly property alias texto: editor
-    readonly property alias linea: numeros.linea
+    readonly property int linea: puesto === 2 && lectura ? lectura.primera : numeros.linea // por dónde se va
     readonly property alias ayudas: ayudas
-    readonly property alias barra: barra
+    readonly property var barra: cargaBarra.item
     readonly property bool margenVisto: numerar || numeros.flechas
+    // 0 editar, 1 las dos cosas, 2 leer.
+    property int modo: 0
+    property int puesto: 0 // el que se ve ya
+    readonly property var lectura: carga.item
+    signal enlaceLeido(string enlace, bool nueva)
+    signal editarPedido(int linea)
     signal menuPedido()
     signal enlacePulsado(int posicion)
     signal renombrar(string nombre)
@@ -29,18 +35,20 @@ Item {
 
     // Lleva el cursor a esa línea, la deja a la vista y la señala un momento.
     function irALinea(linea: int) {
-        const t = editor.text
-        let pos = 0
-        for (let i = 0; i < linea; ++i) {
-            const s = t.indexOf("\n", pos)
-            if (s < 0)
-                break
-            pos = s + 1
-        }
         vista.sueltaLugar()
-        editor.cursorPosition = pos
+        ++turno
+        editor.cursorPosition = numeros.posicionDe(linea)
+        if (puesto === 2 && lectura) {
+            lectura.irA(linea)
+            seguirLectura()
+            return
+        }
         centrar()
-        Qt.callLater(centrar) // recién abierta, aún puede estar cogiendo su tamaño
+        Qt.callLater(() => { // recién abierta, aún puede estar cogiendo su tamaño
+            centrar()
+            if (lectura)
+                lectura.senalar(linea)
+        })
         senal.restart()
     }
     function centrar() {
@@ -51,7 +59,7 @@ Item {
 
     // Mantiene a la vista el cursor al escribir y cuando el teclado encoge la ventana.
     function seguirCursor() {
-        if (!editor.activeFocus)
+        if (!editor.activeFocus || puesto === 2)
             return
         const r = editor.cursorRectangle, y = editor.y + r.y
         if (y - 8 < carril.contentY)
@@ -65,6 +73,56 @@ Item {
                 carril.contentX = r.x + 20 - carril.width
         }
     }
+    // El teclado, a lo que se vea.
+    function enfocar() {
+        if (puesto === 2 && lectura)
+            lectura.enfocar()
+        else
+            editor.forceActiveFocus()
+    }
+
+    // ---------- Editar y leer, a la par ----------
+
+    property bool llevando: false // el editor se mueve porque se ha movido la lectura
+    property bool mandaLectura: false
+    property int turno: 0
+    readonly property real recorrido: Math.max(0, carril.contentHeight - carril.height)
+    function avance(): real { return recorrido < 1 ? 0 : recorrido - carril.contentY < 45 ? 1 : Math.max(0, carril.contentY / recorrido) }
+    // Deja esa línea a esa altura de la ventana (de 0 a 1), como en la lectura.
+    function ponerEditor(linea: real, parte: real) {
+        llevando = true
+        carril.contentY = parte <= 0 ? 0 : Math.max(0, Math.min(editor.y + numeros.alturaDe(linea) - parte * carril.height, recorrido))
+        llevando = false
+    }
+    function seguirLectura() {
+        mandaLectura = true
+        if (lectura)
+            ponerEditor(lectura.arriba, lectura.avance)
+    }
+    function llevarLectura() {
+        if (!lectura || llevando)
+            return
+        mandaLectura = false
+        const p = avance()
+        lectura.ponerArriba(numeros.lineaExacta(p * carril.height), p)
+    }
+    onModoChanged: ponerModo()
+    function ponerModo() {
+        if (modo === puesto)
+            return
+        const p = avance(), l = numeros.lineaExacta(p * carril.height), tenia = editor.activeFocus || (lectura && lectura.activeFocus)
+        const mio = ++turno
+        puesto = modo // el editor puede quedar con otro ancho
+        Qt.callLater(() => {
+            if (mio === turno) { // si no, ya se ha ido a otra línea
+                ponerEditor(l, p)
+                if (lectura)
+                    lectura.ponerArriba(l, p)
+            }
+            if (tenia && !tema.tactil)
+                enfocar()
+        })
+    }
     onHeightChanged: seguirCursor()
     onAjustarChanged: carril.contentX = 0
 
@@ -72,214 +130,257 @@ Item {
         target: raiz.vista
         function onVerCursor() { raiz.centrar(); Qt.callLater(raiz.centrar) }
     }
-    Component.onCompleted: sesion.conectar(vista, editor, carril)
+    Component.onCompleted: { puesto = modo; sesion.conectar(vista, editor, carril) }
 
-    Rectangle { // la línea del cursor
-        x: margen.width
-        width: raiz.width - x
-        y: editor.y + numeros.lineaY - carril.contentY
-        height: numeros.lineaAlto
-        color: tema.lineaActiva
-        Rectangle { // «es aquí»
-            id: aqui
-            anchors.fill: parent
-            color: tema.acento
-            opacity: 0
-            SequentialAnimation {
-                id: senal
-                PropertyAction { target: aqui; property: "opacity"; value: 0.45 }
-                PauseAnimation { duration: 700 }
-                NumberAnimation { target: aqui; property: "opacity"; to: 0; duration: 900 }
-            }
-        }
-    }
-    Rectangle {
-        id: margen
-        width: raiz.margenVisto ? numeros.ancho : 0
-        height: parent.height
-        color: tema.ventana
-        visible: raiz.margenVisto
-    }
-    Numeros {
-        id: numeros
-        width: margen.width
-        height: parent.height
-        visible: raiz.margenVisto
-        cifras: raiz.numerar
-        flechas: ayudas.prosa && ayudas.puedePlegar && !!raiz.opciones && raiz.opciones.flechas
-        editor: editor
-        arriba: editor.y - carril.contentY
-        color: tema.tenue
-        colorActual: tema.texto
-    }
-    MouseArea { // clic en un número: su línea; arrastrando, varias. En la flecha, pliega
-        anchors.fill: margen
-        property int primera: 0
-        property bool flecha: false
-        preventStealing: true
-        onPressed: e => {
-            flecha = numeros.enFlecha(e.x, e.y)
-            if (flecha) {
-                ayudas.plegar(numeros.lineaEn(e.y))
-                return
-            }
-            primera = numeros.lineaEn(e.y); editor.forceActiveFocus(); numeros.seleccionar(primera, primera)
-        }
-        onPositionChanged: e => { if (pressed && !flecha) numeros.seleccionar(primera, numeros.lineaEn(e.y)) }
-    }
-
-    Flickable {
-        id: carril
-        anchors { fill: parent; leftMargin: margen.width }
+    Item {
+        id: edicion
+        width: raiz.puesto === 1 ? Math.floor(raiz.width / 2) : raiz.width // al leer no cambia: no hay que volver a medir el texto
+        height: raiz.height
+        visible: raiz.puesto !== 2
         clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ScrollBar {}
-        ScrollBar.horizontal: ScrollBar { policy: raiz.ajustar ? ScrollBar.AlwaysOff : ScrollBar.AsNeeded }
-        contentWidth: editor.width
-        contentHeight: editor.y + editor.height
 
-        // El nombre del archivo, como título. No forma parte del texto: al cambiarlo se renombra.
-        TextEdit {
-            id: titulo
-            x: 0
-            width: carril.width
-            height: visible ? implicitHeight : 0
-            leftPadding: editor.leftPadding
-            rightPadding: 16
-            topPadding: 18
-            bottomPadding: 6
-            text: raiz.documento.titulo
-            textFormat: TextEdit.PlainText
-            wrapMode: TextEdit.Wrap
-            readOnly: !raiz.editable
-            selectByMouse: true
-            font.family: tema.letraEditor
-            font.pixelSize: tema.tactil ? 24 : 26
-            font.bold: true
-            color: tema.texto
-            selectionColor: tema.seleccion
-            selectedTextColor: tema.texto
-            function dejar(vale: bool) {
-                const nuevo = text.replace(/\s*\n\s*/g, " ").trim()
-                text = Qt.binding(() => raiz.documento.titulo)
-                if (vale && !readOnly && nuevo !== "" && nuevo !== raiz.documento.titulo)
-                    raiz.renombrar(nuevo)
+        Rectangle { // la línea del cursor
+            x: margen.width
+            width: edicion.width - x
+            y: editor.y + numeros.lineaY - carril.contentY
+            height: numeros.lineaAlto
+            color: tema.lineaActiva
+            Rectangle { // «es aquí»
+                id: aqui
+                anchors.fill: parent
+                color: tema.acento
+                opacity: 0
+                SequentialAnimation {
+                    id: senal
+                    PropertyAction { target: aqui; property: "opacity"; value: 0.45 }
+                    PauseAnimation { duration: 700 }
+                    NumberAnimation { target: aqui; property: "opacity"; to: 0; duration: 900 }
+                }
             }
-            onActiveFocusChanged: if (activeFocus) raiz.enfocada(); else dejar(true)
-            Keys.onPressed: e => {
-                if (e.key === Qt.Key_Escape)
-                    dejar(false)
-                else if (e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter && !(e.key === Qt.Key_Down && cursorPosition === length))
+        }
+        Rectangle {
+            id: margen
+            width: raiz.margenVisto ? numeros.ancho : 0
+            height: parent.height
+            color: tema.ventana
+            visible: raiz.margenVisto
+        }
+        Numeros {
+            id: numeros
+            width: margen.width
+            height: parent.height
+            visible: raiz.margenVisto
+            cifras: raiz.numerar
+            flechas: ayudas.prosa && ayudas.puedePlegar && !!raiz.opciones && raiz.opciones.flechas
+            editor: editor
+            arriba: editor.y - carril.contentY
+            color: tema.tenue
+            colorActual: tema.texto
+        }
+        MouseArea { // clic en un número: su línea; arrastrando, varias. En la flecha, pliega
+            anchors.fill: margen
+            property int primera: 0
+            property bool flecha: false
+            preventStealing: true
+            onPressed: e => {
+                flecha = numeros.enFlecha(e.x, e.y)
+                if (flecha) {
+                    ayudas.plegar(numeros.lineaEn(e.y))
                     return
-                e.accepted = true
-                editor.forceActiveFocus()
+                }
+                primera = numeros.lineaEn(e.y); editor.forceActiveFocus(); numeros.seleccionar(primera, primera)
+            }
+            onPositionChanged: e => { if (pressed && !flecha) numeros.seleccionar(primera, numeros.lineaEn(e.y)) }
+        }
+
+        Flickable {
+            id: carril
+            anchors { fill: parent; leftMargin: margen.width }
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar {}
+            ScrollBar.horizontal: ScrollBar { policy: raiz.ajustar ? ScrollBar.AlwaysOff : ScrollBar.AsNeeded }
+            contentWidth: editor.width
+            contentHeight: editor.y + editor.height
+            onContentYChanged: if (raiz.lectura) raiz.llevarLectura()
+
+            // El nombre del archivo, como título. No forma parte del texto: al cambiarlo se renombra.
+            TextEdit {
+                id: titulo
+                x: 0
+                width: carril.width
+                height: visible ? implicitHeight : 0
+                leftPadding: editor.leftPadding
+                rightPadding: 16
+                topPadding: 18
+                bottomPadding: 6
+                text: raiz.documento.titulo
+                textFormat: TextEdit.PlainText
+                wrapMode: TextEdit.Wrap
+                readOnly: !raiz.editable
+                selectByMouse: true
+                font.family: tema.letraEditor
+                font.pixelSize: tema.tactil ? 24 : 26
+                font.bold: true
+                color: tema.texto
+                selectionColor: tema.seleccion
+                selectedTextColor: tema.texto
+                function dejar(vale: bool) {
+                    const nuevo = text.replace(/\s*\n\s*/g, " ").trim()
+                    text = Qt.binding(() => raiz.documento.titulo)
+                    if (vale && !readOnly && nuevo !== "" && nuevo !== raiz.documento.titulo)
+                        raiz.renombrar(nuevo)
+                }
+                onActiveFocusChanged: if (activeFocus) raiz.enfocada(); else dejar(true)
+                Keys.onPressed: e => {
+                    if (e.key === Qt.Key_Escape)
+                        dejar(false)
+                    else if (e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter && !(e.key === Qt.Key_Down && cursorPosition === length))
+                        return
+                    e.accepted = true
+                    editor.forceActiveFocus()
+                }
+            }
+
+            Ayudas { // lo que va detrás del texto, y lo que pasa al escribir
+                id: ayudas
+                y: editor.y
+                width: editor.width
+                height: editor.height
+                editor: raiz.texto
+                documento: raiz.documento
+                fuente: raiz.boveda
+                desde: carril.contentY - editor.y
+                alto: carril.height
+                sangria: raiz.opciones ? raiz.opciones.sangria : "2"
+                nivel: raiz.opciones ? raiz.opciones.nivel : "no"
+                guias: !!raiz.opciones && raiz.opciones.guias
+                numerar: !raiz.opciones || raiz.opciones.listas
+                colorGuia: tema.borde
+                colorRama: tema.acento
+                onCambioPliegues: numeros.recolocar()
+            }
+
+            // TextEdit y no TextArea: en Android, TextArea pierde la palabra
+            // seleccionada al levantar el dedo (QTBUG-111504).
+            TextEdit {
+                id: editor
+                y: titulo.height
+                property real largo: 0 // la línea más larga
+                onContentWidthChanged: largo = contentWidth
+                width: raiz.ajustar ? carril.width : Math.max(carril.width, largo + 40)
+                height: Math.max(implicitHeight, carril.height - y)
+                textFormat: TextEdit.PlainText
+                readOnly: raiz.documento.soloLectura
+                wrapMode: raiz.ajustar ? TextEdit.Wrap : TextEdit.NoWrap
+                selectByMouse: true
+                persistentSelection: true
+                font.family: tema.letraEditor
+                font.pixelSize: tema.tactil ? 17 : 15
+                color: tema.texto
+                selectionColor: tema.seleccion
+                selectedTextColor: tema.texto
+                leftPadding: raiz.opciones && raiz.opciones.nivel === "izquierda" ? 22 : 16
+                rightPadding: 16
+                topPadding: 6
+                bottomPadding: 40
+                tabStopDistance: medida.advanceWidth * 4
+                TextMetrics { id: medida; font: editor.font; text: " " }
+                onActiveFocusChanged: if (activeFocus) raiz.enfocada()
+                onCursorRectangleChanged: raiz.seguirCursor()
+                onCursorPositionChanged: numeros.recolocar()
+
+                // Ctrl + clic en un enlace [[ ]] abre la nota.
+                TapHandler {
+                    acceptedModifiers: Qt.ControlModifier
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onTapped: punto => { raiz.enfocada(); raiz.enlacePulsado(editor.positionAt(punto.position.x, punto.position.y)) }
+                }
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onTapped: { raiz.enfocada(); editor.forceActiveFocus(); raiz.menuPedido() }
+                }
+            }
+
+            Repeater { // nivel de los títulos y «…» de lo plegado
+                model: ayudas.marcas
+                Text {
+                    required property var modelData
+                    x: modelData.x
+                    y: editor.y + modelData.y
+                    height: modelData.alto
+                    verticalAlignment: Text.AlignVCenter
+                    text: modelData.texto
+                    font.pixelSize: modelData.plegado ? 15 : raiz.opciones && raiz.opciones.nivel === "izquierda" ? 9 : 11
+                    font.bold: modelData.plegado
+                    color: modelData.plegado ? tema.acento : tema.tenue
+                    Rectangle { visible: modelData.plegado; z: -1; anchors.centerIn: parent; width: parent.width + 8; height: 16; radius: 4; color: tema.marcado }
+                    TapHandler { enabled: modelData.plegado; onTapped: ayudas.plegar(modelData.linea) }
+                }
             }
         }
 
-        Ayudas { // lo que va detrás del texto, y lo que pasa al escribir
-            id: ayudas
-            y: editor.y
-            width: editor.width
-            height: editor.height
-            editor: raiz.texto
+        Loader { // solo cuando haga falta: son muchos botones
+            property bool usada: false
+            readonly property bool toca: ayudas.enTabla
+            onTocaChanged: if (toca) usada = true
+            id: cargaBarra
+            z: 4
+            active: usada
+            sourceComponent: BarraTabla {
+                id: barra
+                ayudas: raiz.ayudas
+                comandos: raiz.comandos
+                tope: edicion.width - margen.width - 12
+                visible: ayudas.enTabla && !ayudas.sugiriendo && raiz.comandos !== null && (editor.activeFocus || filtro || ratonEncima || menuVisto)
+                x: margen.width + Math.max(4, Math.min(editor.leftPadding - carril.contentX, edicion.width - margen.width - width - 8))
+                y: {
+                    const alli = editor.y - carril.contentY + ayudas.tabla.y
+                    const arriba = alli - height - 4
+                    // En una tabla larga se queda arriba, sin salirse de ella.
+                    return arriba >= 4 ? arriba : Math.min(4, alli + ayudas.tabla.height - height)
+                }
+                // Si tapa texto de la nota, casi transparente hasta que se acerca el ratón.
+                opacity: tema.tactil || menuVisto || filtro || ratonEncima || (!ayudas.tapa && y > 4) ? 1 : 0.35
+                onHecho: editor.forceActiveFocus()
+            }
+        }
+
+        Loader {
+            property bool usada: false
+            readonly property bool toca: raiz.ayudas.sugiriendo
+            onTocaChanged: if (toca) usada = true
+            z: 5
+            active: usada
+            sourceComponent: Sugeridas {
+                tope: edicion.width
+                ayudas: raiz.ayudas
+                visible: raiz.ayudas.sugiriendo
+                readonly property real linea: editor.y - carril.contentY + raiz.ayudas.lugar.y
+                readonly property bool debajo: linea + raiz.ayudas.lugar.height + height + 6 <= edicion.height || linea < edicion.height / 2
+                x: Math.max(8, Math.min(margen.width + raiz.ayudas.lugar.x - carril.contentX - 10, edicion.width - width - 8))
+                y: debajo ? linea + raiz.ayudas.lugar.height + 4 : linea - height - 4
+            }
+        }
+    }
+    Rectangle { x: edicion.width; width: 1; height: parent.height; z: 1; color: tema.borde; visible: raiz.puesto === 1 }
+
+    Loader { // la lectura: solo mientras se ve
+        id: carga
+        x: raiz.puesto === 1 ? edicion.width + 1 : 0
+        width: raiz.width - x
+        height: raiz.height
+        active: raiz.puesto > 0 && raiz.visible
+        sourceComponent: Leer {
+            boveda: raiz.boveda
             documento: raiz.documento
-            fuente: raiz.boveda
-            desde: carril.contentY - editor.y
-            alto: carril.height
-            sangria: raiz.opciones ? raiz.opciones.sangria : "2"
-            nivel: raiz.opciones ? raiz.opciones.nivel : "no"
-            guias: !!raiz.opciones && raiz.opciones.guias
-            numerar: !raiz.opciones || raiz.opciones.listas
-            colorGuia: tema.borde
-            colorRama: tema.acento
-            onCambioPliegues: numeros.recolocar()
+            onMovida: raiz.seguirLectura()
+            onCambiada: if (raiz.puesto === 1 && !raiz.mandaLectura) Qt.callLater(raiz.llevarLectura)
+            onEnfocada: raiz.enfocada()
+            onEnlace: (cual, nueva) => raiz.enlaceLeido(cual, nueva)
+            onEditarEn: linea => raiz.editarPedido(linea)
         }
-
-        // TextEdit y no TextArea: en Android, TextArea pierde la palabra
-        // seleccionada al levantar el dedo (QTBUG-111504).
-        TextEdit {
-            id: editor
-            y: titulo.height
-            property real largo: 0 // la línea más larga
-            onContentWidthChanged: largo = contentWidth
-            width: raiz.ajustar ? carril.width : Math.max(carril.width, largo + 40)
-            height: Math.max(implicitHeight, carril.height - y)
-            textFormat: TextEdit.PlainText
-            readOnly: raiz.documento.soloLectura
-            wrapMode: raiz.ajustar ? TextEdit.Wrap : TextEdit.NoWrap
-            selectByMouse: true
-            persistentSelection: true
-            font.family: tema.letraEditor
-            font.pixelSize: tema.tactil ? 17 : 15
-            color: tema.texto
-            selectionColor: tema.seleccion
-            selectedTextColor: tema.texto
-            leftPadding: raiz.opciones && raiz.opciones.nivel === "izquierda" ? 22 : 16
-            rightPadding: 16
-            topPadding: 6
-            bottomPadding: 40
-            tabStopDistance: medida.advanceWidth * 4
-            TextMetrics { id: medida; font: editor.font; text: " " }
-            onActiveFocusChanged: if (activeFocus) raiz.enfocada()
-            onCursorRectangleChanged: raiz.seguirCursor()
-            onCursorPositionChanged: numeros.recolocar()
-
-            // Ctrl + clic en un enlace [[ ]] abre la nota.
-            TapHandler {
-                acceptedModifiers: Qt.ControlModifier
-                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onTapped: punto => { raiz.enfocada(); raiz.enlacePulsado(editor.positionAt(punto.position.x, punto.position.y)) }
-            }
-            TapHandler {
-                acceptedButtons: Qt.RightButton
-                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onTapped: { raiz.enfocada(); editor.forceActiveFocus(); raiz.menuPedido() }
-            }
-        }
-
-        Repeater { // nivel de los títulos y «…» de lo plegado
-            model: ayudas.marcas
-            Text {
-                required property var modelData
-                x: modelData.x
-                y: editor.y + modelData.y
-                height: modelData.alto
-                verticalAlignment: Text.AlignVCenter
-                text: modelData.texto
-                font.pixelSize: modelData.plegado ? 15 : raiz.opciones && raiz.opciones.nivel === "izquierda" ? 9 : 11
-                font.bold: modelData.plegado
-                color: modelData.plegado ? tema.acento : tema.tenue
-                Rectangle { visible: modelData.plegado; z: -1; anchors.centerIn: parent; width: parent.width + 8; height: 16; radius: 4; color: tema.marcado }
-                TapHandler { enabled: modelData.plegado; onTapped: ayudas.plegar(modelData.linea) }
-            }
-        }
-    }
-
-    BarraTabla {
-        id: barra
-        ayudas: raiz.ayudas
-        comandos: raiz.comandos
-        tope: raiz.width - margen.width - 12
-        visible: ayudas.enTabla && !ayudas.sugiriendo && raiz.comandos !== null && (editor.activeFocus || filtro || ratonEncima || menuVisto)
-        x: margen.width + Math.max(4, Math.min(editor.leftPadding - carril.contentX, raiz.width - margen.width - width - 8))
-        y: {
-            const alli = editor.y - carril.contentY + ayudas.tabla.y
-            const arriba = alli - height - 4
-            // En una tabla larga se queda arriba, sin salirse de ella.
-            return arriba >= 4 ? arriba : Math.min(4, alli + ayudas.tabla.height - height)
-        }
-        // Si tapa texto de la nota, casi transparente hasta que se acerca el ratón.
-        opacity: tema.tactil || menuVisto || filtro || ratonEncima || (!ayudas.tapa && y > 4) ? 1 : 0.35
-        onHecho: editor.forceActiveFocus()
-    }
-
-    Sugeridas {
-        ayudas: raiz.ayudas
-        visible: raiz.ayudas.sugiriendo
-        readonly property real linea: editor.y - carril.contentY + raiz.ayudas.lugar.y
-        readonly property bool debajo: linea + raiz.ayudas.lugar.height + height + 6 <= raiz.height || linea < raiz.height / 2
-        x: Math.max(8, Math.min(margen.width + raiz.ayudas.lugar.x - carril.contentX - 10, raiz.width - width - 8))
-        y: debajo ? linea + raiz.ayudas.lugar.height + 4 : linea - height - 4
-        z: 5
+        onLoaded: { raiz.llevarLectura(); Qt.callLater(() => { if (!raiz.mandaLectura) raiz.llevarLectura() }) }
     }
 }

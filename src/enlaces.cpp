@@ -81,7 +81,7 @@ QList<Cambio> cambiosDeEnlaces(const QString &texto, int nota, const Mudanza &m)
     for (auto it = wiki.globalMatch(limpio); it.hasNext();) {
         const auto c = it.next();
         const QString dentro = c.captured(1);
-        const QString destino = dentro.section(QLatin1Char('|'), 0, 0);
+        const QString destino = sinBarra(dentro.section(QLatin1Char('|'), 0, 0));
         const auto viejo = m.nombresAntes.buscar(destino, carpetaAntes);
         if (viejo.nota < 0) {
             // Un adjunto escrito con su ruta: ![[Carpeta/foto.png]]

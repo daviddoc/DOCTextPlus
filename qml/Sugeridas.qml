@@ -6,7 +6,8 @@ Rectangle {
     id: cuadro
     required property var ayudas
     readonly property int alto: tema.tactil ? 42 : 28
-    width: Math.min(parent.width - 16, 420)
+    property real tope: 400 // el sitio que hay
+    width: Math.min(tope - 16, 420)
     height: Math.min(lista.count, tema.tactil ? 4 : 8) * alto + 8
     radius: 8
     color: tema.cabecera

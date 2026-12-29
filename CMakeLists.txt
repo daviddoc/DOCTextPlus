@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DOCTextPlus VERSION 0.2.5 LANGUAGES CXX)
+project(DOCTextPlus VERSION 0.2.6 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,6 +17,9 @@ qt_add_executable(doctextplus
     src/arbol.h
     src/ayudas.cpp
     src/ayudas.h
+    externo/md4c/md4c.c
+    src/bloques.cpp
+    src/bloques.h
     src/boveda.cpp
     src/boveda.h
     src/datos.cpp
@@ -36,6 +39,8 @@ qt_add_executable(doctextplus
     src/historial.h
     src/indice.cpp
     src/indice.h
+    src/lectura.cpp
+    src/lectura.h
     src/lista.cpp
     src/lista.h
     src/listas.cpp
@@ -90,6 +95,7 @@ qt_add_resources(doctextplus recursos
         qml/Filas.qml
         qml/Comandos.qml
         qml/ListaBuscada.qml
+        qml/Leer.qml
         qml/Main.qml
         qml/Menus.qml
         qml/Opcion.qml
@@ -140,7 +146,7 @@ if(PRUEBAS)
     add_test(NAME etapa1 COMMAND etapa1)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     qt_add_executable(sesion pruebas/sesion.cpp ${NUCLEO}
-        src/arbol.cpp src/arbol.h src/boveda.cpp src/boveda.h src/diferencias.cpp src/editor.cpp src/editor.h src/externos.cpp src/externos.h
+        externo/md4c/md4c.c src/bloques.cpp src/lectura.cpp src/lectura.h src/arbol.cpp src/arbol.h src/boveda.cpp src/boveda.h src/diferencias.cpp src/editor.cpp src/editor.h src/externos.cpp src/externos.h
         src/ayudas.cpp src/ayudas.h src/datos.cpp src/datos.h src/formato.cpp src/sugerir.cpp src/listas.cpp src/tablas.cpp src/lista.cpp src/lista.h src/reparto.cpp src/resaltador.cpp src/sesion.cpp src/sesion.h src/tema.cpp src/tema.h)
     target_include_directories(sesion PRIVATE src)
     target_link_libraries(sesion PRIVATE Qt6::Quick Qt6::Svg Qt6::Test)
@@ -161,7 +167,7 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "es.doc.doctextplus"
         QT_ANDROID_APP_NAME "DOCText Plus"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
-        QT_ANDROID_VERSION_CODE 9
+        QT_ANDROID_VERSION_CODE 10
         # 34, como DOCText: la barra de estado no tapa la app.
         QT_ANDROID_TARGET_SDK_VERSION 34
         QT_ANDROID_COMPILE_SDK_VERSION 36

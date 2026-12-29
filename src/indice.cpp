@@ -122,7 +122,7 @@ void analizar(const QString &texto, Nota &nota, QStringList &etiquetas)
         Lineas lineas(limpio);
         for (auto it = r.wiki.globalMatch(limpio); it.hasNext();) {
             const auto m = it.next();
-            const QString destino = m.captured(1).section(QLatin1Char('|'), 0, 0).trimmed();
+            const QString destino = sinBarra(m.captured(1).section(QLatin1Char('|'), 0, 0)).trimmed();
             const QString archivo = destino.section(QLatin1Char('#'), 0, 0).trimmed();
             if (destino.isEmpty() || (archivo.isEmpty() && destino.mid(1).trimmed().isEmpty()))
                 continue;
@@ -182,7 +182,7 @@ bool seDejaLeer(const QString &carpeta)
 }
 
 void listar(const QString &carpeta, const QString &prefijo, QList<Archivo> &salida, QStringList &carpetas,
-            QStringList &ilegibles, const std::atomic_bool &cancelar)
+            QStringList &ilegibles, QHash<QString, QString> &adjuntos, const std::atomic_bool &cancelar)
 {
     carpetas += carpeta;
     const auto entradas = QDir(carpeta).entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
@@ -196,9 +196,13 @@ void listar(const QString &carpeta, const QString &prefijo, QList<Archivo> &sali
             continue; // .doctext, .obsidian, .git…
         if (e.isDir()) {
             if (nombre != QLatin1String("node_modules") && !e.isSymLink())
-                listar(e.filePath(), prefijo + nombre + QLatin1Char('/'), salida, carpetas, ilegibles, cancelar);
+                listar(e.filePath(), prefijo + nombre + QLatin1Char('/'), salida, carpetas, ilegibles, adjuntos, cancelar);
         } else if (esMarkdown(nombre)) {
             salida.append({prefijo + nombre, e.lastModified().toMSecsSinceEpoch(), e.size()});
+        } else if (!tipoDeAdjunto(nombre).isEmpty()) {
+            QString &a = adjuntos[sinTildes(nombre)];
+            if (a.isEmpty() || prefijo.count(QLatin1Char('/')) < a.count(QLatin1Char('/'))) // el menos anidado
+                a = prefijo + nombre;
         }
     }
 }
@@ -258,7 +262,7 @@ std::shared_ptr<const Indice> Indice::construir(const QString &raiz, const std::
     auto indice = std::make_shared<Indice>();
     indice->raiz = raiz;
     QList<Archivo> archivos;
-    listar(raiz, QString(), archivos, indice->carpetas, indice->ilegibles, cancelar);
+    listar(raiz, QString(), archivos, indice->carpetas, indice->ilegibles, indice->adjuntos, cancelar);
 
     QCollator orden{QLocale(QLocale::Spanish)};
     orden.setNumericMode(true);
@@ -296,6 +300,7 @@ std::shared_ptr<const Indice> Indice::releer(const std::shared_ptr<const Indice>
     indice->raiz = anterior->raiz;
     indice->carpetas = anterior->carpetas;
     indice->ilegibles = anterior->ilegibles;
+    indice->adjuntos = anterior->adjuntos;
     indice->notas.reserve(anterior->notas.size());
     for (const Nota &n : anterior->notas) {
         if (rutas.contains(n.ruta)) {
@@ -383,6 +388,34 @@ void Indice::terminar()
 int Indice::resolver(const QString &destino, int desde) const
 {
     return m_nombres.buscar(destino, desde >= 0 ? carpetaDe(notas[desde].ruta) : QString()).nota;
+}
+
+Indice::Lugar Indice::lugarDe(const QString &destino, const QString &desde) const
+{
+    const QString d = destino.trimmed();
+    if (d.startsWith(QLatin1Char('#')))
+        if (const int n = numeroDe(desde); n >= 0 && m_nombres.buscar(d, {}).nota < 0)
+            return {n, d.mid(1)};
+    const Nombres::Destino r = m_nombres.buscar(d, carpetaDe(desde));
+    return {r.nota, r.nota < 0 ? QString() : d.mid(r.largo).section(QLatin1Char('#'), 1)};
+}
+
+QString Indice::adjunto(const QString &destino, const QString &carpeta) const
+{
+    const QString d = destino.trimmed().section(QLatin1Char('#'), 0, 0);
+    if (d.isEmpty())
+        return {};
+    if (QDir::isAbsolutePath(d))
+        return QFileInfo(d).isFile() ? d : QString();
+    // Junto a la nota, desde la raíz o, si no, donde haya uno que se llame así.
+    QStringList sitios{carpeta};
+    if (!raiz.isEmpty() && raiz != carpeta)
+        sitios += raiz;
+    for (const QString &s : std::as_const(sitios))
+        if (const QString a = QDir::cleanPath(s + QLatin1Char('/') + d); !s.isEmpty() && QFileInfo(a).isFile())
+            return a;
+    const QString a = adjuntos.value(sinTildes(d.section(QLatin1Char('/'), -1)));
+    return a.isEmpty() ? QString() : raiz + QLatin1Char('/') + a;
 }
 
 QList<Etiqueta> Indice::resumenEtiquetas() const

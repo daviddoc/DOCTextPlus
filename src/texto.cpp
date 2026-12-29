@@ -1,5 +1,7 @@
 #include "texto.h"
 
+#include <QHash>
+#include <QRegularExpression>
 #include <QFile>
 
 #include <array>
@@ -188,4 +190,24 @@ QString cambiarLetras(const QString &texto, const QString &como)
         return s;
     }
     return r;
+}
+
+QString claveDeEncabezado(const QString &texto)
+{
+    static const QRegularExpression raros(QStringLiteral("[#|^:%\\[\\]]"));
+    return sinTildes(texto).replace(raros, QStringLiteral(" ")).simplified();
+}
+
+QString tipoDeAdjunto(const QString &nombre)
+{
+    static const QHash<QString, QString> tipos = [] {
+        QHash<QString, QString> h;
+        const std::pair<const char *, const char *> t[] = {{"imagen", "png jpg jpeg gif svg webp bmp avif ico"}, {"audio", "mp3 wav m4a ogg oga flac aac opus"}, {"video", "mp4 webm ogv mov mkv m4v"}, {"pdf", "pdf"}};
+        for (const auto &[tipo, exts] : t)
+            for (const QString &e : QString::fromLatin1(exts).split(QLatin1Char(' ')))
+                h.insert(e, QString::fromLatin1(tipo));
+        return h;
+    }();
+    const auto p = nombre.lastIndexOf(QLatin1Char('.'));
+    return p < 0 ? QString() : tipos.value(nombre.mid(p + 1).toLower());
 }

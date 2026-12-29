@@ -1,6 +1,7 @@
 #pragma once
 
 #include "arbol.h"
+#include "bloques.h"
 #include "datos.h"
 #include "indice.h"
 #include "lista.h"
@@ -99,6 +100,9 @@ public:
     // Encabezados que contienen esa línea de la nota, del más general al más concreto: [{texto, linea}].
     Q_INVOKABLE QVariantList seccionesDe(const QString &ruta, int linea) const;
     // Mira si algo ha cambiado en la carpeta (al volver a la ventana y cuando avisa el sistema).
+    // A dónde lleva un enlace de la vista de lectura: { nota, linea }, { archivo } o nada.
+    Q_INVOKABLE QVariantMap destinoDe(const QString &enlace, const QString &desde) const;
+    Leyente leyente() const; // para la vista de lectura
     Q_INVOKABLE void refrescar();
 
     // Puntos de parecido entre lo escrito y un texto; -1 si no se parecen (para la paleta de comandos).

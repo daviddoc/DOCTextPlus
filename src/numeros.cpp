@@ -93,6 +93,30 @@ int Numeros::lineaEn(double y) const
     return m_documento ? Ayudas::bloqueEn(m_documento, y - m_arriba - relleno()).blockNumber() : -1;
 }
 
+double Numeros::lineaExacta(double y) const
+{
+    if (!m_documento)
+        return 0;
+    const double donde = y - m_arriba - relleno();
+    const QTextBlock b = Ayudas::bloqueEn(m_documento, donde);
+    const QRectF r = m_documento->documentLayout()->blockBoundingRect(b);
+    return donde <= 0 || !b.isValid() ? 0 : b.blockNumber() + (r.height() > 0 ? qBound(0.0, (donde - r.y()) / r.height(), 0.999) : 0);
+}
+
+double Numeros::alturaDe(double linea) const
+{
+    if (!m_documento)
+        return 0;
+    const QTextBlock b = m_documento->findBlockByNumber(qBound(0, int(linea), m_documento->blockCount() - 1));
+    const QRectF r = m_documento->documentLayout()->blockBoundingRect(b);
+    return relleno() + r.y() + r.height() * (linea - int(linea));
+}
+
+int Numeros::posicionDe(int linea) const
+{
+    return m_documento ? m_documento->findBlockByNumber(qBound(0, linea, m_documento->blockCount() - 1)).position() : 0;
+}
+
 void Numeros::seleccionar(int desde, int hasta)
 {
     if (!m_documento || !m_editor)

@@ -15,6 +15,9 @@ Item {
     property bool izquierdaVista: false
     property bool derechaVista: false
     property bool menuAbierto: false
+    property int modo: 0 // 0 editar, 1 las dos cosas, 2 leer
+    readonly property bool sePuedeLeer: vista !== null && vista.ayudas.prosa
+    signal modoPedido(int modo)
     readonly property alias barra: pestanas
     readonly property real arriba: barraEntera.height + ubicacion.height // donde empieza el texto
 
@@ -58,6 +61,27 @@ Item {
         Row {
             id: derechos
             anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+            Repeater {
+                model: panel.ancha && panel.width > 560 ? [["document-edit", "Editar"], ["view-split-left-right", "Editar y leer"], ["view-visible", "Leer"]] : []
+                Boton {
+                    required property int index
+                    required property var modelData
+                    visible: panel.sePuedeLeer
+                    text: modelData[1]
+                    atajo: index === 1 ? "" : "Ctrl+E"
+                    icono: modelData[0]
+                    soloIcono: true
+                    activo: panel.modo === index
+                    onClicked: { panel.enfocar(); panel.modoPedido(index) }
+                }
+            }
+            Boton { // si no hay sitio, uno que alterna
+                visible: panel.sePuedeLeer && !(panel.ancha && panel.width > 560)
+                text: panel.modo === 2 ? "Editar" : "Leer"
+                icono: panel.modo === 2 ? "document-edit" : "view-visible"
+                soloIcono: true
+                onClicked: { panel.enfocar(); panel.modoPedido(panel.modo === 2 ? 0 : 2) }
+            }
             Boton { id: botonMenu; text: "Menú de la nota"; icono: "view-more-horizontal"; soloIcono: true; mudo: panel.menuAbierto; onClicked: { panel.enfocar(); panel.menuPedido(botonMenu) } }
             Boton { text: "Panel derecho"; icono: "sidebar-expand-right"; soloIcono: true; visible: panel.conDerecha; activo: panel.derechaVista; onClicked: panel.alternarDerecha() }
         }

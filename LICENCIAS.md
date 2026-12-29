@@ -4,6 +4,7 @@
 |---|---|---|---|
 | Iconos de Breeze (`recursos/iconos`) | © 2014 Uri Herrera y otros, KDE. <https://invent.kde.org/frameworks/breeze-icons> | LGPL 3 o posterior, con la aclaración para iconos | `licencias/breeze-iconos.txt`, `licencias/LGPL-3.txt`, `licencias/GPL-3.txt` |
 | DejaVu Sans Mono (`recursos/fuentes`), versión 2.37 | © 2003 Bitstream, Inc.; © 2006 Tavmjong Bah; los cambios de DejaVu son de dominio público. <https://dejavu-fonts.github.io> | Bitstream Vera y Arev | `licencias/dejavu.txt` |
+| md4c 0.5.2 (`externo/md4c`), con un cambio pequeño que se cuenta en su `LEEME.md` | © 2016-2024 Martin Mitáš. <https://github.com/mity/md4c> | MIT | `licencias/md4c.txt` |
 | Qt 6 (bibliotecas que usa el programa, sin modificar) | The Qt Company Ltd. y otros. <https://www.qt.io> | LGPL 3 | `licencias/LGPL-3.txt`, `licencias/GPL-3.txt` |
 
 Los iconos no se han modificado: el programa los tiñe con el color del tema al dibujarlos. `folder.svg` es `folder-symbolic.svg` con otro nombre, y `view-more-horizontal.svg`, `view-more-horizontal-symbolic.svg`.

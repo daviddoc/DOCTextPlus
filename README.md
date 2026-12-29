@@ -7,7 +7,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 ## Etapas
 
 1. **Guardar sin riesgo** (hecha).
-2. **Uso diario en escritorio** (en curso): pestañas, árbol de carpetas, paleta de comandos, atajos, panel derecho y paneles divididos, hechos; faltan lectura y buscar y reemplazar.
+2. **Uso diario en escritorio** (en curso): pestañas, árbol de carpetas, paleta de comandos, atajos, panel derecho y paneles divididos y vista de lectura, hechos; falta buscar y reemplazar.
 3. **Escribir** (casi): tablas, listas, títulos, llamadas, plegado, snippets, personas, etiquetas y autocompletado, hechos; falta renombrar etiquetas en todas las notas.
 4. **Agenda y Procesos.**
 5. **Android** (primera versión hecha): archivos sueltos de otras apps y bóveda en una carpeta del dispositivo. También la barra de botones sobre el teclado.
@@ -51,6 +51,14 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 - **Snippets, etiquetas base y personas** salen de la carpeta `.doctext`, con los archivos de DOCText (`snippets.md`, `etiquetas.md`, `personas.md` o `personas.csv`). Se cambian desde el panel derecho (F2 o el lápiz) o abriendo el archivo.
 - **Barra de botones** encima del teclado del móvil. En Ajustes se eligen los botones y su orden, o que salga también en el ordenador.
 
+## Leer
+
+- **Ctrl+E**, o el ojo de arriba: leer la nota con su formato. El icono de en medio pone las dos cosas a la vez, y van a la par. Cada panel recuerda cómo se veía.
+- Las casillas se marcan con un clic, y las llamadas con `-` o `+` se pliegan. Los enlaces abren la nota (con Ctrl, en otra pestaña), las etiquetas las buscan y lo de fuera se abre en su programa.
+- Se ven las imágenes (`![[foto.png|300]]`), las notas incrustadas (`![[nota#Apartado]]`), las propiedades y el código con colores. Las imágenes de internet no se bajan: queda su enlace.
+- Con el teclado: flechas, espacio, RePág, AvPág, Inicio y Fin. Botón derecho (o pulsación larga): copiar, o editar por ahí.
+- De momento, el texto se selecciona trozo a trozo; fórmulas, Mermaid y PDF llegarán más adelante.
+
 ## Archivos de fuera de la bóveda
 
 **Ctrl+Mayús+O**, o `./doctextplus archivo.md`. Vale cualquier archivo de texto. Llevan una flecha (↗) en la pestaña.
@@ -80,8 +88,8 @@ En Windows, `medir-memoria.bat` o `medir-memoria.bat DOCText`. Ahí se mide el �
 
 ## Pruebas
 
-`cmake -DPRUEBAS=ON` y `ctest`. `etapa1` prueba la lectura, el guardado, el historial y los enlaces; `sesion`, el editor entero con cambios desde fuera, conflictos y errores. `escribir`, las tablas, las listas y el plegado con la vista de verdad. `paridad` compara tablas y listas con casos resueltos por DOCText, y `volcar` escribe en JSON lo que entiende el índice, para compararlo con DOCText.
+`cmake -DPRUEBAS=ON` y `ctest`. `etapa1` prueba la lectura, el guardado, el historial y los enlaces; `sesion`, el editor entero con cambios desde fuera, conflictos y errores. `escribir`, las tablas, las listas, el plegado y la lectura con la vista de verdad. `paridad` compara tablas y listas con casos resueltos por DOCText, y `volcar` escribe en JSON lo que entiende el índice, para compararlo con DOCText.
 
 ## Licencias
 
-Iconos y colores de Breeze (KDE) y letra DejaVu Sans Mono: ver [LICENCIAS.md](LICENCIAS.md).
+Iconos y colores de Breeze (KDE), letra DejaVu Sans Mono y md4c para leer el Markdown: ver [LICENCIAS.md](LICENCIAS.md).

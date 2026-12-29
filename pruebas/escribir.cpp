@@ -2,6 +2,7 @@
 #include "ayudas.h"
 #include "boveda.h"
 #include "externos.h"
+#include "lectura.h"
 #include "numeros.h"
 #include "sesion.h"
 #include "tema.h"
@@ -23,13 +24,25 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTextBlock>
+#include <QTextCursor>
 
+#include <chrono>
+#include <csignal>
 #include <cstdio>
+#include <cstdlib>
+#include <thread>
 #include <random>
 
 static int fallos = 0, hechas = 0;
+static volatile int por = 0; // si se rompe, por dónde iba
+static void roto(int) { std::fprintf(stderr, "ROTO tras la linea %d\n", int(por)); std::_Exit(3); }
+static void vigilar() // si se queda parado, que diga dónde
+{
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    std::thread([] { std::this_thread::sleep_for(std::chrono::seconds(240)); std::fprintf(stderr, "PARADO tras la linea %d\n", int(por)); std::_Exit(4); }).detach();
+}
 static std::function<void()> ver;
-#define VER(x) do { ++hechas; if (!(x)) { ++fallos; std::printf("MAL linea %d  %s\n", __LINE__, #x); if (ver) ver(); } } while (0)
+#define VER(x) do { por = __LINE__; ++hechas; if (!(x)) { ++fallos; std::printf("MAL linea %d  %s\n", __LINE__, #x); if (ver) ver(); } } while (0)
 
 static QQuickWindow *ventana;
 static QTemporaryDir *carpeta;
@@ -56,7 +69,7 @@ Item {
     property var opciones: ({ sangria: "2", nivel: "final", guias: true, listas: true, flechas: true })
     width: 700; height: 600
     Repeater { model: raiz.sesion.vistas
-        Vista { width: 700; height: 600; sesion: raiz.sesion; boveda: raiz.boveda; opciones: raiz.opciones; visible: vista.grupo !== null; z: vista.grupo && vista.grupo.enfocado ? 1 : 0 }
+        Vista { modo: vista.grupo ? vista.grupo.modo : 0; width: 700; height: 600; sesion: raiz.sesion; boveda: raiz.boveda; opciones: raiz.opciones; visible: vista.grupo !== null; z: vista.grupo && vista.grupo.enfocado ? 1 : 0 }
     }
 })", QUrl::fromLocalFile(QML "/prueba.qml"));
         raiz.reset(qobject_cast<QQuickItem *>(c.createWithInitialProperties({{"sesion", QVariant::fromValue(&sesion)}, {"boveda", QVariant::fromValue(&boveda)}})));
@@ -108,6 +121,9 @@ Item {
 
 int main(int argc, char *argv[])
 {
+    vigilar();
+    std::signal(SIGSEGV, roto);
+    std::signal(SIGABRT, roto);
     QStandardPaths::setTestModeEnabled(true);
     QTemporaryDir ajustes, caja;
     carpeta = &caja;
@@ -118,6 +134,7 @@ int main(int argc, char *argv[])
     QFontDatabase::addApplicationFont(QML "/../recursos/fuentes/DejaVuSansMono.ttf");
     QFile(caja.filePath("z.md")).open(QIODevice::WriteOnly);
     qmlRegisterType<Ayudas>("DOCText", 1, 0, "Ayudas");
+    qmlRegisterType<Lectura>("DOCText", 1, 0, "Lectura");
     qmlRegisterType<Numeros>("DOCText", 1, 0, "Numeros");
     Tema tema;
     QQuickWindow v;
@@ -547,6 +564,106 @@ int main(int argc, char *argv[])
             s.deshacer();
         VER(s.texto() == antes || !d->isUndoAvailable());
     }
+    { // Lo que entiende la vista de lectura.
+        Leyente l;
+        l.nota = [](const QString &d, const QString &) { const bool si = d.startsWith("Otra"); return Leyente::Destino{si, si ? "c/Otra.md" : QString(), d.section('#', 1)}; };
+        l.adjunto = [](const QString &d, const QString &) { return d.startsWith("si") ? "/x/" + d : QString(); };
+        l.texto = [](const QString &) { return QStringLiteral("uno\n\n# A\n- [ ] dentro\n![[Otra#A]]\n# B\nfin"); };
+        l.medir = [](const QString &x) { return x.size() * 8.0; };
+        // Cada trozo, en una línea: tipo, línea, capas, marca y texto sin formato salvo negritas y enlaces.
+        const auto trocear = [&](const char *t) {
+            QStringList r;
+            for (const Bloque &b : partirEnBloques(QString::fromUtf8(t), "n.md", l)) {
+                QString h = b.tipo == Bloque::Fila ? b.celdas.join('|') : b.html;
+                h.replace(QRegularExpression("<a href=\"([^\"]*)\"[^>]*>"), "<\\1>").replace("</a>", "</>").replace(QRegularExpression("<span style=\"background[^>]*>(.*?)</span>"), "{\\1}").replace(QRegularExpression("<span[^>]*>|</span>"), "");
+                r += QStringLiteral("%1 %2%3 %4%5%6 %7").arg(QLatin1Char("THCFRI?LNP"[b.tipo])).arg(b.linea).arg(b.fin != b.linea ? "-" + QString::number(b.fin) : QString()).arg(b.capas.size()).arg(b.marca, b.casilla < 0 ? QString() : b.casilla ? "[x]" : "[ ]", h);
+            }
+            return r.join('\n');
+        };
+        const auto es = [&](const char *t, const char *bien, int linea) {
+            ++hechas;
+            if (const QString r = trocear(t); r != QString::fromUtf8(bien)) {
+                ++fallos;
+                std::printf("MAL linea %d\n--- sale\n%s\n--- se espera\n%s\n", linea, qPrintable(r), bien);
+            }
+        };
+        es("# Uno\nHola **a** *b* ~~c~~ ==d==\notra", "H 0 0 Uno\nT 1-2 0 Hola <b>a</b> <i>b</i> <s>c</s> {d}<br/>otra", __LINE__);
+        es("a == b == c\n\n==x **y** z== ==suelto", "T 0 0 a == b == c\nT 2 0 {x }<b>{y}</b>{ z} ==suelto", __LINE__);
+        es("- a\n- [ ] b\n    - [x] c\n\n1. d\n2) e", "T 0 1• a\nT 1 1•[ ] b\nT 2 2◦[x] c\nT 4 11. d\nT 5 12) e", __LINE__);
+        es("[[Otra|x]] [[No]] [w](http://a.b/c?d=1&e=2) #tag/a #12 a#b `#c`", "T 0 0 <nota:Otra>x</> <nota:No>No</> <http://a.b/c?d=1&amp;e=2>w</> <etiqueta:#tag/a>#tag/a</> #12 a#b #c", __LINE__);
+        es("| a | b |\n| - | -: |\n| [[Otra\\|x]] | y<br>z |\n| 1 |", "F 0 0 a|b\nF 2 0 <nota:Otra>x</>|y<br/>z\nF 3 0 1|", __LINE__);
+        es("> [!aviso]- Ojo **a**\n> b\n> - c\n\n> cita\n\n> [!tip]\n> d", "L 0 1 Ojo <b>a</b>\nT 1 1 b\nT 2 2• c\nT 4 1 cita\nL 6 1 Consejo\nT 7 1 d", __LINE__);
+        es("a ![[si.png|300]] b\n![t|20x30](si%20x.png)\n![[no.png]]\n![[Nada]]", "T 0 0 a\nI 0 0 /x/si.png\nT 0 0 b\nI 1 0 /x/si x.png\n? 2 0 No se encuentra «no.png»\n? 3 0 No se encuentra la nota «Nada»", __LINE__);
+        es("x\n\n![[Otra#A]]", "T 0 0 x\nN 2 1 Otra › A\nH 2 1 A\nT 2 2•[ ] dentro\nN 2 3 Otra › A", __LINE__);
+        es("---\na: 1\n---\n```py\nx\ny\n```\nz", "P 1 1 a&nbsp;&nbsp;1\nC 3-5 0 x\ny\nT 7 0 z", __LINE__);
+        es("```\n[[a\\|b]] ![[c]]\n```\n`![[c]]` \\![[Otra]]\n***", "C 0-1 0 [[a\\|b]] ![[c]]\nT 3 0 ![[c]] !<nota:Otra>Otra</>\nR 4 0 ", __LINE__);
+        es("<b>no</b> &amp; &lt; <script>x</script>", "T 0 0 &lt;b&gt;no&lt;/b&gt; &amp; &lt; &lt;script&gt;x&lt;/script&gt;", __LINE__);
+        // Con cualquier cosa: ni se rompe ni se sale de la nota, y las líneas van en orden.
+        const QStringList trozos{"- ", "  ", "\t", "> ", "> [!nota]- ", "#", "# ", "#a", "|", "| - | - |", "\n", "\n", "\n\n", "```", "`", "**", "*", "==", "~~", "[[", "]]", "![[", "Otra", "si.png", "\\|", "\\", "[ ] ", "[x] ", "1. ", "a", "ñ 😀", "](", ")", "[", "http://a.b", "<br>", "&amp;", "&#0;", "---\n", "---", "\u0001", "!", "%"};
+        std::mt19937 azar(6);
+        for (int i = 0; i < 6000; ++i) {
+            QString t;
+            for (int k = int(azar() % 40); k >= 0; --k)
+                t += trozos[int(azar() % trozos.size())];
+            int antes = 0;
+            const int ultima = int(t.count('\n'));
+            bool bien = true;
+            for (const Bloque &b : partirEnBloques(t, "n.md", l)) {
+                bien = bien && b.linea >= antes && b.fin >= b.linea && b.fin <= ultima + 1 && (b.tipo != Bloque::Fila || (b.tabla && b.celdas.size() <= b.tabla->justos.size()));
+                antes = b.linea;
+            }
+            if (!bien)
+                for (const Bloque &b : partirEnBloques(t, "n.md", l))
+                    std::printf("  tipo %d linea %d-%d de %d %s\n", b.tipo, b.linea, b.fin, ultima, qPrintable(b.html.left(40)));
+            if (!bien)
+                std::printf("%s\n", qPrintable(t.toHtmlEscaped().replace('\n', "⏎")));
+            VER(bien);
+        }
+    }
+    { // Leer: casillas, plegar llamadas, ir a una línea y seguir los cambios.
+        QString t = "# Uno\n\n- [ ] a\n- [x] b\n\n> [!nota]- Cerrada\n> dentro\n\n";
+        for (int i = 0; i < 300; ++i)
+            t += QStringLiteral("Párrafo %1 con algo de texto.\n\n").arg(i);
+        s.nota(t);
+        s.sesion.grupo()->ponerModo(2);
+        const auto leer = [&] { return s.una()->property("lectura").value<QQuickItem *>(); };
+        VER(QTest::qWaitFor([&] { return leer() && leer()->property("cuantas").toInt() == 304; }, 3000));
+        auto *m = leer() ? leer()->findChild<Lectura *>() : nullptr;
+        VER(m != nullptr);
+        if (m) {
+            VER(!s.ed()->isVisible());
+            VER(m->marcar(1) && s.texto().contains("- [x] a\n- [x] b"));
+            VER(m->marcar(2) && s.texto().contains("- [x] a\n- [ ] b"));
+            VER(!m->marcar(0) && s.sesion.actual()->sinGuardar());
+            m->plegar(3);
+            VER(m->cuantas() == 305);
+            m->plegar(3);
+            VER(m->cuantas() == 304);
+            QMetaObject::invokeMethod(s.una(), "irALinea", Q_ARG(int, 6));
+            VER(m->cuantas() == 305); // se despliega para enseñarla
+            QMetaObject::invokeMethod(s.una(), "irALinea", Q_ARG(int, 408));
+            QTest::qWait(30);
+            const double alli = leer()->property("arriba").toDouble();
+            VER(leer()->property("primera").toInt() >= 402 && leer()->property("primera").toInt() <= 408);
+            // Al volver a editar se sigue más o menos por el mismo sitio, y al leer otra vez también.
+            s.sesion.grupo()->ponerModo(0);
+            QTest::qWait(30);
+            VER(s.ed()->isVisible() && !leer());
+            s.sesion.grupo()->ponerModo(1);
+            QTest::qWait(30);
+            VER(s.ed()->isVisible() && leer() && qAbs(leer()->property("arriba").toDouble() - alli) < 40);
+            // Lo que se escribe aparece al momento, sin rehacer lo demás.
+            auto *m2 = leer()->findChild<Lectura *>();
+            int quitadas = 0;
+            QObject::connect(m2, &Lectura::rowsRemoved, m2, [&] { ++quitadas; });
+            s.tras("Párrafo 200");
+            s.ed()->forceActiveFocus();
+            s.e(" nuevo");
+            VER(QTest::qWaitFor([&] { for (int i = 0; i < m2->cuantas(); ++i) if (m2->data(m2->index(i), Lectura::Plano).toString().contains("200 nuevo")) return true; return false; }, 2000));
+            VER(quitadas == 0);
+            s.sesion.grupo()->ponerModo(0);
+        }
+    }
     { // Una nota grande: que escribir siga siendo inmediato.
         QString g;
         for (int i = 0; i < 6000; ++i)
@@ -566,6 +683,15 @@ int main(int argc, char *argv[])
         QCoreApplication::processEvents();
         std::printf("%d KB: abrir %lld ms, cada tecla %.1f ms, plegar todo %lld ms\n", int(g.size() / 1024), abrir, tecla, r.elapsed());
         s.ay()->plegarTodo(false);
+        r.restart();
+        s.sesion.grupo()->ponerModo(2);
+        QTest::qWait(1);
+        auto *m = s.una()->property("lectura").value<QQuickItem *>()->findChild<Lectura *>();
+        const auto pasar = r.elapsed();
+        r.restart();
+        m->actualizar();
+        std::printf("leer: %lld ms; volver a mirar el texto, %lld ms; %d trozos\n", pasar, r.elapsed(), m->cuantas());
+        s.sesion.grupo()->ponerModo(0);
     }
     std::printf("Qt %s: %d comprobaciones, %d fallos\n", qVersion(), hechas, fallos);
     s.raiz->setParentItem(nullptr);

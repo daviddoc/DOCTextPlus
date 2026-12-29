@@ -85,6 +85,13 @@ public:
                             const std::atomic_bool &cancelar, int maxLineas = 4) const;
 
     int resolver(const QString &destino, int desde = -1) const;
+    // Lo mismo desde una nota cualquiera, y con el encabezado aparte.
+    struct Lugar {
+        int nota = -1;
+        QString encabezado;
+    };
+    Lugar lugarDe(const QString &destino, const QString &desde) const;
+    QString adjunto(const QString &destino, const QString &carpeta) const; // archivo; vacío si no está
     QString archivo(int nota) const { return raiz + QLatin1Char('/') + notas[nota].ruta; }
 
     // Etiquetas para el panel: también los padres de las anidadas, con su cuenta.
@@ -94,6 +101,7 @@ public:
     QList<Nota> notas; // ordenadas por ruta
     QList<Etiqueta> etiquetas;
     QStringList carpetas;  // todas, para vigilar los cambios
+    QHash<QString, QString> adjuntos; // imágenes y demás: por su nombre, sin tildes ni mayúsculas
     QStringList ilegibles; // notas y carpetas que no se han podido leer
 
     int numeroDe(const QString &ruta) const { return m_numero.value(ruta, -1); }

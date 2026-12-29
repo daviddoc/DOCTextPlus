@@ -1246,5 +1246,50 @@ int Boveda::enlaceEn(const QString &texto, int posicion) const
     const QString dentro = texto.mid(inicio + 2, fin - inicio - 2);
     if (dentro.contains(QLatin1Char('\n')))
         return -1;
-    return m_indice->resolver(dentro.section(QLatin1Char('|'), 0, 0), desde);
+    return m_indice->resolver(sinBarra(dentro.section(QLatin1Char('|'), 0, 0)), desde);
+}
+
+QVariantMap Boveda::destinoDe(const QString &enlace, const QString &desde) const
+{
+    if (!m_indice)
+        return {};
+    if (!tipoDeAdjunto(enlace.section(QLatin1Char('#'), 0, 0)).isEmpty()) {
+        const QString a = m_indice->adjunto(enlace, carpetaDe(esExterna(desde) ? desde : m_raiz + QLatin1Char('/') + desde));
+        return a.isEmpty() ? QVariantMap{} : QVariantMap{{QStringLiteral("archivo"), a}};
+    }
+    // «#Encabezado» de un archivo de fuera: está en él mismo.
+    const bool aqui = enlace.startsWith(QLatin1Char('#')) && esExterna(desde);
+    const Indice::Lugar l = aqui ? Indice::Lugar{-1, enlace.mid(1)} : m_indice->lugarDe(enlace, desde);
+    if (l.nota < 0 && !aqui)
+        return {};
+    int linea = -1;
+    if (!l.encabezado.isEmpty())
+        if (const Nota *n = aqui ? notaDeRuta(desde) : &m_indice->notas[l.nota]) {
+            const QString clave = claveDeEncabezado(l.encabezado.section(QLatin1Char('#'), -1));
+            for (const Encabezado &e : n->encabezados)
+                if (claveDeEncabezado(e.texto) == clave) {
+                    linea = e.linea;
+                    break;
+                }
+        }
+    return {{QStringLiteral("nota"), l.nota}, {QStringLiteral("linea"), linea}};
+}
+
+Leyente Boveda::leyente() const
+{
+    Leyente l;
+    const auto indice = m_indice;
+    l.nota = [indice](const QString &destino, const QString &desde) -> Leyente::Destino {
+        if (!indice)
+            return {};
+        const Indice::Lugar x = indice->lugarDe(destino, desde);
+        if (x.nota < 0)
+            return {destino.startsWith(QLatin1Char('#')), {}, {}};
+        return {true, indice->notas[x.nota].ruta, x.encabezado.section(QLatin1Char('#'), -1)};
+    };
+    l.adjunto = [indice](const QString &destino, const QString &desde) {
+        return indice ? indice->adjunto(destino, carpetaDe(esExterna(desde) ? desde : indice->raiz + QLatin1Char('/') + desde)) : QString();
+    };
+    l.texto = [this](const QString &ruta) { return textoDe(m_indice->numeroDe(ruta)); };
+    return l;
 }
