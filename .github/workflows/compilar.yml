@@ -31,7 +31,7 @@ jobs:
           strip build/doctextplus
       - name: Pruebas
         run: |
-          sudo apt-get install -y --no-install-recommends qml6-module-qtquick
+          sudo apt-get install -y --no-install-recommends qml6-module-qtqml qml6-module-qtqml-workerscript qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtquick-controls qml6-module-qtquick-layouts
           cmake -S . -B pruebas-build -G Ninja -DPRUEBAS=ON
           cmake --build pruebas-build
           ctest --test-dir pruebas-build --output-on-failure
