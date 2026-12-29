@@ -197,7 +197,7 @@ public:
     Q_INVOKABLE QStringList rutasDe(const QList<int> &pestanas) const; // las que dejarían de estar abiertas
     // Primera nota (de esas, o de todas) que no se puede dejar sin decidir algo. Vacío si ninguna.
     Q_INVOKABLE QString atascada(const QStringList &rutas = {});
-    bool abierta(const QString &ruta) const { return usos(ruta) > 0; } // en alguna pestaña
+    Q_INVOKABLE bool abierta(const QString &ruta) const { return usos(ruta) > 0; } // en alguna pestaña
     // Al pasar a otra app: escribe los archivos de fuera que esperan a ese momento y apunta lo demás.
     void alSalir();
     void soltarDormidas(qint64 rato = 180000);

@@ -12,6 +12,7 @@ Rectangle {
     readonly property alias arbol: arbol
     signal abrirNota(int nota, int linea, bool nueva)
     signal abrirArchivo()
+    signal abrirAgenda(int linea)
     signal crear(bool carpeta)
     property bool menuAbierto: false
     signal menuBoveda()
@@ -178,7 +179,7 @@ Rectangle {
                         onLimpiado: { espera.stop(); panel.lanzar() }
                         onSalir: panel.salir()
                         Layout.fillWidth: true
-                        placeholderText: panel.reemplazando ? "Buscar exactamente esto" : "Buscar en todas las notas"
+                        placeholderText: panel.reemplazando ? "Buscar exactamente esto" : "Buscar en todo: texto, # o @"
                         onDisplayTextChanged: { panel.alLlegar = false; espera.restart() }
                         resultados: panel.reemplazando ? cambios : encontradas
                         conIntro: false
@@ -274,7 +275,7 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
-                    text: "Da igual con tildes o sin ellas. También vale \"frase exacta\", #etiqueta y ruta:carpeta."
+                    text: "Da igual con tildes o sin ellas. También vale \"frase exacta\", #etiqueta, @persona y ruta:carpeta, y juntarlos."
                     wrapMode: Text.Wrap
                     font.pixelSize: 13
                     color: tema.tenue
@@ -288,7 +289,17 @@ Rectangle {
                     notaActual: panel.boveda.notaActual
                     opacity: panel.boveda.buscando ? 0.5 : 1
                     visible: !panel.reemplazando
-                    onElegida: (tipo, titulo, nota, linea, otra) => { if (nota >= 0) panel.abrirNota(nota, linea, otra) }
+                    onElegida: (tipo, titulo, nota, linea, otra) => {
+                        if (tipo === "completa") {
+                            escrito.text = panel.boveda.completar(escrito.displayText, titulo)
+                            escrito.cursorPosition = escrito.length
+                            escrito.forceActiveFocus()
+                        } else if (tipo === "agenda") {
+                            panel.abrirAgenda(linea)
+                        } else if (nota >= 0) {
+                            panel.abrirNota(nota, linea, otra)
+                        }
+                    }
                 }
                 Cambios {
                     id: cambios

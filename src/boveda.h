@@ -107,7 +107,11 @@ public:
     // Qué enseña el panel derecho.
     enum Ficha { Enlaces, Esquema, Etiquetas, Snippets, Personas };
     Q_INVOKABLE void verFicha(int cual, const QString &filtro);
-    Q_INVOKABLE void buscar(const QString &texto);
+    Q_INVOKABLE void buscar(const QString &texto); // en las notas y en la agenda
+    // La nota de la agenda: la que esté abierta o, si no, la de la bóveda. Vacía si no hay.
+    Q_INVOKABLE QString agenda() const;
+    // Al buscar, lo que se ofrece para la «#» o la «@» que se está escribiendo.
+    Q_INVOKABLE QString completar(const QString &texto, const QString &elegida) const; // con ella puesta
     // Lo que se puede poner donde se está escribiendo.
     Sugerencias sugerencias(Contexto c, const QString &ruta, const QTextDocument *texto) const;
     // Abre en una pestaña un archivo de datos («snippets.md»…). Devuelve por qué no se puede, o vacío.

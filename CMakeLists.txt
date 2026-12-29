@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DOCTextPlus VERSION 0.2.11 LANGUAGES C CXX)
+project(DOCTextPlus VERSION 0.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,6 +15,8 @@ qt_add_executable(doctextplus
     src/main.cpp
     src/archivos.cpp
     src/colores.cpp
+    src/agenda.cpp
+    src/agenda.h
     src/arbol.cpp
     src/arbol.h
     src/ayudas.cpp
@@ -84,6 +86,8 @@ qt_add_executable(doctextplus
     src/teclas.h
     src/tema.cpp
     src/tema.h
+    src/vistaagenda.cpp
+    src/vistaagenda.h
 )
 
 # Bóveda inventada, para probar sin tocar notas de nadie.
@@ -102,6 +106,8 @@ endif()
 qt_add_resources(doctextplus recursos
     PREFIX "/"
     FILES
+        qml/Agenda.qml
+        qml/AgendaFicha.qml
         qml/Arbol.qml
         qml/BarraBuscar.qml
         qml/BarraLado.qml
@@ -162,21 +168,25 @@ endif()
 option(PRUEBAS "Compilar las pruebas" OFF)
 if(PRUEBAS)
     enable_testing()
-    set(NUCLEO src/disco.cpp src/enlaces.cpp src/historial.cpp src/indice.cpp src/nombres.cpp src/texto.cpp)
+    set(NUCLEO src/agenda.cpp src/disco.cpp src/enlaces.cpp src/historial.cpp src/indice.cpp src/nombres.cpp src/texto.cpp)
     foreach(p volcar etapa1)
         qt_add_executable(${p} pruebas/${p}.cpp ${NUCLEO})
         target_include_directories(${p} PRIVATE src)
         target_link_libraries(${p} PRIVATE Qt6::Core)
     endforeach()
+    qt_add_executable(agenda pruebas/agenda.cpp src/agenda.cpp) # con <casos.json>, compara con el motor de DOCText
+    target_include_directories(agenda PRIVATE src)
+    target_link_libraries(agenda PRIVATE Qt6::Core)
+    add_test(NAME agenda COMMAND agenda)
     # Se pasa a mano: paridad <casos.json>
-    qt_add_executable(paridad pruebas/paridad.cpp src/datos.cpp src/datos.h src/hallar.cpp src/enlaces.cpp src/disco.cpp src/listas.cpp src/tablas.cpp src/texto.cpp src/sugerir.cpp src/indice.cpp src/nombres.cpp)
+    qt_add_executable(paridad pruebas/paridad.cpp src/datos.cpp src/datos.h src/hallar.cpp src/enlaces.cpp src/disco.cpp src/listas.cpp src/tablas.cpp src/texto.cpp src/sugerir.cpp src/indice.cpp src/nombres.cpp src/agenda.cpp)
     target_include_directories(paridad PRIVATE src)
     target_link_libraries(paridad PRIVATE Qt6::Gui)
     add_test(NAME etapa1 COMMAND etapa1)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     qt_add_executable(sesion pruebas/sesion.cpp ${NUCLEO}
         externo/md4c/md4c.c src/bloques.cpp src/cambios.cpp src/cursores.cpp src/ordenes.cpp src/hallar.cpp src/hallador.cpp src/hallador.h src/reemplazos.cpp src/reemplazos.h src/lectura.cpp src/lectura.h src/archivos.cpp src/colores.cpp src/arbol.cpp src/arbol.h src/boveda.cpp src/boveda.h src/diferencias.cpp src/editor.cpp src/editor.h src/externos.cpp src/externos.h
-        src/ayudas.cpp src/ayudas.h src/datos.cpp src/datos.h src/formato.cpp src/sugerir.cpp src/listas.cpp src/tablas.cpp src/lista.cpp src/lista.h src/reparto.cpp src/resaltador.cpp src/sesion.cpp src/sesion.h src/tema.cpp src/tema.h)
+        src/ayudas.cpp src/ayudas.h src/datos.cpp src/datos.h src/formato.cpp src/sugerir.cpp src/listas.cpp src/tablas.cpp src/lista.cpp src/lista.h src/reparto.cpp src/resaltador.cpp src/sesion.cpp src/sesion.h src/tema.cpp src/tema.h src/vistaagenda.cpp src/vistaagenda.h)
     target_include_directories(sesion PRIVATE src)
     target_link_libraries(sesion PRIVATE Qt6::Quick Qt6::Svg Qt6::Test)
     add_test(NAME sesion COMMAND sesion)
@@ -198,7 +208,7 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "es.doc.doctextplus"
         QT_ANDROID_APP_NAME "DOCText Plus"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
-        QT_ANDROID_VERSION_CODE 15
+        QT_ANDROID_VERSION_CODE 16
         # 34, como DOCText: la barra de estado no tapa la app.
         QT_ANDROID_TARGET_SDK_VERSION 34
         QT_ANDROID_COMPILE_SDK_VERSION 36

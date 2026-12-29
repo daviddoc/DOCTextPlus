@@ -1,4 +1,6 @@
 #include "indice.h"
+
+#include "agenda.h"
 #include "texto.h"
 
 #include <QCollator>
@@ -349,6 +351,7 @@ void Indice::leer(const QString &ruta, qint64 fecha, qint64 tamano)
         nota.fecha = fecha;
         nota.tamano = tamano;
         analizar(texto, nota, escritas);
+        nota.agenda = agenda::esAgenda(texto);
         nota.enlaces.squeeze();
         nota.encabezados.squeeze();
     } else {
@@ -481,6 +484,12 @@ QList<Etiqueta> Indice::resumenEtiquetas() const
     return salida;
 }
 
+static QString centroDe(const QString &etiqueta) // «-roble» de «-roble------»; vacío si no es de un centro
+{
+    static const RE re(QStringLiteral("^(-[^·-]+(?:-[^·-]+)?)-{3,}$"));
+    return re.match(etiqueta).captured(1);
+}
+
 QList<Resultado> Indice::buscar(const QString &consulta, const QHash<int, QString> &cambiadas,
                                 const std::atomic_bool &cancelar, int maxLineas) const
 {
@@ -493,6 +502,8 @@ QList<Resultado> Indice::buscar(const QString &consulta, const QHash<int, QStrin
             terminos += sinTildes(m.captured(1));
         else if (t.startsWith(QLatin1Char('#')) && t.size() > 1)
             conEtiqueta += t.mid(1).toLower();
+        else if (t.startsWith(QLatin1Char('@')) && t.size() > 1) // @Marta_Ruiz
+            terminos += sinTildes(t.mid(1)).replace(QLatin1Char('_'), QLatin1Char(' '));
         else if (t.startsWith(QLatin1String("ruta:"), Qt::CaseInsensitive))
             carpetas += sinTildes(t.mid(5));
         else
@@ -516,7 +527,11 @@ QList<Resultado> Indice::buscar(const QString &consulta, const QHash<int, QStrin
         const bool etiquetada = std::all_of(conEtiqueta.cbegin(), conEtiqueta.cend(), [&](const QString &e) {
             return std::any_of(nota.etiquetas.cbegin(), nota.etiquetas.cend(), [&](int n) {
                 const QString &clave = etiquetas[n].clave;
-                return clave == e || clave.startsWith(e + QLatin1Char('/'));
+                if (clave == e || clave.startsWith(e + QLatin1Char('/')))
+                    return true;
+                // La de un centro («-ROBLE------») incluye las de sus actividades («-ROBLE·cur·IA»).
+                const QString centro = centroDe(e);
+                return !centro.isEmpty() && clave.startsWith(centro) && (clave[centro.size()] == QLatin1Char('-') || clave[centro.size()] == u'·');
             });
         });
         if (!etiquetada)

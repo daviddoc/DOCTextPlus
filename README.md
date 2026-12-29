@@ -9,7 +9,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 1. **Guardar sin riesgo** (hecha).
 2. **Uso diario en escritorio** (hecha): pestañas, árbol de carpetas, paleta de comandos, atajos, panel derecho, paneles divididos, vista de lectura, buscar y reemplazar, tamaño de letra y varias bóvedas.
 3. **Escribir** (hecha): tablas, listas, títulos, llamadas, plegado, snippets, personas, etiquetas (también renombrarlas en todas las notas) y autocompletado.
-4. **Agenda y Procesos.**
+4. **Agenda y Procesos** (en marcha): la lista de la agenda y el buscador único.
 5. **Android** (primera versión hecha): archivos sueltos de otras apps y bóveda en una carpeta del dispositivo. También la barra de botones sobre el teclado.
 6. **El resto**: PDF, audio, exportar, tarjetas, temas y actualizaciones.
 
@@ -83,9 +83,20 @@ Aquí la búsqueda es exacta: ni letras salteadas ni tildes de más.
 - Con el teclado: flechas, espacio, RePág, AvPág, Inicio y Fin. Botón derecho (o pulsación larga): copiar, o editar por ahí.
 - De momento, el texto se selecciona trozo a trozo; fórmulas, Mermaid y PDF llegarán más adelante.
 
+## Agenda
+
+Una nota es una agenda si tiene dos de estas tres cosas: `proyectos:` en sus propiedades, `## Calendario`, y alguno de los apartados `## Tareas`, `## En espera` o `## Difusión`. Se ve como agenda al abrirla, esté dentro o fuera de la bóveda; lo que se hace en ella cambia el texto de la nota, y nada más que las líneas que toca.
+
+- **Ctrl+Alt+A** abre la agenda, y cambia entre agenda y texto. **Ctrl+Alt+Q** añade algo desde cualquier nota.
+- Tareas y eventos salen juntos, por días. **E**, tocar la hora o el dibujo, o deslizar a la derecha cambia una tarea en evento y al revés; **Supr** o deslizar a la izquierda la borra. Todo se deshace con **Ctrl+Z**.
+- **N** añade: `mañana 17:00-18:30 #etiqueta @persona Asunto`. Cada dato pasa a su botón al escribirlo, y los botones también lo ponen. Varios días (`12, 14 y 21 abr`) hacen una serie.
+- **Intro** edita con el mismo panel; Intro guarda y Esc lo deja como estaba.
+- Las etiquetas y las personas son las de la bóveda (`.doctext`).
+- **/** o **Ctrl+Mayús+F** busca a la vez en la agenda y en las notas, con `#etiqueta` y `@persona`, y deja en la agenda solo lo que coincide.
+
 ## Adjuntos y otros archivos
 
-- **Ctrl+Alt+A**, `/` y «Adjuntar un archivo», soltarlo sobre la nota o pegar una imagen: se copia a la carpeta «adjuntos» que hay junto a la nota y se pone su enlace.
+- **Ctrl+Alt+F**, `/` y «Adjuntar un archivo», soltarlo sobre la nota o pegar una imagen: se copia a la carpeta «adjuntos» que hay junto a la nota y se pone su enlace.
 - El árbol enseña también adjuntos y archivos de texto, con un punto hueco. Los adjuntos se pueden ocultar en Ajustes. Se renombran, se mueven y se borran como las notas, y sus enlaces se corrigen.
 - Las imágenes se abren en un visor, con ampliación. El resto, en su programa.
 - CSV, HTML, XML, CSS, JSON, YAML, INI, Python, JavaScript, SQL y guiones de terminal salen con colores.

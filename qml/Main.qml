@@ -56,7 +56,7 @@ ApplicationWindow {
     readonly property var vista: paneles.vista
     readonly property var editor: paneles.editor
     readonly property alias ordenes: comandos
-    readonly property bool leyendo: vista !== null && vista.puesto === 2 // no se ve el editor
+    readonly property bool leyendo: vista !== null && (vista.puesto === 2 || vista.enAgenda) // no se ve el editor
     function ponerModo(modo: int) { if (modo !== 1 || ancha) paneles.ponerModo(sesion.grupo, modo) }
 
     // Hace algo que obliga a dejar unas notas (o todas, sin «rutas»). Si alguna no se puede guardar, pregunta antes.
@@ -248,6 +248,64 @@ ApplicationWindow {
         abrirRuta(boveda.rutaDe(n), nueva, true)
         if (linea >= 0 && vista && vista.documento.ruta === boveda.rutaDe(n))
             vista.irALinea(linea)
+    }
+
+    // La agenda, abierta y a la vista; «hacer» recibe su vista. Lo que ya ha pasado no está en la lista: se enseña en el texto.
+    function enAgenda(hacer: var, linea: var) {
+        const ruta = boveda.agenda()
+        if (ruta === "") {
+            avisar("No hay ninguna agenda: una nota con «proyectos:» en sus propiedades y los apartados «## Tareas» y «## Calendario».")
+            return
+        }
+        if (nota.ruta !== ruta) {
+            if (sesion.abierta(ruta))
+                sesion.irA(ruta)
+            else if (/^(\/|content:|[A-Za-z]:\/)/.test(ruta))
+                abrirExterna(ruta)
+            else
+                abrirRuta(ruta, sesion.cuantas > 0, false)
+        }
+        let veces = 0
+        const probar = () => {
+            const v = vista
+            if (v && v.documento.ruta === ruta && v.agenda.es) {
+                v.pideTexto = false
+                if (v.agendaVista) {
+                    if (linea !== undefined && v.agenda.filaDe(linea) < 0) {
+                        v.irALinea(linea)
+                    } else if (hacer) {
+                        v.agendaVista.enfocar()
+                        hacer(v.agendaVista)
+                    }
+                    return
+                }
+            }
+            if (++veces < 40)
+                esperaAgenda.luego(probar)
+        }
+        probar()
+    }
+    Timer {
+        id: esperaAgenda
+        property var que: null
+        interval: 40
+        function luego(f: var) { que = f; start() }
+        onTriggered: que()
+    }
+    function verAgenda() {
+        if (vista && vista.agenda.es) {
+            vista.pideTexto = !vista.pideTexto
+            Qt.callLater(enfocar)
+        } else {
+            enAgenda(a => a.enfocar())
+        }
+    }
+    Binding { // lo que se busca en el panel también filtra la agenda que se esté viendo
+        target: ventana.vista ? ventana.vista.agenda : null
+        property: "busca"
+        value: ventana.ancha && ventana.panelVisto && panel.pestana === 1 && !panel.reemplazando ? panel.buscado : ""
+        when: ventana.vista !== null
+        restoreMode: Binding.RestoreNone
     }
 
     function buscar() {
@@ -590,7 +648,7 @@ ApplicationWindow {
                 { id: "letra-mayor", nombre: "Letra más grande", atajo: "Ctrl++", hacer: () => ventana.cambiarLetra(1) },
                 { id: "letra-menor", nombre: "Letra más pequeña", atajo: "Ctrl+-", hacer: () => ventana.cambiarLetra(-1) },
                 { id: "letra-normal", nombre: "Letra de tamaño normal", atajo: "Ctrl+0", hacer: () => ventana.cambiarLetra(0) },
-                { id: "buscar-global", nombre: "Buscar en todas las notas", atajo: "Ctrl+Shift+F", cuando: hay, hacer: () => ventana.buscar() },
+                { id: "buscar-global", nombre: "Buscar en todo: notas y agenda", atajo: "Ctrl+Shift+F", cuando: hay, hacer: () => ventana.buscar() },
                 { id: "mostrar-archivos", nombre: "Ir al árbol de notas", atajo: "Ctrl+Shift+E", cuando: hay, hacer: () => { ventana.panelVisto = true; if (!ventana.ancha) cajon.open(); panel.irANotas() } },
                 { id: "explorador", nombre: "Mostrar u ocultar el panel izquierdo", atajo: "Ctrl+Alt+B", cuando: hay, hacer: () => ventana.alternarIzquierda() },
                 { id: "panel-derecho", nombre: "Mostrar u ocultar el panel derecho", atajo: "Ctrl+Alt+R", cuando: hay, hacer: () => ventana.alternarDerecha() },
@@ -604,7 +662,9 @@ ApplicationWindow {
                 { id: "guardar-como", nombre: "Guardar como (en otro sitio)", atajo: "Ctrl+Shift+S", cuando: abierta, hacer: () => ventana.guardarComo() },
                 { id: "nota-suelta", nombre: "Nota suelta nueva (borrador)", atajo: "Ctrl+Alt+N", hacer: () => ventana.notaSuelta() },
                 { id: "notas-sueltas", nombre: "Notas sueltas guardadas en el programa", hacer: () => ventana.dlg(cSueltas).open() },
-                { id: "adjuntar", nombre: "Adjuntar archivos a la nota", atajo: "Ctrl+Alt+A", cuando: () => prosa() && !ventana.nota.externa, hacer: () => ventana.pedirAdjuntos() },
+                { id: "agenda", nombre: "Agenda: abrirla, o cambiar entre agenda y texto", atajo: "Ctrl+Alt+A", cuando: hay, hacer: () => ventana.verAgenda() },
+                { id: "agenda-anadir", nombre: "Agenda: añadir una tarea o un evento", atajo: "Ctrl+Alt+Q", cuando: hay, hacer: () => ventana.enAgenda(a => a.anadir("")) },
+                { id: "adjuntar", nombre: "Adjuntar archivos a la nota", atajo: "Ctrl+Alt+F", cuando: () => prosa() && !ventana.nota.externa, hacer: () => ventana.pedirAdjuntos() },
                 { id: "copiar-enlace", nombre: "Copiar el enlace a esta nota", cuando: () => ventana.abierta && !ventana.nota.externa, hacer: () => ventana.copiarEnlace(ventana.nota.ruta) },
                 { id: "abrir-fuera", nombre: "Abrir la nota con otro programa", cuando: () => ventana.abierta && !ventana.nota.direccion && !b.esEjemplo, hacer: () => ventana.abrirFuera(ventana.nota.externa ? ventana.nota.ruta : b.ruta + "/" + ventana.nota.ruta) },
                 { id: "compartir", nombre: "Compartir la nota con otra app", cuando: () => ventana.abierta && ventana.externos.android, hacer: () => ventana.compartir() },
@@ -934,6 +994,7 @@ ApplicationWindow {
         onAplicarPedido: ventana.dlg(cReemplazar).open()
         onDeshacerPedido: ventana.fallo(ventana.boveda.deshacerCambios())
         onAbrirArchivo: ventana.pedirArchivo()
+        onAbrirAgenda: linea => { cajon.close(); ventana.enAgenda(a => a.mirarLn(linea), linea) }
         onElegirBoveda: ventana.pedirBoveda()
         onPaletaPedida: ventana.dlg(cPaleta).open()
         onSalir: ventana.enfocar()
@@ -1042,6 +1103,8 @@ ApplicationWindow {
     }
     Paneles {
         id: paneles
+        onBuscarPedido: texto => { ventana.verIzquierda(); if (panel.reemplazando) panel.ponerReemplazar(false); panel.irABuscar(texto) }
+        onAviso: (texto, conDeshacer, grave) => ventana.mostrarAviso(texto, conDeshacer ? () => { if (ventana.vista && ventana.vista.enAgenda) ventana.vista.agenda.deshacer() } : null, grave, "")
         anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; top: cabecera.bottom; bottom: barraMovil.top }
         visible: ventana.hayBoveda
         sesion: ventana.sesion

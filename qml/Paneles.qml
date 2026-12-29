@@ -27,6 +27,8 @@ Item {
     signal enlacePulsado(int posicion)
     signal renombrar(string ruta, string nombre)
     signal enlaceLeido(string enlace, bool nueva)
+    signal buscarPedido(string texto)
+    signal aviso(string texto, bool conDeshacer, bool grave)
 
     // En una ventana estrecha no caben las dos cosas a la vez.
     function modoDe(grupo: var): int { return !grupo ? 0 : grupo.modo === 1 && !ancha ? 0 : grupo.modo }
@@ -121,6 +123,8 @@ Item {
             onEnlacePulsado: posicion => paneles.enlacePulsado(posicion)
             onRenombrar: nombre => paneles.renombrar(documento.ruta, nombre)
             onEnfocada: if (vista.grupo) paneles.sesion.enfocar(vista.grupo)
+            onBuscarPedido: texto => paneles.buscarPedido(texto)
+            onAviso: (texto, conDeshacer, grave) => paneles.aviso(texto, conDeshacer, grave)
             Connections {
                 target: una.vista
                 function onCambioGrupo() { if (una.vista.grupo) una.ultimo = una.vista.grupo; ++paneles.version }

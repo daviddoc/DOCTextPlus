@@ -24,6 +24,13 @@ Item {
     property int modo: 0
     property int puesto: 0 // el que se ve ya
     readonly property var lectura: carga.item
+    // La agenda se ve como agenda mientras no se pida el texto.
+    readonly property alias agenda: agenda
+    property bool pideTexto: false
+    readonly property bool enAgenda: agenda.es && !pideTexto
+    readonly property var agendaVista: cargaAgenda.item
+    signal buscarPedido(string texto)
+    signal aviso(string texto, bool conDeshacer, bool grave)
     // Buscar en la nota: lo que se busca es común a todas; dónde se está buscando, no.
     property var busqueda: null
     property bool hallando: false
@@ -39,6 +46,13 @@ Item {
 
     // Lleva el cursor a esa línea, la deja a la vista y la señala un momento.
     function irALinea(linea: int) {
+        if (enAgenda) {
+            if (linea >= 0 && agendaVista && agenda.filaDe(linea) >= 0) {
+                agendaVista.mirarLn(linea)
+                return
+            }
+            pideTexto = true
+        }
         vista.sueltaLugar()
         ++turno
         if (linea < 0) { // a lo que está elegido, por arriba
@@ -73,6 +87,8 @@ Item {
     // ---------- Buscar en la nota ----------
 
     function abrirBuscar(reemplazar: bool) {
+        if (enAgenda)
+            pideTexto = true
         const sel = editor.selectedText
         if (puesto !== 2 && sel !== "" && sel.length < 200 && !/[\n\u2028\u2029]/.test(sel))
             busqueda.texto = sel
@@ -124,7 +140,9 @@ Item {
     }
     // El teclado, a lo que se vea.
     function enfocar() {
-        if (puesto === 2 && lectura)
+        if (enAgenda && agendaVista)
+            agendaVista.enfocar()
+        else if (puesto === 2 && lectura)
             lectura.enfocar()
         else
             editor.forceActiveFocus()
@@ -211,6 +229,29 @@ Item {
     }
     Component.onCompleted: { puesto = modo; sesion.conectar(vista, editor, carril) }
 
+    VistaAgenda {
+        id: agenda
+        editor: raiz.texto
+        documento: raiz.documento
+        boveda: raiz.boveda
+        activa: raiz.visible && !raiz.pideTexto
+    }
+    Loader {
+        id: cargaAgenda
+        y: raiz.arriba
+        width: raiz.width
+        height: raiz.height - y
+        active: raiz.enAgenda
+        sourceComponent: Agenda {
+            modelo: agenda
+            boveda: raiz.boveda
+            onEnfocada: raiz.enfocada()
+            onBuscarPedido: texto => raiz.buscarPedido(texto)
+            onTextoPedido: linea => { raiz.pideTexto = true; Qt.callLater(() => { raiz.irALinea(linea); raiz.enfocar() }) }
+            onAviso: (texto, conDeshacer, grave) => raiz.aviso(texto, conDeshacer, grave)
+        }
+    }
+
     readonly property real arriba: cargaBuscar.height // lo que ocupa el buscador
     Loader {
         id: cargaBuscar
@@ -233,7 +274,7 @@ Item {
         y: raiz.arriba
         width: raiz.puesto === 1 ? Math.floor(raiz.width / 2) : raiz.width // al leer no cambia: no hay que volver a medir el texto
         height: raiz.height - y
-        visible: raiz.puesto !== 2
+        visible: raiz.puesto !== 2 && !raiz.enAgenda
         clip: true
 
         Rectangle { // la línea del cursor
@@ -516,7 +557,7 @@ Item {
             }
         }
     }
-    Rectangle { x: edicion.width; width: 1; height: parent.height; z: 1; color: tema.borde; visible: raiz.puesto === 1 }
+    Rectangle { x: edicion.width; width: 1; height: parent.height; z: 1; color: tema.borde; visible: raiz.puesto === 1 && !raiz.enAgenda }
 
     Loader { // la lectura: solo mientras se ve
         id: carga
@@ -524,7 +565,7 @@ Item {
         y: raiz.arriba
         width: raiz.width - x
         height: raiz.height - y
-        active: raiz.puesto > 0 && raiz.visible
+        active: raiz.puesto > 0 && raiz.visible && !raiz.enAgenda
         sourceComponent: Leer {
             boveda: raiz.boveda
             documento: raiz.documento

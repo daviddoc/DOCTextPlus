@@ -12,6 +12,7 @@
 #include "sesion.h"
 #include "teclas.h"
 #include "tema.h"
+#include "vistaagenda.h"
 
 #include <QFontDatabase>
 #include <QGuiApplication>
@@ -51,6 +52,7 @@ int main(int argc, char *argv[])
     qmlRegisterType<Hallador>("DOCText", 1, 0, "Hallador");
     qmlRegisterType<Lectura>("DOCText", 1, 0, "Lectura");
     qmlRegisterType<Numeros>("DOCText", 1, 0, "Numeros");
+    qmlRegisterType<VistaAgenda>("DOCText", 1, 0, "VistaAgenda");
     QQmlApplicationEngine motor;
     motor.addImageProvider(QStringLiteral("icono"), new Iconos);
     motor.rootContext()->setContextProperty(QStringLiteral("tema"), &tema);
