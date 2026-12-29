@@ -31,5 +31,8 @@ bool escribirSeguro(const QString &archivo, const QByteArray &datos, QString *er
 // Crea un archivo nuevo (y sus carpetas). Nunca pisa uno que ya exista.
 bool crearArchivo(const QString &archivo, const QByteArray &datos, QString *error);
 
+// A la papelera del sistema. Falso si no hay dónde dejarlo; entonces el archivo sigue en su sitio.
+bool aLaPapelera(const QString &archivo);
+
 // Nombre de nota válido en Windows, Linux y Android. Admite carpetas: «Carpeta/Nota». Vacío si no queda nada.
 QString limpiarRuta(const QString &escrita);

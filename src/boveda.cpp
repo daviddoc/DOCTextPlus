@@ -472,7 +472,7 @@ QString Boveda::borrar(bool paraSiempre)
         if (paraSiempre) {
             if (!QFile::remove(archivo))
                 return tr("No se puede borrar la nota.");
-        } else if (!QFile::moveToTrash(archivo)) {
+        } else if (!aLaPapelera(archivo)) {
             return QStringLiteral("sin papelera");
         }
     }

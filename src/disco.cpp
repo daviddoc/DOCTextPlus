@@ -2,13 +2,16 @@
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStorageInfo>
+#include <QStandardPaths>
 #include <QStringDecoder>
+#include <QUrl>
 
 namespace {
 
@@ -118,6 +121,63 @@ bool crearArchivo(const QString &archivo, const QByteArray &datos, QString *erro
         return fallo(m);
     }
     return true;
+}
+
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+// Qt se rinde si no puede crear una papelera en el mismo disco (otra partición, NTFS, red…).
+// La norma de freedesktop permite usar la personal, copiando el archivo: es la que enseña Dolphin.
+static bool aLaPapeleraPersonal(const QString &archivo)
+{
+    const QFileInfo info(archivo);
+    QFile origen(archivo);
+    if (!info.isFile() || !origen.open(QIODevice::ReadOnly))
+        return false;
+    const QByteArray datos = origen.readAll();
+    if (origen.error() != QFileDevice::NoError)
+        return false;
+    origen.close();
+    const QString base = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/Trash");
+    const QFileDevice::Permissions soloYo = QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner;
+    for (const char *c : {"", "/files", "/info"}) {
+        const QString carpeta = base + QLatin1String(c);
+        if (!QFileInfo::exists(carpeta) && !(QDir().mkpath(carpeta) && QFile::setPermissions(carpeta, soloYo)))
+            return false;
+    }
+    for (int i = 1; i < 1000; ++i) {
+        const QString nombre = i == 1 ? info.fileName()
+            : QStringLiteral("%1 %2.%3").arg(info.completeBaseName()).arg(i).arg(info.suffix());
+        // La ficha se crea primero y sin pisar: así reserva el nombre.
+        QFile ficha(base + QStringLiteral("/info/") + nombre + QStringLiteral(".trashinfo"));
+        if (!ficha.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+            if (ficha.exists())
+                continue;
+            return false;
+        }
+        const QByteArray texto = "[Trash Info]\nPath=" + QUrl::toPercentEncoding(info.absoluteFilePath(), "/")
+            + "\nDeletionDate=" + QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss")).toLatin1() + "\n";
+        const QString destino = base + QStringLiteral("/files/") + nombre;
+        const bool bien = ficha.write(texto) == texto.size() && ficha.flush()
+            && !QFileInfo::exists(destino) && crearArchivo(destino, datos, nullptr) && leerNota(destino).huella == huellaDe(datos);
+        if (bien && QFile::remove(archivo))
+            return true;
+        if (bien)
+            QFile::remove(destino); // no se ha podido quitar de su sitio: todo como estaba
+        ficha.remove();
+        return false;
+    }
+    return false;
+}
+#endif
+
+bool aLaPapelera(const QString &archivo)
+{
+    if (QFile::moveToTrash(archivo))
+        return true;
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    return aLaPapeleraPersonal(archivo);
+#else
+    return false;
+#endif
 }
 
 QString limpiarRuta(const QString &escrita)

@@ -209,6 +209,11 @@ int main(int argc, char *argv[])
         std::printf("%s %s\n", bien ? "GUARDADO" : "RECHAZADO", qPrintable(error));
         return 0;
     }
+    // etapa1 papelera <archivo>
+    if (app.arguments().value(1) == "papelera") {
+        std::printf("%s\n", aLaPapelera(app.arguments().value(2)) ? "BIEN" : "MAL");
+        return 0;
+    }
     disco();
     historial();
     enlaces();
