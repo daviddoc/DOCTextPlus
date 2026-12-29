@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Usa la app en un Android simulado, tocando la pantalla y las teclas de un teclado de verdad (ver probar-android.yml)."""
+import base64, re, subprocess, sys, time
+
+P = "es.doc.doctextplus"
+mal = 0
+
+
+def adb(*a, bruto=False, falla=False):
+    r = subprocess.run(["adb", *a], capture_output=True)
+    if falla and r.returncode:
+        print("adb", a, r.stderr.decode()[:300])
+    return r.stdout if bruto else r.stdout.decode(errors="replace").replace("\r", "")
+
+
+def foto(n):
+    open("/tmp/f.png", "wb").write(adb("exec-out", "screencap", "-p", bruto=True))
+    subprocess.run("convert /tmp/f.png -resize 400x -quality 55 /tmp/f.jpg", shell=True)
+    b = base64.b64encode(open("/tmp/f.jpg", "rb").read()).decode()
+    print("FOTO", n, *[b[i:i + 3000] for i in range(0, len(b), 3000)], "FIN " + n, sep="\n", flush=True)
+
+
+def nodos():
+    for _ in range(3):
+        adb("shell", "uiautomator", "dump", "--windows", "/sdcard/v.xml")
+        t = adb("shell", "cat", "/sdcard/v.xml")
+        if "<node" in t:
+            break
+    for m in re.finditer(r"<node [^>]*>", t):
+        g = lambda k: (re.search(k + r'="([^"]*)"', m[0]) or ["", ""])[1]
+        x = [int(v) for v in re.findall(r"-?\d+", g("bounds"))]
+        yield g("package"), g("class"), g("text"), g("content-desc"), x
+
+
+def toca(x, y, espera=0.5):
+    adb("shell", "input", "tap", str(int(x)), str(int(y)))
+    time.sleep(espera)
+
+
+class Teclado:
+    def __init__(self, paquete):
+        self.p, self.t = paquete, {}
+
+    def mira(self, cual):
+        teclas, zona = {}, None
+        for p, clase, texto, dice, b in nodos():
+            if p != self.p or len(b) != 4:
+                continue
+            d = (dice or texto).lower()
+            teclas.setdefault(d, ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2))
+        self.t[cual] = teclas
+        print("teclas", cual, len(teclas), " ".join(teclas)[:700], flush=True)
+
+    def da(self, cual, *nombres):
+        for n in nombres:
+            if n in self.t[cual]:
+                toca(*self.t[cual][n], 0.12)
+                return True
+        print("falta la tecla", nombres)
+        return False
+
+    INTRO = ("enter", "intro", "return", "new line")
+    SIGNOS = ("symbol keyboard", "symbols", "symbol", "?123", "more symbols")
+    LETRAS = ("letters", "letter keyboard", "abc", "alphabet")
+
+    def prepara(self):
+        self.mira("letras")
+        self.da("letras", *self.SIGNOS)
+        time.sleep(0.6)
+        self.mira("signos")
+        self.da("signos", *self.LETRAS)
+        time.sleep(0.6)
+
+    def escribe(self, s):
+        for c in s:
+            if c == "\n":
+                self.da("letras", *self.INTRO)
+            elif c == " ":
+                self.da("letras", "space", "espacio")
+            elif c.isalpha():
+                self.da("letras", c)
+            else:
+                nombre = {"/": ("/", "slash"), "#": ("#", "hash", "number", "number sign"), "-": ("-", "minus", "hyphen", "dash"), "@": ("@", "at", "at sign"), "[": ("[", "left bracket")}[c]
+                self.da("letras", *self.SIGNOS)
+                time.sleep(0.4)
+                self.da("signos", *nombre)
+                time.sleep(0.3)
+                if c not in "/":  # tras «/» algunos vuelven solos
+                    pass
+                self.vuelve()
+        time.sleep(0.5)
+
+    def vuelve(self):
+        # Hay teclados que vuelven solos a las letras: se mira antes de tocar.
+        ahora = {(d or t).lower() for p, _, t, d, b in nodos() if p == self.p}
+        if "q" not in ahora:
+            self.da("signos", *self.LETRAS)
+            time.sleep(0.4)
+
+
+def ver(que, si):
+    global mal
+    mal += not si
+    print("BIEN" if si else "MAL ", que, flush=True)
+
+
+ARCHIVO = "/sdcard/Download/prueba.md"
+
+
+def abre(texto):
+    adb("shell", "am", "force-stop", P)
+    adb("shell", "rm", "-f", ARCHIVO)
+    open("/tmp/prueba.md", "w").write(texto)
+    adb("push", "/tmp/prueba.md", ARCHIVO)
+    adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "file://" + ARCHIVO, "-t", "text/markdown", "-n", P + "/.Actividad")
+    time.sleep(4)
+
+
+def guardado():  # se escribe al salir
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    time.sleep(2)
+    t = adb("shell", "cat", ARCHIVO)
+    adb("shell", "am", "start", "-n", P + "/.Actividad")
+    time.sleep(1.5)
+    return t
+
+
+def con_teclado():
+    return "mInputShown=true" in adb("shell", "dumpsys", "input_method")
+
+
+def linea(n):  # altura de una línea de texto normal, contando desde la primera que hay bajo un título
+    return 583 + 52.5 * n
+
+
+def prueba(nombre, ime):
+    print("=====", nombre, ime, flush=True)
+    adb("shell", "ime", "enable", ime)
+    print(adb("shell", "ime", "set", ime))
+    k = Teclado(ime.split("/")[0])
+    cuerpo = "# Prueba\n\n- uno\n- dos\n\n" + "".join(f"Línea {i} con unas cuantas palabras\n" for i in range(1, 81))
+    abre(cuerpo)
+    toca(900, linea(1), 2)
+    foto(nombre + "-1")
+    k.prepara()
+    if len(k.t["letras"]) < 20:
+        return
+    k.escribe("\ntres\n\n")
+    foto(nombre + "-2")
+    t = guardado()
+    ver("la lista sigue y termina con Intro", "- dos\n- tres\n\n\nLínea 1" in t.lower().replace("línea 1", "Línea 1"))
+    print(repr(t[:90]))
+
+    # Desplazar no saca el teclado; tocar pone el cursor donde se toca.
+    abre(cuerpo)
+    adb("shell", "input", "swipe", "500", "2000", "500", "700", "400")
+    time.sleep(2)
+    ver("al desplazar no sale el teclado", not con_teclado())
+    foto(nombre + "-3")
+    toca(900, 1900, 2)
+    ver("al tocar, sí", con_teclado())
+    k.escribe("zz")
+    foto(nombre + "-4")
+    t = guardado()
+    print([l for l in t.split("\n") if "zz" in l.lower()])
+    ver("escribe en la línea tocada", any(re.search(r"palabras ?zz$", l, re.I) for l in t.split("\n")))
+
+    # Lo que se ofrece.
+    abre("# Prueba\n\n\n")
+    toca(500, 1200, 2)
+    k.escribe("/")
+    foto(nombre + "-5")
+    k.escribe("tab")
+    foto(nombre + "-6")
+    k.escribe("\n")
+    t = guardado()
+    ver("«/tab» e Intro ponen una tabla", "| ---" in t or "|---" in t)
+    print(repr(t[:200]))
+    foto(nombre + "-7")
+    # Una palabra a medias, y a otra app.
+    abre("# Prueba\n\nhola \n")
+    toca(900, linea(0), 2)
+    k.escribe("mundo")
+    t = guardado()
+    ver("la palabra a medias se guarda", "mundo" in t)
+    print(repr(t))
+
+
+adb("install", "-r", "app.apk", falla=True)
+adb("install", "-r", "teclado.apk", falla=True)
+adb("shell", "appops", "set", P, "MANAGE_EXTERNAL_STORAGE", "allow")
+time.sleep(5)
+imes = adb("shell", "ime", "list", "-a", "-s").split()
+print(imes)
+adb("logcat", "-c")
+for i in sorted(imes, key=lambda x: "leantype" not in x):
+    if "leantype" in i:
+        prueba("lean", i)
+    elif "inputmethod.latin" in i:
+        prueba("gboard", i)
+print(adb("logcat", "-d", "-b", "crash")[-3000:])
+print("\n".join([l for l in adb("logcat", "-d").split("\n") if re.search(r"libdoctext|Input method out of sync|qml|FATAL", l)][-30:]))
+print("MAL:", mal)
+sys.exit(1 if mal else 0)
