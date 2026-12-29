@@ -1,5 +1,7 @@
 #include "vistaagenda.h"
 
+#include "tema.h"
+
 #include "nombres.h"
 #include "texto.h"
 
@@ -7,6 +9,8 @@
 #include <QRegularExpression>
 #include <QTextBlock>
 
+#include <QPainter>
+#include <QSettings>
 #include <algorithm>
 
 using namespace agenda;
@@ -39,6 +43,7 @@ static QString numeroYMes(const QString &dia, const QString &hoy)
 
 VistaAgenda::VistaAgenda(QObject *padre) : QAbstractListModel(padre), m_hoy(ahora().date().toString(Qt::ISODate))
 {
+    m_vista = QSettings().value(QStringLiteral("agendaVista"), Tema::tactil() ? QStringLiteral("lista") : QStringLiteral("semana")).toString();
     m_espera.setSingleShot(true);
     m_espera.setInterval(150);
     connect(&m_espera, &QTimer::timeout, this, &VistaAgenda::mirar);
@@ -91,6 +96,7 @@ void VistaAgenda::ponerFiltro(const QString &f)
     if (f == m_filtro)
         return;
     m_filtro = f;
+    ++m_version;
     emit cambioFiltro();
     rehacer();
 }
@@ -99,8 +105,18 @@ void VistaAgenda::ponerBusca(const QString &b)
     if (b == m_busca)
         return;
     m_busca = b;
+    ++m_version;
     emit cambioFiltro();
     rehacer();
+}
+
+void VistaAgenda::ponerVista(const QString &v)
+{
+    if (v == m_vista)
+        return;
+    m_vista = v;
+    QSettings().setValue(QStringLiteral("agendaVista"), v);
+    emit cambioVista();
 }
 
 QString VistaAgenda::texto() const { return m_texto ? m_texto->toPlainText() : QString(); }
@@ -138,6 +154,8 @@ void VistaAgenda::mirar()
     m_doc = leer(t, m_hoy);
     ++m_version;
     rehacer();
+    if (m_boveda && m_documento)
+        m_boveda->ponerCuentas(m_documento->ruta(), cuentas());
 }
 
 // ---------- Filas ----------
@@ -145,7 +163,7 @@ void VistaAgenda::mirar()
 bool VistaAgenda::Renglon::igual(const Renglon &o) const
 {
     return tipo == o.tipo && titulo == o.titulo && detalle == o.detalle && dia == o.dia && clase == o.clase && hora == o.hora && horaFin == o.horaFin && texto == o.texto
-        && proyecto == o.proyecto && personas == o.personas && fecha == o.fecha && subs == o.subs && avance == o.avance && tarde == o.tarde && ultimo == o.ultimo;
+        && proyecto == o.proyecto && personas == o.personas && fecha == o.fecha && subs == o.subs && avance == o.avance && tarde == o.tarde && ultimo == o.ultimo && grupo == o.grupo;
 }
 
 QVariant VistaAgenda::data(const QModelIndex &i, int papel) const
@@ -170,13 +188,14 @@ QVariant VistaAgenda::data(const QModelIndex &i, int papel) const
     case Subtareas: return f.subs;
     case Avance: return f.avance;
     case Ultimo: return f.ultimo;
+    case Grupo: return f.grupo;
     }
     return {};
 }
 QHash<int, QByteArray> VistaAgenda::roleNames() const
 {
     return {{Tipo, "tipo"}, {Titulo, "titulo"}, {Detalle, "detalle"}, {Dia, "dia"}, {Ln, "ln"}, {Que, "clase"}, {Hora, "hora"}, {HoraFin, "horaFin"}, {Texto, "texto"},
-            {Proyecto, "proyecto"}, {Personas, "personas"}, {Fecha, "fecha"}, {Tarde, "tarde"}, {Subtareas, "subtareas"}, {Avance, "avance"}, {Ultimo, "ultimo"}};
+            {Proyecto, "proyecto"}, {Personas, "personas"}, {Fecha, "fecha"}, {Tarde, "tarde"}, {Subtareas, "subtareas"}, {Avance, "avance"}, {Ultimo, "ultimo"}, {Grupo, "grupo"}};
 }
 
 // Solo se rehace lo distinto: la lista no salta y lo que se mueve se ve moverse.
@@ -272,6 +291,17 @@ VistaAgenda::Renglon VistaAgenda::filaDe(const Elemento &e, bool conFecha) const
     return f;
 }
 
+static QString queda(int n) { return n == 0 ? QStringLiteral("acaba hoy") : n == 1 ? QStringLiteral("queda 1 día") : QStringLiteral("quedan %1 días").arg(n); }
+VistaAgenda::Renglon VistaAgenda::filaPeriodo(const Elemento &e) const
+{
+    Renglon p = filaDe(e, false);
+    const int todo = entre(e.dia, e.fin), n = entre(m_hoy, e.fin);
+    p.tipo = QStringLiteral("periodo");
+    p.detalle = n < 0 ? tr("acabó el %1").arg(numeroYMes(e.fin, m_hoy)) : e.dia > m_hoy ? tr("del %1 al %2").arg(numeroYMes(e.dia, m_hoy), numeroYMes(e.fin, m_hoy)) : queda(n);
+    p.avance = todo > 0 ? qBound(0.0, double(todo - n) / todo, 1.0) : 1;
+    return p;
+}
+
 bool VistaAgenda::pasa(const Elemento &e) const
 {
     if (m_filtro == QLatin1String("tarea") ? e.clase == Evento : m_filtro == QLatin1String("evento") && e.clase != Evento)
@@ -279,6 +309,13 @@ bool VistaAgenda::pasa(const Elemento &e) const
     if (m_busca.isEmpty())
         return true;
     return coincide(e, m_busca);
+}
+
+static bool enElDia(const Elemento &a, const Elemento &b)
+{
+    if (a.hora.isEmpty() != b.hora.isEmpty())
+        return a.hora.isEmpty();
+    return a.hora.isEmpty() ? (a.periodo() ? 0 : a.clase == Evento ? 2 : 1) < (b.periodo() ? 0 : b.clase == Evento ? 2 : 1) : a.hora < b.hora;
 }
 
 void VistaAgenda::rehacer()
@@ -293,6 +330,10 @@ void VistaAgenda::rehacer()
         g.detalle = detalle;
         g.dia = dia;
         g.clase = tipo;
+        // Lo que se suelta en el grupo va a donde él diga; en las atrasadas no se suelta nada.
+        g.grupo = tipo == QLatin1String("dia") ? QStringLiteral("dia:") + dia : tipo == QLatin1String("atrasadas") ? QString() : tipo;
+        for (Renglon &f : suyas)
+            f.grupo = g.grupo;
         r += g;
         if (!suyas.isEmpty())
             suyas.last().ultimo = true;
@@ -352,20 +393,11 @@ void VistaAgenda::rehacer()
         const QString &d = it.key();
         QList<Elemento> &l = it.value();
         // Lo que no tiene hora, delante.
-        std::stable_sort(l.begin(), l.end(), [](const Elemento &a, const Elemento &b) {
-            if (a.hora.isEmpty() != b.hora.isEmpty())
-                return a.hora.isEmpty();
-            return a.hora.isEmpty() ? (a.periodo() ? 0 : a.clase == Evento ? 2 : 1) < (b.periodo() ? 0 : b.clase == Evento ? 2 : 1) : a.hora < b.hora;
-        });
+        std::stable_sort(l.begin(), l.end(), enElDia);
         QList<Renglon> f;
         if (d == m_hoy)
             for (const Elemento &e : std::as_const(enMarcha)) {
-                Renglon p = filaDe(e, false);
-                const int todo = entre(e.dia, e.fin), queda = entre(m_hoy, e.fin);
-                p.tipo = QStringLiteral("periodo");
-                p.detalle = queda == 0 ? tr("acaba hoy") : queda == 1 ? tr("queda 1 día") : tr("quedan %1 días").arg(queda);
-                p.avance = todo > 0 ? double(todo - queda) / todo : 1;
-                f += p;
+                f += filaPeriodo(e);
             }
         bool raya = d != m_hoy;
         for (const Elemento &e : std::as_const(l)) {
@@ -420,6 +452,201 @@ QVariantList VistaAgenda::raras() const
     for (const Elemento &e : m_doc.elementos)
         if (const QString m = dudosa(e); !m.isEmpty())
             r += QVariantMap{{QStringLiteral("ln"), e.ln}, {QStringLiteral("texto"), e.texto.left(90)}, {QStringLiteral("motivo"), m}};
+    return r;
+}
+
+// ---------- Las otras vistas ----------
+
+static QString plano(const Elemento &e)
+{
+    static const RE marcas(QStringLiteral("=="));
+    const QString t = VistaAgenda::sinCuenta(e.texto).remove(marcas).simplified();
+    return !t.isEmpty() ? t : e.proyectos.isEmpty() ? QStringLiteral("Sin asunto") : corto(e.proyectos[0]);
+}
+QVariantMap VistaAgenda::mapa(const Elemento &e, bool conFecha) const
+{
+    const Renglon f = e.periodo() ? filaPeriodo(e) : filaDe(e, conFecha);
+    return {{QStringLiteral("tipo"), f.tipo}, {QStringLiteral("ln"), f.ln}, {QStringLiteral("dia"), f.dia}, {QStringLiteral("clase"), f.clase}, {QStringLiteral("hora"), f.hora}, {QStringLiteral("horaFin"), f.horaFin},
+            {QStringLiteral("texto"), f.texto}, {QStringLiteral("proyecto"), f.proyecto}, {QStringLiteral("personas"), f.personas}, {QStringLiteral("fecha"), f.fecha}, {QStringLiteral("tarde"), f.tarde},
+            {QStringLiteral("subtareas"), f.subs}, {QStringLiteral("detalle"), f.detalle}, {QStringLiteral("avance"), f.avance}, {QStringLiteral("plano"), plano(e)}};
+}
+QList<Elemento> VistaAgenda::cosasDe(const QString &dia) const
+{
+    QList<Elemento> r;
+    for (const Elemento &e : m_doc.elementos)
+        if (!e.hecha && !e.periodo() && e.clase != Espera && !e.dia.isEmpty() && (e.dia == dia || (e.clase == Evento && e.dia < dia && e.fin >= dia)) && pasa(e))
+            r += e;
+    std::stable_sort(r.begin(), r.end(), enElDia);
+    return r;
+}
+QList<Elemento> VistaAgenda::periodosDe(const QString &desde, const QString &hasta) const
+{
+    QMap<QString, Elemento> r;
+    for (const Elemento &e : m_doc.elementos)
+        if (!e.hecha && e.periodo() && e.dia <= hasta && e.fin >= desde && pasa(e))
+            if (const QString k = clavePeriodo(e); !r.contains(k) || e.dia < r[k].dia)
+                r.insert(k, e);
+    return r.values();
+}
+QVariantList VistaAgenda::periodos(const QString &desde, int dias) const
+{
+    QVariantList r;
+    for (const Elemento &e : periodosDe(desde, agenda::mas(desde, dias - 1)))
+        r += mapa(e, false);
+    return r;
+}
+QVariantList VistaAgenda::delDia(const QString &dia, bool conPeriodos) const
+{
+    QVariantList r = conPeriodos ? periodos(dia, 1) : QVariantList();
+    for (const Elemento &e : cosasDe(dia))
+        r += mapa(e, false);
+    return r;
+}
+
+QVariantList VistaAgenda::semana(const QString &lunes) const
+{
+    QVariantList r;
+    QString d = lunes;
+    for (int i = 0; i < 7; ++i, d = agenda::mas(d, 1)) {
+        QVariantList filas;
+        if (d == m_hoy) { // y las atrasadas de otras semanas
+            QList<Elemento> tarde;
+            for (const Elemento &e : m_doc.elementos)
+                if (!e.hecha && (e.clase == Tarea || e.clase == Difusion) && !e.dia.isEmpty() && e.dia < lunes && pasa(e))
+                    tarde += e;
+            std::stable_sort(tarde.begin(), tarde.end(), [](const Elemento &a, const Elemento &b) { return a.dia < b.dia; });
+            for (const Elemento &e : std::as_const(tarde))
+                filas += mapa(e, true);
+        }
+        filas += delDia(d, false);
+        r += QVariantMap{{QStringLiteral("titulo"), QString::fromUtf8(DiaLargo[i])}, {QStringLiteral("detalle"), numeroYMes(d, m_hoy)}, {QStringLiteral("dia"), d}, {QStringLiteral("destino"), QStringLiteral("dia:") + d},
+                         {QStringLiteral("clase"), QStringLiteral("dia")}, {QStringLiteral("hoy"), d == m_hoy}, {QStringLiteral("finde"), i > 4}, {QStringLiteral("festivo"), m_doc.festivos.contains(d)},
+                         {QStringLiteral("filas"), filas}};
+    }
+    return r;
+}
+
+QVariantList VistaAgenda::tablero() const
+{
+    QVariantList r;
+    const auto columna = [&](const QString &titulo, const QString &destino, const QString &clase, auto cuales) {
+        QList<Elemento> l;
+        for (const Elemento &e : m_doc.elementos)
+            if (!e.hecha && !e.periodo() && cuales(e) && pasa(e))
+                l += e;
+        std::stable_sort(l.begin(), l.end(), [](const Elemento &a, const Elemento &b) {
+            if (a.dia.isEmpty() || b.dia.isEmpty())
+                return !a.dia.isEmpty() && b.dia.isEmpty();
+            return a.dia != b.dia ? a.dia < b.dia : enElDia(a, b);
+        });
+        QVariantList filas;
+        for (const Elemento &e : std::as_const(l))
+            filas += mapa(e, destino != QLatin1String("hoy") || e.dia != m_hoy);
+        r += QVariantMap{{QStringLiteral("titulo"), titulo}, {QStringLiteral("detalle"), l.isEmpty() ? QString() : QString::number(l.size())}, {QStringLiteral("destino"), destino}, {QStringLiteral("dia"), destino == QLatin1String("hoy") ? m_hoy : QString()},
+                         {QStringLiteral("clase"), clase}, {QStringLiteral("hoy"), destino == QLatin1String("hoy")}, {QStringLiteral("finde"), false}, {QStringLiteral("festivo"), false}, {QStringLiteral("filas"), filas}};
+    };
+    const auto propia = [](const Elemento &e) { return e.clase == Tarea && !e.categoria.isEmpty(); };
+    columna(tr("Hoy"), QStringLiteral("hoy"), QStringLiteral("dia"), [&](const Elemento &e) {
+        if (e.dia.isEmpty() || propia(e) || e.clase == Espera)
+            return false;
+        return e.clase == Evento ? e.dia <= m_hoy && (e.fin.isEmpty() ? e.dia : e.fin) >= m_hoy : e.clase == Tarea && e.dia <= m_hoy;
+    });
+    if (m_filtro != QLatin1String("evento"))
+        columna(tr("Tareas"), QStringLiteral("tarea"), QStringLiteral("tarea"), [&](const Elemento &e) { return e.clase == Tarea && !propia(e) && (e.dia.isEmpty() || e.dia > m_hoy); });
+    if (m_filtro != QLatin1String("tarea"))
+        columna(tr("Eventos"), QStringLiteral("evento"), QStringLiteral("evento"), [&](const Elemento &e) { return e.clase == Evento && e.dia > m_hoy; });
+    if (m_filtro != QLatin1String("evento")) {
+        for (const QString &c : m_doc.categorias)
+            columna(c, QStringLiteral("cat:") + c, QStringLiteral("cat:") + c, [&](const Elemento &e) { return e.clase == Tarea && e.categoria == c; });
+        columna(tr("En espera"), QStringLiteral("espera"), QStringLiteral("espera"), [](const Elemento &e) { return e.clase == Espera; });
+        columna(tr("Difusión"), QStringLiteral("difusion"), QStringLiteral("difusion"), [](const Elemento &e) { return e.clase == Difusion; });
+    }
+    return r;
+}
+
+QVariantList VistaAgenda::mes(const QString &primero) const
+{
+    QVariantList r = dias(agenda::lunes(primero), 42);
+    for (QVariant &v : r) {
+        QVariantMap d = v.toMap();
+        const QString dia = d.value(QStringLiteral("dia")).toString();
+        d.insert(QStringLiteral("filas"), delDia(dia, false));
+        d.insert(QStringLiteral("periodos"), periodosDe(dia, dia).size());
+        v = d;
+    }
+    return r;
+}
+
+// El primer mes del curso en el que cae el día.
+static QString principioDeCurso(const Documento &d, const QString &dia)
+{
+    const int m = d.cursoDesde.mid(5, 2).toInt(), a = dia.left(4).toInt() - (dia.mid(5, 2).toInt() < m);
+    return QStringLiteral("%1-%2-01").arg(a, 4, 10, QLatin1Char('0')).arg(m, 2, 10, QLatin1Char('0'));
+}
+QVariantList VistaAgenda::ano(const QString &dia) const
+{
+    QHash<QString, int> hay;
+    for (const Elemento &e : m_doc.elementos)
+        if (!e.hecha && !e.periodo() && e.clase != Espera && !e.dia.isEmpty() && pasa(e))
+            ++hay[e.dia];
+    QVariantList r;
+    QDate p = QDate::fromString(principioDeCurso(m_doc, dia), Qt::ISODate);
+    for (int i = 0; i < 12; ++i, p = p.addMonths(1)) {
+        const QString primero = p.toString(Qt::ISODate);
+        QString suyos; // una letra por día: su nivel (0-4), más 8 si es fin de semana, 16 si es festivo y 32 si es hoy
+        for (int n = 0; n < p.daysInMonth(); ++n) {
+            const QString d = agenda::mas(primero, n);
+            const int c = hay.value(d), nivel = c < 2 ? c : c < 4 ? 2 : c < 6 ? 3 : 4;
+            suyos += QChar(64 + nivel + (semanaDe(d) > 4 ? 8 : 0) + (m_doc.festivos.contains(d) ? 16 : 0) + (d == m_hoy ? 32 : 0));
+        }
+        r += QVariantMap{{QStringLiteral("dia"), primero}, {QStringLiteral("nombre"), QString(QString::fromLatin1(MesLargo[p.month() - 1]) + (i == 0 || p.month() == 1 ? u' ' + QString::number(p.year()) : QString()))},
+                         {QStringLiteral("hueco"), semanaDe(primero)}, {QStringLiteral("dias"), suyos}};
+    }
+    return r;
+}
+QString VistaAgenda::tituloDe(const QString &vista, const QString &dia) const
+{
+    if (vista == QLatin1String("semana")) {
+        const QString l = agenda::lunes(dia), d = agenda::mas(l, 6);
+        const QString n = QString::number(l.mid(8).toInt());
+        return (l.mid(5, 2) == d.mid(5, 2) ? n : n + u' ' + QLatin1String(MesCorto[l.mid(5, 2).toInt() - 1])) + QStringLiteral(" – ") + numeroYMes(d, m_hoy);
+    }
+    if (vista == QLatin1String("ano")) {
+        const QString p = principioDeCurso(m_doc, dia);
+        return p.mid(5, 2) == QLatin1String("01") ? p.left(4) : tr("Curso %1-%2").arg(p.left(4)).arg((p.left(4).toInt() + 1) % 100, 2, 10, QLatin1Char('0'));
+    }
+    return vista == QLatin1String("tablero") ? tr("Tablero") : nombreMes(dia);
+}
+QString VistaAgenda::mover(const QString &vista, const QString &dia, int pasos) const
+{
+    const QDate d = QDate::fromString(dia, Qt::ISODate);
+    return vista == QLatin1String("semana") ? agenda::mas(dia, 7 * pasos) : (vista == QLatin1String("ano") ? d.addYears(pasos) : d.addMonths(pasos)).toString(Qt::ISODate);
+}
+
+QString VistaAgenda::sinCuenta(const QString &texto)
+{
+    static const RE cuenta(QStringLiteral("(^|\\s)#countdown(?=\\s|$)"), RE::CaseInsensitiveOption);
+    return QString(texto).remove(cuenta).trimmed();
+}
+QVariantList VistaAgenda::cuentasDe(const Documento &d, const QString &hoy)
+{
+    struct Una { QString fin; QVariantMap m; };
+    QList<Una> l;
+    for (const Elemento &e : d.elementos) {
+        if (e.hecha || e.dia.isEmpty() || !conCuenta(e))
+            continue;
+        const bool tramo = !e.fin.isEmpty() && e.fin > e.dia;
+        const QString fin = tramo ? e.fin : e.dia;
+        if (fin < hoy)
+            continue;
+        const int n = agenda::entre(hoy, fin), todo = agenda::entre(e.dia, fin);
+        l.append({fin, {{QStringLiteral("ln"), e.ln}, {QStringLiteral("texto"), plano(e)}, {QStringLiteral("proyecto"), e.proyectos.isEmpty() ? QString() : corto(e.proyectos[0])}, {QStringLiteral("fin"), fin}, {QStringLiteral("queda"), n},
+                        {QStringLiteral("cuando"), QString(QString::fromUtf8(DiaCorto[semanaDe(fin)]) + u' ' + numeroYMes(fin, hoy))}, {QStringLiteral("avance"), tramo ? qBound(0.0, double(todo - n) / todo, 1.0) : -1.0}}});
+    }
+    std::stable_sort(l.begin(), l.end(), [](const Una &a, const Una &b) { return a.fin < b.fin; });
+    QVariantList r;
+    for (const Una &u : std::as_const(l))
+        r += u.m;
     return r;
 }
 
@@ -499,8 +726,8 @@ QVariantMap VistaAgenda::datosDe(int ln) const
         for (const Subtarea &s : agenda::subtareas(m_leido, e))
             subs += QVariantMap{{QStringLiteral("ln"), s.ln}, {QStringLiteral("nivel"), s.nivel}, {QStringLiteral("hecha"), s.hecha}, {QStringLiteral("texto"), s.texto}};
     return {{QStringLiteral("ln"), e.ln}, {QStringLiteral("clase"), clases()[e.clase]}, {QStringLiteral("dia"), e.dia}, {QStringLiteral("fin"), e.fin}, {QStringLiteral("hora"), e.hora},
-            {QStringLiteral("horaFin"), e.horaFin}, {QStringLiteral("proyectos"), e.proyectos}, {QStringLiteral("personas"), e.personas}, {QStringLiteral("texto"), e.texto},
-            {QStringLiteral("dias"), QStringList()}, {QStringLiteral("subtareas"), subs}};
+            {QStringLiteral("horaFin"), e.horaFin}, {QStringLiteral("proyectos"), e.proyectos}, {QStringLiteral("personas"), e.personas}, {QStringLiteral("texto"), sinCuenta(e.texto)},
+            {QStringLiteral("categoria"), e.categoria}, {QStringLiteral("cuenta"), conCuenta(e)}, {QStringLiteral("dias"), QStringList()}, {QStringLiteral("subtareas"), subs}};
 }
 
 QVariantMap VistaAgenda::separar(const QString &escrito, bool acabado) const
@@ -603,6 +830,8 @@ QVariantMap VistaAgenda::guardar(const QVariantMap &d)
     x.proyectos = d.value(QStringLiteral("proyectos")).toStringList();
     x.personas = d.value(QStringLiteral("personas")).toStringList();
     x.texto = d.value(QStringLiteral("texto")).toString().simplified();
+    if (d.value(QStringLiteral("cuenta")).toBool())
+        x.texto = (x.texto + QStringLiteral(" #countdown")).trimmed();
     if (clase != x.clase) {
         if (clase == Evento && !x.dia.isEmpty() && x.dia < m_hoy && antes && x.dia == antes->dia)
             x.dia = m_hoy; // una tarea atrasada pasa a hoy
@@ -610,27 +839,31 @@ QVariantMap VistaAgenda::guardar(const QVariantMap &d)
         ponerClase(x, clase, m_hoy);
         if (clase == Evento)
             x.fin = fin;
-        x.categoria.clear();
     }
+    x.categoria = x.clase == Tarea ? d.value(QStringLiteral("categoria")).toString() : QString();
     if (x.clase == Evento && x.dia.isEmpty()) {
         if (antes && antes->clase == Evento)
             ponerClase(x, Tarea, m_hoy); // un evento al que se le quita la fecha
         else
             x.dia = m_hoy;
     }
+    QStringList notas; // las subtareas de uno nuevo
+    for (const QString &s : d.value(QStringLiteral("nuevas")).toStringList())
+        if (const QString t = s.simplified(); !t.isEmpty())
+            notas += QStringLiteral("    - [ ] ") + t;
     if (antes)
         return aplicar(cambiar(m_leido, *antes, x, m_hoy), tr("Cambiado"));
 
     const QStringList dias = d.value(QStringLiteral("dias")).toStringList();
     if (dias.size() < 2)
-        return aplicar(insertar(m_leido, x, {}, m_hoy), letrero(x.clase) + QStringLiteral(" · ") + (x.dia.isEmpty() ? tr("sin fecha") : nombreDia(x.dia)));
+        return aplicar(insertar(m_leido, x, notas, m_hoy), letrero(x.clase) + QStringLiteral(" · ") + (x.dia.isEmpty() ? tr("sin fecha") : nombreDia(x.dia)));
     // Una serie: «Sesión 1/3», «Sesión 2/3»…
     agenda::Resultado r{true, m_leido, -1};
     const QString base = x.texto;
     for (qsizetype i = 0; i < dias.size(); ++i) {
         x.dia = dias[i];
         x.texto = (base + u' ' + QStringLiteral("%1/%2").arg(i + 1).arg(dias.size())).trimmed();
-        r = insertar(r.texto, x, {}, m_hoy);
+        r = insertar(r.texto, x, notas, m_hoy);
     }
     return aplicar(r, x.clase == Evento ? tr("%1 eventos añadidos").arg(dias.size()) : tr("%1 tareas añadidas").arg(dias.size()));
 }
@@ -677,6 +910,67 @@ QVariantMap VistaAgenda::atrasadasAHoy()
                 ++n;
             }
     return aplicar(r, n == 1 ? tr("1 tarea, para hoy") : tr("%1 tareas, para hoy").arg(n));
+}
+
+QVariantMap VistaAgenda::soltar(int ln, const QString &destino)
+{
+    if (const QString e = impedimento(ln); !e.isEmpty())
+        return respuesta(false, e);
+    const Elemento e = *m_doc.enLinea(ln);
+    if (destino.startsWith(QLatin1String("dia:")) || destino == QLatin1String("hoy")) {
+        const QString d = destino == QLatin1String("hoy") ? m_hoy : destino.mid(4);
+        if (e.dia == d && !(destino == QLatin1String("hoy") && !e.categoria.isEmpty()))
+            return respuesta(true, {}, ln);
+        if (destino == QLatin1String("hoy") && !e.categoria.isEmpty()) { // de su columna a la de hoy
+            Elemento x = e;
+            x.categoria.clear();
+            x.dia = m_hoy;
+            return aplicar(cambiar(m_leido, e, x, m_hoy), nombreDia(d));
+        }
+        return accion(ln, QStringLiteral("fecha"), d);
+    }
+    if (destino == QLatin1String("evento"))
+        return e.clase == Evento ? respuesta(true, {}, ln) : convertir(ln);
+    if (destino == QLatin1String("tarea") && e.clase == Tarea && e.categoria.isEmpty())
+        return !e.dia.isEmpty() && e.dia <= m_hoy ? accion(ln, QStringLiteral("sinfecha")) : respuesta(true, {}, ln);
+    if (destino.isEmpty() || destino == (e.categoria.isEmpty() ? clases()[e.clase] : QStringLiteral("cat:") + e.categoria))
+        return respuesta(true, {}, ln);
+    return accion(ln, QStringLiteral("tipo"), destino);
+}
+
+QVariantMap VistaAgenda::ponerCuenta(int ln, bool si)
+{
+    if (const QString e = impedimento(ln); !e.isEmpty())
+        return respuesta(false, e);
+    const Elemento e = *m_doc.enLinea(ln);
+    if (si && e.dia.isEmpty())
+        return respuesta(false, tr("Para la cuenta atrás hace falta una fecha."));
+    Elemento x = e;
+    x.texto = sinCuenta(e.texto);
+    if (si)
+        x.texto = (x.texto + QStringLiteral(" #countdown")).trimmed();
+    return aplicar(cambiar(m_leido, e, x, m_hoy), si ? tr("Con cuenta atrás") : tr("Sin cuenta atrás"));
+}
+
+int VistaAgenda::tareasDe(const QString &categoria) const
+{
+    return int(std::count_if(m_doc.elementos.cbegin(), m_doc.elementos.cend(), [&](const Elemento &e) { return e.clase == Tarea && e.categoria == categoria; }));
+}
+QVariantMap VistaAgenda::categoria(const QString &que, const QString &nombre, const QString &nuevo, int paso)
+{
+    if (const QString e = impedimento(); !e.isEmpty())
+        return respuesta(false, e);
+    const QString n = que == QLatin1String("crear") ? nombre.simplified() : nombre, otro = nuevo.simplified();
+    if (que == QLatin1String("renombrar") && otro == nombre)
+        return respuesta(true, {});
+    if (que == QLatin1String("crear") || que == QLatin1String("renombrar"))
+        if (const QString p = que == QLatin1String("crear") ? pegaDeCategoria(m_leido, n, {}, m_hoy) : pegaDeCategoria(m_leido, otro, nombre, m_hoy); !p.isEmpty())
+            return respuesta(false, p);
+    QString error;
+    const agenda::Resultado r = agenda::categoria(m_leido, que, n, otro, paso, m_hoy, &error);
+    if (!error.isEmpty())
+        return respuesta(false, error);
+    return aplicar(r, que == QLatin1String("crear") ? tr("Categoría «%1» creada").arg(n) : que == QLatin1String("borrar") ? tr("Categoría «%1» borrada").arg(n) : que == QLatin1String("renombrar") ? tr("Ahora se llama «%1»").arg(otro) : QString());
 }
 
 void VistaAgenda::deshacer()
@@ -733,4 +1027,34 @@ QList<Fila> VistaAgenda::hallar(const QString &texto, const QString &consulta, c
     anade(tr("Agenda"), pronto + sueltas, 40);
     anade(tr("Agenda, ya pasado"), pasado, 20);
     return r;
+}
+
+DiasDelMes::DiasDelMes(QQuickItem *padre) : QQuickPaintedItem(padre)
+{
+    setAntialiasing(true);
+    connect(this, &DiasDelMes::cambio, this, [this] { update(); });
+}
+void DiasDelMes::paint(QPainter *p)
+{
+    const Tema *t = Tema::actual();
+    const double c = width() / 7;
+    static const double fuerza[] = {0, 0.22, 0.42, 0.62, 0.85};
+    p->setRenderHint(QPainter::Antialiasing);
+    QFont f = p->font();
+    f.setPixelSize(12);
+    for (qsizetype i = 0; i < m_dias.size(); ++i) {
+        const int v = m_dias[i].unicode() - 64, nivel = v & 7, sitio = int(i) + m_hueco;
+        const bool hoy = v & 32;
+        const QRectF r(sitio % 7 * c + 1, sitio / 7 * c + 1, c - 2, c - 2);
+        QColor fondo = t->acento();
+        fondo.setAlphaF(float(fuerza[qMin(nivel, 4)]));
+        p->setBrush(nivel ? QBrush(fondo) : QBrush(Qt::NoBrush));
+        p->setPen(hoy ? QPen(t->acento(), 2) : QPen(Qt::NoPen));
+        if (nivel || hoy)
+            p->drawRoundedRect(hoy ? r.adjusted(1, 1, -1, -1) : r, 6, 6);
+        f.setBold(hoy);
+        p->setFont(f);
+        p->setPen(v & 16 ? t->negativo() : v & 8 && !nivel ? t->tenue() : t->texto());
+        p->drawText(r, Qt::AlignCenter, QString::number(i + 1));
+    }
 }

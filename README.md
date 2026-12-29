@@ -9,7 +9,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 1. **Guardar sin riesgo** (hecha).
 2. **Uso diario en escritorio** (hecha): pestañas, árbol de carpetas, paleta de comandos, atajos, panel derecho, paneles divididos, vista de lectura, buscar y reemplazar, tamaño de letra y varias bóvedas.
 3. **Escribir** (hecha): tablas, listas, títulos, llamadas, plegado, snippets, personas, etiquetas (también renombrarlas en todas las notas) y autocompletado.
-4. **Agenda y Procesos** (en marcha): la lista de la agenda y el buscador único.
+4. **Agenda y Procesos** (en marcha): la agenda está hecha, con el buscador único; faltan los procesos.
 5. **Android** (primera versión hecha): archivos sueltos de otras apps y bóveda en una carpeta del dispositivo. También la barra de botones sobre el teclado.
 6. **El resto**: PDF, audio, exportar, tarjetas, temas y actualizaciones.
 
@@ -88,8 +88,11 @@ Aquí la búsqueda es exacta: ni letras salteadas ni tildes de más.
 Una nota es una agenda si tiene dos de estas tres cosas: `proyectos:` en sus propiedades, `## Calendario`, y alguno de los apartados `## Tareas`, `## En espera` o `## Difusión`. Se ve como agenda al abrirla, esté dentro o fuera de la bóveda; lo que se hace en ella cambia el texto de la nota, y nada más que las líneas que toca.
 
 - **Ctrl+Alt+A** abre la agenda, y cambia entre agenda y texto. **Ctrl+Alt+Q** añade algo desde cualquier nota.
+- Cinco vistas, con las teclas **1** a **5**: lista por días, semana, mes, curso y tablero. **AvPág** y **RePág** pasan de semana, mes o curso; **T** vuelve a hoy. Se recuerda la última.
+- Se arrastra de un día a otro, o entre columnas del tablero: con el ratón, o con el dedo tras mantener pulsado. Manteniendo pulsado sin mover, o con el botón derecho, sale el menú.
 - Tareas y eventos salen juntos, por días. **E**, tocar la hora o el dibujo, o deslizar a la derecha cambia una tarea en evento y al revés; **Supr** o deslizar a la izquierda la borra. Todo se deshace con **Ctrl+Z**.
 - **N** añade: `mañana 17:00-18:30 #etiqueta @persona Asunto`. Cada dato pasa a su botón al escribirlo, y los botones también lo ponen. Varios días (`12, 14 y 21 abr`) hacen una serie.
+- En el panel también están las subtareas, la categoría y la cuenta atrás (`#countdown`), que se ve bajo el árbol de notas. Las categorías propias son columnas del tablero y apartados `## Nombre` de la nota.
 - **Intro** edita con el mismo panel; Intro guarda y Esc lo deja como estaba.
 - Las etiquetas y las personas son las de la bóveda (`.doctext`).
 - **/** o **Ctrl+Mayús+F** busca a la vez en la agenda y en las notas, con `#etiqueta` y `@persona`, y deja en la agenda solo lo que coincide.

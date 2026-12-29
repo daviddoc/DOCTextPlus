@@ -37,6 +37,7 @@ class Boveda : public QObject
     Q_PROPERTY(QStringList pendientes READ pendientes NOTIFY cambioEstado) // notas con texto sin guardar de otra vez
     Q_PROPERTY(Datos *datos READ datos CONSTANT) // snippets, etiquetas base y personas
     Q_PROPERTY(Arbol *arbol READ arbol CONSTANT)
+    Q_PROPERTY(QVariantList cuentas READ cuentas NOTIFY cambioCuentas) // las cuentas atrás de la agenda (ver vistaagenda.h)
     Q_PROPERTY(Lista *rapida READ rapida CONSTANT)
     Q_PROPERTY(Lista *resultados READ resultados CONSTANT)
     Q_PROPERTY(Lista *ficha READ ficha CONSTANT) // el panel derecho
@@ -110,6 +111,8 @@ public:
     Q_INVOKABLE void buscar(const QString &texto); // en las notas y en la agenda
     // La nota de la agenda: la que esté abierta o, si no, la de la bóveda. Vacía si no hay.
     Q_INVOKABLE QString agenda() const;
+    QVariantList cuentas() const { return m_cuentas; }
+    void ponerCuentas(const QString &ruta, const QVariantList &cuentas); // las de la agenda, si es esa
     // Al buscar, lo que se ofrece para la «#» o la «@» que se está escribiendo.
     Q_INVOKABLE QString completar(const QString &texto, const QString &elegida) const; // con ella puesta
     // Lo que se puede poner donde se está escribiendo.
@@ -180,6 +183,7 @@ public:
     Q_INVOKABLE QString recuperarBorrada(int fila);
 
 signals:
+    void cambioCuentas();
     void cambioEstado();
     void cambioBuscando();
     void cambioIndice();
@@ -292,4 +296,8 @@ private:
     Datos m_datos;
     QStringList m_carpetasRapida;
     QStringList m_rutasBorradas;
+
+    void leerCuentas(); // de la agenda, si ha cambiado
+    QVariantList m_cuentas;
+    QString m_cuentasDe; // qué se leyó: nota, fecha y día
 };

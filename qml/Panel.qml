@@ -13,6 +13,7 @@ Rectangle {
     signal abrirNota(int nota, int linea, bool nueva)
     signal abrirArchivo()
     signal abrirAgenda(int linea)
+    property bool cuentasVistas: prefs.valor("cuentas-vistas", true)
     signal crear(bool carpeta)
     property bool menuAbierto: false
     signal menuBoveda()
@@ -313,6 +314,41 @@ Rectangle {
                     enabled: !panel.boveda.cambiando
                     onElegido: (ruta, linea, otra) => panel.abrirEn(ruta, linea, otra)
                 }
+            }
+        }
+
+        ColumnLayout { // las cuentas atrás de la agenda
+            id: cuentas
+            readonly property var cuales: panel.boveda.cuentas
+            visible: panel.pestana === 0 && cuales.length > 0
+            Layout.fillWidth: true
+            spacing: 0
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: tema.borde; opacity: 0.6 }
+            AbstractButton {
+                id: abreCuentas
+                Layout.fillWidth: true
+                implicitHeight: tema.tactil ? 40 : 30
+                focusPolicy: Qt.NoFocus
+                background: Rectangle { color: abreCuentas.hovered ? tema.sobre : "transparent" }
+                contentItem: Item {
+                    Icono { x: 10; anchors.verticalCenter: parent.verticalCenter; width: 14; height: 14; nombre: panel.cuentasVistas ? "go-down" : "go-next"; color: tema.tenue }
+                    Text { x: 32; anchors.verticalCenter: parent.verticalCenter; text: "Cuentas atrás"; font.pixelSize: 13; font.weight: Font.Medium; color: tema.tenue }
+                    Text { anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } text: cuentas.cuales.length; font.pixelSize: 12; color: tema.tenue }
+                }
+                onClicked: { panel.cuentasVistas = !panel.cuentasVistas; prefs.poner("cuentas-vistas", panel.cuentasVistas) }
+            }
+            ListView {
+                visible: panel.cuentasVistas
+                Layout.fillWidth: true
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
+                Layout.bottomMargin: 6
+                implicitHeight: Math.min(3.5, count) * 50
+                spacing: 4
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: cuentas.cuales
+                delegate: AgendaCuenta { required property var modelData; c: modelData; width: ListView.view.width; onClicked: panel.abrirAgenda(modelData.ln) }
             }
         }
 

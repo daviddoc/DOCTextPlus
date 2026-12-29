@@ -663,6 +663,12 @@ ApplicationWindow {
                 { id: "nota-suelta", nombre: "Nota suelta nueva (borrador)", atajo: "Ctrl+Alt+N", hacer: () => ventana.notaSuelta() },
                 { id: "notas-sueltas", nombre: "Notas sueltas guardadas en el programa", hacer: () => ventana.dlg(cSueltas).open() },
                 { id: "agenda", nombre: "Agenda: abrirla, o cambiar entre agenda y texto", atajo: "Ctrl+Alt+A", cuando: hay, hacer: () => ventana.verAgenda() },
+                { id: "agenda-lista", nombre: "Agenda: lista por días", cuando: hay, hacer: () => ventana.enAgenda(a => a.ver("lista")) },
+                { id: "agenda-semana", nombre: "Agenda: semana", cuando: hay, hacer: () => ventana.enAgenda(a => a.ver("semana")) },
+                { id: "agenda-mes", nombre: "Agenda: mes", cuando: hay, hacer: () => ventana.enAgenda(a => a.ver("mes")) },
+                { id: "agenda-ano", nombre: "Agenda: año", cuando: hay, hacer: () => ventana.enAgenda(a => a.ver("ano")) },
+                { id: "agenda-tablero", nombre: "Agenda: tablero", cuando: hay, hacer: () => ventana.enAgenda(a => a.ver("tablero")) },
+                { id: "agenda-categorias", nombre: "Agenda: categorías", cuando: hay, hacer: () => ventana.enAgenda(a => a.abrirCategorias("")) },
                 { id: "agenda-anadir", nombre: "Agenda: añadir una tarea o un evento", atajo: "Ctrl+Alt+Q", cuando: hay, hacer: () => ventana.enAgenda(a => a.anadir("")) },
                 { id: "adjuntar", nombre: "Adjuntar archivos a la nota", atajo: "Ctrl+Alt+F", cuando: () => prosa() && !ventana.nota.externa, hacer: () => ventana.pedirAdjuntos() },
                 { id: "copiar-enlace", nombre: "Copiar el enlace a esta nota", cuando: () => ventana.abierta && !ventana.nota.externa, hacer: () => ventana.copiarEnlace(ventana.nota.ruta) },
@@ -1149,7 +1155,7 @@ ApplicationWindow {
     Rectangle { // lo que se sabe de la nota
         id: pie
         anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; bottom: parent.bottom }
-        visible: ventana.hayBoveda && ventana.abierta && !(tema.tactil && barraMovil.visible) // con el teclado abierto, sitio para la nota
+        visible: ventana.hayBoveda && ventana.abierta && !(tema.tactil && (barraMovil.visible || (ventana.vista && ventana.vista.enAgenda))) // con el teclado abierto, sitio para la nota; en la agenda, para sus vistas
         height: visible ? (tema.tactil ? 34 : 26) : 0
         color: tema.ventana
         Rectangle { width: parent.width; height: 1; color: tema.borde; opacity: 0.6 }

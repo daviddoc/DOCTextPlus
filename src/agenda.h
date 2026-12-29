@@ -33,6 +33,7 @@ struct Documento {
     QList<Elemento> elementos;
     QList<std::pair<QString, QString>> tipos; // VISITA → color
     QStringList categorias;                   // las propias
+    QStringList categoriasEscritas;           // la lista del archivo, tal cual: puede llevar también las de siempre
     QSet<QString> festivos;
     QString cursoDesde, cursoHasta;
     int avisoEspera = 7;
@@ -70,6 +71,11 @@ Resultado accion(const QString &texto, const Elemento &e, const QString &que, co
 // Deja el elemento con todos esos datos de una vez.
 Resultado cambiar(const QString &texto, const Elemento &antes, const Elemento &ahora, const QString &hoy);
 void ponerClase(Elemento &e, Clase c, const QString &hoy);
+
+// Categorías propias: la lista «categorias:» de las propiedades y su apartado «## Nombre».
+// que: crear, renombrar (a «nuevo»), borrar o mover («paso»: -1 o 1). Si no se puede, «error» dice por qué.
+Resultado categoria(const QString &texto, const QString &que, const QString &nombre, const QString &nuevo, int paso, const QString &hoy, QString *error);
+QString pegaDeCategoria(const QString &texto, const QString &nombre, const QString &actual, const QString &hoy); // vacío si vale
 
 struct Subtarea {
     int ln = 0, fin = 0, sangria = 0, nivel = 1;

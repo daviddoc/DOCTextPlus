@@ -7,6 +7,7 @@
 #include <QAbstractListModel>
 #include <QDateTime>
 #include <QPointer>
+#include <QQuickPaintedItem>
 #include <QTimer>
 
 // La agenda de una nota abierta, para verla y cambiarla como lista. No tiene copia propia: lee el texto del editor
@@ -21,13 +22,16 @@ class VistaAgenda : public QAbstractListModel
     Q_PROPERTY(bool activa READ activa WRITE ponerActiva NOTIFY cambioActiva) // se está viendo
     Q_PROPERTY(QString filtro READ filtro WRITE ponerFiltro NOTIFY cambioFiltro) // todo, tarea o evento
     Q_PROPERTY(QString busca READ busca WRITE ponerBusca NOTIFY cambioFiltro)
+    Q_PROPERTY(QString vista READ vista WRITE ponerVista NOTIFY cambioVista) // lista, semana, mes, ano o tablero; se recuerda
+    Q_PROPERTY(QStringList categorias READ categorias NOTIFY cambio)
+    Q_PROPERTY(QVariantList cuentas READ cuentas NOTIFY cambio) // ver «cuentasDe»
     Q_PROPERTY(QString hoy READ hoy NOTIFY cambio)
     Q_PROPERTY(int version READ version NOTIFY cambio) // cambia con el contenido
     Q_PROPERTY(int cuantas READ cuantas NOTIFY cambio)
     Q_PROPERTY(QVariantList raras READ raras NOTIFY cambio) // líneas que no se entienden bien: [{ ln, texto, motivo }]
 
 public:
-    enum Papel { Tipo = Qt::UserRole + 1, Titulo, Detalle, Dia, Ln, Que, Hora, HoraFin, Texto, Proyecto, Personas, Fecha, Tarde, Subtareas, Avance, Ultimo };
+    enum Papel { Tipo = Qt::UserRole + 1, Titulo, Detalle, Dia, Ln, Que, Hora, HoraFin, Texto, Proyecto, Personas, Fecha, Tarde, Subtareas, Avance, Ultimo, Grupo };
 
     explicit VistaAgenda(QObject *padre = nullptr);
 
@@ -44,6 +48,10 @@ public:
     void ponerFiltro(const QString &f);
     QString busca() const { return m_busca; }
     void ponerBusca(const QString &b);
+    QString vista() const { return m_vista; }
+    void ponerVista(const QString &v);
+    QStringList categorias() const { return m_doc.categorias; }
+    QVariantList cuentas() const { return cuentasDe(m_doc, m_hoy); }
     QString hoy() const { return m_hoy; }
     int version() const { return m_version; }
     int cuantas() const { return int(m_filas.size()); }
@@ -53,6 +61,16 @@ public:
 
     // Unos días seguidos, para la tira y el mes: [{ dia, numero, letra, mes, hoy, finde, festivo, clases }].
     Q_INVOKABLE QVariantList dias(const QString &desde, int cuantos) const;
+    // Para las otras vistas. Cada elemento lleva los mismos datos que una fila de la lista, y «plano», sin formato.
+    Q_INVOKABLE QVariantList delDia(const QString &dia, bool conPeriodos = true) const;
+    Q_INVOKABLE QVariantList periodos(const QString &desde, int dias) const; // los que tocan esos días
+    // Columnas: [{ titulo, detalle, destino, clase, hoy, festivo, finde, filas }]. «destino»: lo que pide «soltar».
+    Q_INVOKABLE QVariantList semana(const QString &lunes) const;
+    Q_INVOKABLE QVariantList tablero() const;
+    Q_INVOKABLE QVariantList mes(const QString &primero) const; // 42 días: los datos de «dias» y sus «filas»
+    Q_INVOKABLE QVariantList ano(const QString &dia) const;     // 12 meses del curso: [{ dia, nombre, hueco, dias }], con los días para «DiasDelMes»
+    Q_INVOKABLE QString tituloDe(const QString &vista, const QString &dia) const;
+    Q_INVOKABLE QString mover(const QString &vista, const QString &dia, int pasos) const; // una semana, un mes o un curso más allá
     Q_INVOKABLE QString mas(const QString &dia, int cuantos) const { return agenda::mas(dia, cuantos); }
     Q_INVOKABLE QString lunes(const QString &dia) const { return agenda::lunes(dia); }
     Q_INVOKABLE int entre(const QString &a, const QString &b) const { return agenda::entre(a, b); }
@@ -74,10 +92,19 @@ public:
     Q_INVOKABLE QVariantMap accion(int ln, const QString &que, const QString &valor = {}, const QString &otro = {});
     Q_INVOKABLE QVariantMap convertir(int ln); // de tarea a evento y al revés
     Q_INVOKABLE QVariantMap atrasadasAHoy();
+    // Arrastrar: «dia:2026-12-29», hoy, tarea, evento, espera, difusion o «cat:Nombre».
+    Q_INVOKABLE QVariantMap soltar(int ln, const QString &destino);
+    Q_INVOKABLE QVariantMap ponerCuenta(int ln, bool si);
+    Q_INVOKABLE QVariantMap categoria(const QString &que, const QString &nombre, const QString &nuevo = {}, int paso = 0);
+    Q_INVOKABLE int tareasDe(const QString &categoria) const;
+    Q_INVOKABLE static QString sinCuenta(const QString &texto);
     Q_INVOKABLE void deshacer();
 
     // Lo que coincide, para el buscador de todo: primero lo que viene y luego lo pasado.
     static QList<Fila> hallar(const QString &texto, const QString &consulta, const QString &hoy, int nota);
+
+    // Lo que lleva #countdown y no ha acabado: [{ ln, texto, proyecto, fin, queda, cuando, avance }]. Sin principio, «avance» es -1.
+    static QVariantList cuentasDe(const agenda::Documento &d, const QString &hoy);
 
     static QDateTime ahoraFija; // para las pruebas
 
@@ -86,12 +113,13 @@ signals:
     void cambioEs();
     void cambioActiva();
     void cambioFiltro();
+    void cambioVista();
     void cambio();
 
 private:
     struct Renglon {
         QString tipo; // grupo, elemento, ahora, periodo o nada
-        QString titulo, detalle, dia, clase, hora, horaFin, texto, proyecto, personas, fecha, subs;
+        QString titulo, detalle, dia, clase, hora, horaFin, texto, proyecto, personas, fecha, subs, grupo;
         int ln = -1;
         double avance = 0;
         bool tarde = false, ultimo = false;
@@ -102,6 +130,10 @@ private:
     void rehacer();
     void poner(QList<Renglon> filas);
     Renglon filaDe(const agenda::Elemento &e, bool conFecha) const;
+    QVariantMap mapa(const agenda::Elemento &e, bool conFecha) const;
+    QList<agenda::Elemento> cosasDe(const QString &dia) const; // en orden, sin los periodos
+    QList<agenda::Elemento> periodosDe(const QString &desde, const QString &hasta) const;
+    Renglon filaPeriodo(const agenda::Elemento &e) const;
     bool pasa(const agenda::Elemento &e) const;
     QStringList nombresDePersonas() const;
     QStringList tipos() const;
@@ -113,9 +145,30 @@ private:
     Editor *m_documento = nullptr;
     Boveda *m_boveda = nullptr;
     bool m_es = false, m_activa = false, m_sucio = true;
-    QString m_filtro = QStringLiteral("todo"), m_busca, m_hoy, m_leido;
+    QString m_vista, m_filtro = QStringLiteral("todo"), m_busca, m_hoy, m_leido;
     agenda::Documento m_doc;
     QList<Renglon> m_filas;
     QTimer m_espera, m_minuto;
     int m_version = 0;
+};
+
+// Los días de un mes, con más color cuantas más cosas tengan.
+class DiasDelMes : public QQuickPaintedItem
+{
+    Q_OBJECT
+    Q_PROPERTY(QString dias MEMBER m_dias NOTIFY cambio)
+    Q_PROPERTY(int hueco MEMBER m_hueco NOTIFY cambio) // casillas vacías antes del 1
+    Q_PROPERTY(bool oscuro MEMBER m_oscuro NOTIFY cambio) // para volver a dibujar con otro tema
+
+public:
+    explicit DiasDelMes(QQuickItem *padre = nullptr);
+    void paint(QPainter *p) override;
+
+signals:
+    void cambio();
+
+private:
+    QString m_dias;
+    int m_hueco = 0;
+    bool m_oscuro = true;
 };

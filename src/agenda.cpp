@@ -399,6 +399,8 @@ static void leerCabecera(const QString &yaml, Documento &d, const QString &hoy)
     }
     for (const QString &c : std::as_const(cats)) {
         const QString n = c.trimmed();
+        if (!n.isEmpty())
+            d.categoriasEscritas += n;
         if (!n.isEmpty() && claseDeSeccion(n).isEmpty() && std::none_of(d.categorias.cbegin(), d.categorias.cend(), [&](const QString &x) { return fold(x) == fold(n); }))
             d.categorias += n;
     }
@@ -1086,6 +1088,99 @@ Resultado accion(const QString &texto, const Elemento &e, const QString &a, cons
     if (x.clase == e.clase && x.clase != Evento && x.hecha == e.hecha && x.categoria == e.categoria)
         return enSuSitio(t, texto, x);
     return mover(t, texto, e, x);
+}
+
+// ---------- Categorías ----------
+
+QString pegaDeCategoria(const QString &texto, const QString &nombre, const QString &actual, const QString &hoy)
+{
+    const QString v = nombre.simplified();
+    if (v.isEmpty())
+        return QStringLiteral("Escribe un nombre.");
+    if (v.contains(u'#') || v.contains(u'|'))
+        return QStringLiteral("El nombre no puede llevar # ni |.");
+    if (!claseDeSeccion(v).isEmpty())
+        return QStringLiteral("Ese nombre ya lo usa la agenda.");
+    const Documento d = leer(texto, hoy);
+    for (const QString &c : d.categorias)
+        if (c != actual && fold(c) == fold(v))
+            return QStringLiteral("Ya hay una categoría con ese nombre.");
+    if (fold(v) != fold(actual))
+        for (const QString &l : texto.split(u'\n'))
+            if (esSeccion(l) && fold(tituloDe(l)) == fold(v))
+                return QStringLiteral("Ya hay un apartado con ese nombre en la nota.");
+    return {};
+}
+
+Resultado categoria(const QString &texto, const QString &que, const QString &nombre, const QString &nuevo, int paso, const QString &hoy, QString *error)
+{
+    const Documento d = leer(texto, hoy);
+    QStringList lista = d.categoriasEscritas, L = texto.split(u'\n');
+    const auto donde = [](const QStringList &l, const QString &n) {
+        for (qsizetype i = 0; i < l.size(); ++i)
+            if (fold(l[i]) == fold(n))
+                return i;
+        return qsizetype(-1);
+    };
+    const auto apartado = [&](const QString &n) {
+        for (qsizetype i = 0; i < L.size(); ++i)
+            if (esSeccion(L[i]) && claseDeSeccion(tituloDe(L[i])).isEmpty() && fold(tituloDe(L[i])) == fold(n))
+                return i;
+        return qsizetype(-1);
+    };
+    if (que == QLatin1String("crear")) {
+        lista += nombre;
+    } else if (que == QLatin1String("renombrar")) {
+        for (QString &x : lista)
+            if (fold(x) == fold(nombre))
+                x = nuevo;
+        if (const qsizetype i = apartado(nombre); i >= 0)
+            L[i] = QStringLiteral("## ") + nuevo;
+    } else if (que == QLatin1String("borrar")) {
+        lista.removeIf([&](const QString &x) { return fold(x) == fold(nombre); });
+        if (const qsizetype i = apartado(nombre); i >= 0) {
+            qsizetype j = i + 1;
+            while (j < L.size() && vacia(L[j]))
+                ++j;
+            if (j < L.size() && !esSeccion(L[j])) {
+                *error = QStringLiteral("Ese apartado tiene líneas en la nota: vacíalo antes de borrarlo.");
+                return {};
+            }
+            L.remove(i, j - i);
+        }
+    } else {
+        const qsizetype i = donde(lista, nombre);
+        qsizetype j = i + paso;
+        while (j >= 0 && j < lista.size() && !claseDeSeccion(lista[j]).isEmpty()) // las de siempre se saltan
+            j += paso;
+        if (i < 0 || j < 0 || j >= lista.size()) {
+            *error = QStringLiteral("Ya está en el extremo.");
+            return {};
+        }
+        lista.swapItemsAt(i, j);
+    }
+    ER(comillas, QStringLiteral("^[\\s\\-?#&*!|>'\"%@`\\[{]|[:#]\\s|[:\\s]$|^$"));
+    QStringList bloque;
+    if (!lista.isEmpty())
+        bloque += QStringLiteral("categorias:");
+    for (const QString &x : std::as_const(lista))
+        bloque += QStringLiteral("  - ") + (comillas.match(x).hasMatch() ? u'"' + QString(x).replace(u'\\', QStringLiteral("\\\\")).replace(u'"', QStringLiteral("\\\"")) + u'"' : x);
+    const qsizetype fin = L.value(0) == QLatin1String("---") ? L.indexOf(QStringLiteral("---"), 1) : -1;
+    if (fin < 0) {
+        if (!bloque.isEmpty())
+            L = QStringList{QStringLiteral("---")} + bloque + QStringList{QStringLiteral("---"), {}} + L;
+    } else {
+        ER(suya, QStringLiteral("^categorias\\s*:"));
+        qsizetype k = 1;
+        while (k < fin && !suya.match(L[k]).hasMatch())
+            ++k;
+        qsizetype e = k;
+        if (k < fin)
+            for (++e; e < fin && !vacia(L[e]) && L[e][0].isSpace(); ++e) { }
+        L = L.mid(0, k) + bloque + L.mid(e);
+    }
+    const QString t = L.join(u'\n');
+    return {t != texto, t, -1};
 }
 
 // ---------- Escribir deprisa ----------

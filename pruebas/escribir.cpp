@@ -13,6 +13,7 @@
 #include "tema.h"
 #include "vistaagenda.h"
 
+#include <functional>
 #include <QClipboard>
 #include <QDate>
 #include <QDir>
@@ -89,7 +90,7 @@ Item {
     property var opciones: ({ sangria: "2", nivel: "final", guias: true, listas: true, flechas: true })
     width: 700; height: 600
     Repeater { model: raiz.sesion.vistas
-        Vista { modo: vista.grupo ? vista.grupo.modo : 0; width: 700; height: 600; sesion: raiz.sesion; boveda: raiz.boveda; busqueda: lo; opciones: raiz.opciones; visible: vista.grupo !== null; z: vista.grupo && vista.grupo.enfocado ? 1 : 0 }
+        Vista { modo: vista.grupo ? vista.grupo.modo : 0; width: raiz.width; height: raiz.height; sesion: raiz.sesion; boveda: raiz.boveda; busqueda: lo; opciones: raiz.opciones; visible: vista.grupo !== null; z: vista.grupo && vista.grupo.enfocado ? 1 : 0 }
     }
 })", QUrl::fromLocalFile(QML "/prueba.qml"));
         if (c.isError())
@@ -382,6 +383,8 @@ static void enLaAgenda(Vistas &s, bool dedo)
     if (!a)
         return;
     auto *modelo = a->property("modelo").value<VistaAgenda *>();
+    modelo->setProperty("vista", "lista");
+    QTest::qWait(20);
     auto *lista = a->findChild<QQuickItem *>("listaAgenda");
     QObject *ficha = nullptr;
     for (QObject *o : a->findChildren<QObject *>())
@@ -391,7 +394,7 @@ static void enLaAgenda(Vistas &s, bool dedo)
     const auto abierta = [&] { return ficha->property("opened").toBool(); };
     const auto espera = [] { QTest::qWait(260); };
     const auto asunto = [&] { return a->window()->contentItem()->parentItem() ? ventana->activeFocusItem() : ventana->activeFocusItem(); };
-    const auto marcar = [&](int ln) { a->setProperty("marcada", ln); lista->forceActiveFocus(); };
+    const auto marcar = [&](int ln) { a->setProperty("marcada", ln); QMetaObject::invokeMethod(a, "enfocar"); };
     const auto linea = [&](const char *que) { return int(s.texto().left(s.texto().indexOf(QString::fromUtf8(que))).count('\n')); };
     VER(s.texto() == T);
     if (dedo) {
@@ -429,6 +432,44 @@ static void enLaAgenda(Vistas &s, bool dedo)
         VER(s.texto() == T && !abierta());
         lista->setProperty("contentY", lista->property("originY"));
         espera();
+        { // Mantenerla pulsada y llevarla a otro día: en la lista y a la tira de arriba.
+            const auto llevar = [&](QPoint de, QPoint a) {
+                QTest::touchEvent(ventana, aparato).press(0, de);
+                QTest::qWait(900);
+                for (int i = 1; i <= 10; ++i) {
+                    QTest::touchEvent(ventana, aparato).move(0, de + (a - de) * i / 10);
+                    QTest::qWait(20);
+                }
+                QTest::touchEvent(ventana, aparato).release(0, a);
+                espera();
+            };
+            llevar(fila(linea("Sin barra")), fila(linea("Ferreter")));
+            VER(s.texto().contains("- [ ] 2026-12-30 | Sin barra") && !abierta());
+            modelo->deshacer();
+            espera();
+            VER(s.texto() == T);
+            // La tira: siete casillas; el jueves es la cuarta.
+            const QPoint jueves = a->mapToScene(QPointF(6 + (a->width() - 12) / 7 * 3.5, 48 + 30)).toPoint();
+            llevar(fila(linea("Sin barra")), jueves);
+            VER(s.texto().contains("- [ ] 2026-12-31 | Sin barra"));
+            modelo->deshacer();
+            espera();
+            VER(s.texto() == T);
+            // Sin moverla: su menú.
+            const QPoint aqui = fila(linea("Sin barra"));
+            QTest::touchEvent(ventana, aparato).press(0, aqui);
+            QTest::qWait(900);
+            QTest::touchEvent(ventana, aparato).release(0, aqui);
+            espera();
+            QObject *menu = nullptr;
+            for (QObject *o : a->findChildren<QObject *>())
+                if (o->property("conCuenta").isValid() && o->property("opened").toBool())
+                    menu = o;
+            VER(menu && !abierta() && s.texto() == T);
+            if (menu)
+                QMetaObject::invokeMethod(menu, "close");
+            espera();
+        }
         // Tocar la abre; salir sin cambiar nada no toca el archivo.
         pasar(fila(linea("Sin barra")), 0, 0);
         VER(abierta());
@@ -458,7 +499,7 @@ static void enLaAgenda(Vistas &s, bool dedo)
         return;
     }
     // Moverse, convertir, borrar y deshacer.
-    lista->forceActiveFocus();
+    QMetaObject::invokeMethod(a, "enfocar");
     s.t(Qt::Key_Home);
     VER(a->property("marcada").toInt() == linea("Pedir micros"));
     s.t(Qt::Key_Down);
@@ -484,7 +525,7 @@ static void enLaAgenda(Vistas &s, bool dedo)
     espera();
     VER(s.texto() == T);
     // Añadir escribiendo seguido.
-    lista->forceActiveFocus();
+    QMetaObject::invokeMethod(a, "enfocar");
     s.e("n");
     espera();
     VER(abierta() && asunto() && asunto()->objectName() == "asuntoAgenda");
@@ -497,7 +538,7 @@ static void enLaAgenda(Vistas &s, bool dedo)
     espera();
     VER(!abierta() && s.texto().contains(QString::fromUtf8("Jueves\n    - 2026-12-31 10:00-11:30 @Óscar Gil | Revisar\n")));
     // Una etiqueta corriente se queda en el texto; la de una actividad, en su sitio.
-    lista->forceActiveFocus();
+    QMetaObject::invokeMethod(a, "enfocar");
     s.e("n");
     espera();
     s.e("#hoj");
@@ -545,6 +586,144 @@ static void enLaAgenda(Vistas &s, bool dedo)
     modelo->setProperty("busca", "@ana micrs");
     VER(modelo->filaDe(linea("Pedir micros")) >= 0 && modelo->filaDe(linea("Ferreter")) < 0);
     modelo->setProperty("busca", "");
+    { // Las otras vistas, con el teclado y arrastrando.
+        const QString T2 = QString(T).replace("proyectos:", "categorias:\n  - Revisar\nproyectos:");
+        s.raiz->setSize(QSizeF(1200, 600));
+        ventana->resize(1200, 600);
+        s.nota(T2);
+        QTest::qWait(60);
+        a = s.una()->property("agendaVista").value<QQuickItem *>();
+        VER(a);
+        if (!a)
+            return;
+        modelo = a->property("modelo").value<VistaAgenda *>();
+        for (QObject *o : a->findChildren<QObject *>())
+            if (o->property("borrador").isValid())
+                ficha = o;
+        const auto enfocar = [&] { QMetaObject::invokeMethod(a, "enfocar"); QCoreApplication::processEvents(); };
+        // El centro de una tarjeta o de lo que tenga ese «destino».
+        std::function<QQuickItem *(QQuickItem *, const std::function<bool(QQuickItem *)> &)> hallar = [&](QQuickItem *i, const std::function<bool(QQuickItem *)> &vale) -> QQuickItem * {
+            if (!i->isVisible())
+                return nullptr;
+            if (vale(i))
+                return i;
+            for (QQuickItem *h : i->childItems())
+                if (QQuickItem *x = hallar(h, vale))
+                    return x;
+            return nullptr;
+        };
+        const auto medio = [&](const std::function<bool(QQuickItem *)> &vale, double y = 0.5) {
+            QQuickItem *i = hallar(a, vale);
+            VER(i);
+            return i ? i->mapToScene(QPointF(i->width() / 2, i->height() * y)).toPoint() : QPoint();
+        };
+        const auto tarjeta = [&](const char *que) { const int ln = linea(que); return medio([ln](QQuickItem *i) { return i->property("corrida").isValid() && i->property("f").toMap().value("ln", -1).toInt() == ln; }, 0.7); };
+        const auto donde = [&](const char *destino) { return medio([destino](QQuickItem *i) { return i->property("destino").toString() == QString::fromUtf8(destino) && i->property("containsDrag").isValid(); }); };
+        const auto llevar = [&](QPoint de, QPoint a) {
+            QTest::mousePress(ventana, Qt::LeftButton, {}, de);
+            for (int i = 1; i <= 10; ++i) {
+                QTest::mouseMove(ventana, de + (a - de) * i / 10);
+                QTest::qWait(20);
+            }
+            QTest::mouseRelease(ventana, Qt::LeftButton, {}, a);
+            espera();
+        };
+        enfocar();
+        s.e("2");
+        QTest::qWait(60);
+        VER(modelo->property("vista") == "semana" && a->property("ancha").toBool());
+        llevar(tarjeta("Sin barra"), donde("dia:2026-12-31"));
+        VER(s.texto().contains("- [ ] 2026-12-31 | Sin barra") && !abierta());
+        s.t(Qt::Key_Z, Qt::ControlModifier);
+        espera();
+        VER(s.texto() == T2);
+        llevar(tarjeta("Ferreter"), donde("dia:2027-01-02")); // el sábado, vacío y estrecho
+        VER(s.texto().contains(QString::fromUtf8("Sábado\n    - 2027-01-02 09:00------ | Ferretería")));
+        s.t(Qt::Key_Z, Qt::ControlModifier);
+        espera();
+        a->setProperty("marcada", -1);
+        s.t(Qt::Key_Down); // la primera de hoy
+        VER(a->property("marcada").toInt() == linea("Pedir micros"));
+        s.t(Qt::Key_Right);
+        VER(a->property("marcada").toInt() == linea("Ferreter"));
+        s.t(Qt::Key_PageDown);
+        VER(a->property("dia") == "2027-01-05");
+        s.t(Qt::Key_Home);
+        VER(a->property("dia") == "2026-12-29");
+        s.e("3");
+        QTest::qWait(60);
+        VER(modelo->property("vista") == "mes");
+        llevar(medio([&](QQuickItem *i) { return i->property("tinte").isValid() && i->property("modelData").toMap().value("ln", -1).toInt() == linea("Ferreter"); }), donde("dia:2026-12-10"));
+        VER(s.texto().contains(QString::fromUtf8("2026-12-10 09:00------ | Ferretería")));
+        s.t(Qt::Key_Z, Qt::ControlModifier);
+        espera();
+        VER(s.texto() == T2);
+        s.t(Qt::Key_Down);
+        VER(a->property("dia") == "2027-01-05");
+        s.e("t4");
+        QTest::qWait(60);
+        VER(modelo->property("vista") == "ano" && modelo->ano("2026-12-29").size() == 12 && modelo->ano("2026-12-29")[0].toMap()["dia"] == "2026-09-01");
+        s.e("5");
+        QTest::qWait(60);
+        VER(modelo->property("vista") == "tablero");
+        llevar(tarjeta("Llamar"), donde("cat:Revisar"));
+        VER(s.texto().contains("## Revisar\n\n- [ ] Llamar"));
+        llevar(tarjeta("Llamar"), donde("evento"));
+        VER(s.texto().contains("    - 2026-12-29 ----------- | Llamar"));
+        s.t(Qt::Key_Z, Qt::ControlModifier);
+        espera();
+        // No se borra una categoría con tareas; renombrarla las conserva.
+        VER(!modelo->categoria("borrar", "Revisar").value("ok").toBool() && modelo->categoria("renombrar", "Revisar", "Mirar").value("ok").toBool());
+        VER(s.texto().contains("## Mirar\n\n- [ ] Llamar") && modelo->tareasDe("Mirar") == 1);
+        // Editarla no la saca de su categoría.
+        a->setProperty("marcada", linea("Llamar"));
+        enfocar();
+        s.t(Qt::Key_Return);
+        espera();
+        s.t(Qt::Key_End);
+        s.e(" ya");
+        s.t(Qt::Key_Return);
+        espera();
+        VER(s.texto().contains("## Mirar\n\n- [ ] Llamar ya"));
+        // Subtareas: en una nueva y en una que ya está.
+        enfocar();
+        s.e("n");
+        espera();
+        s.e("Con partes");
+        const auto nueva = [&] { QQuickItem *n = nullptr; for (QObject *o : ficha->property("contentItem").value<QQuickItem *>()->findChildren<QObject *>("subNueva")) n = qobject_cast<QQuickItem *>(o); return n; };
+        VER(nueva());
+        nueva()->forceActiveFocus();
+        s.e("primera");
+        s.t(Qt::Key_Return);
+        s.e("segunda");
+        s.t(Qt::Key_Return);
+        VER(abierta());
+        s.t(Qt::Key_Return);
+        espera();
+        VER(!abierta() && s.texto().contains("Con partes\n    - [ ] primera\n    - [ ] segunda\n"));
+        a->setProperty("marcada", linea("Con partes"));
+        s.t(Qt::Key_Return);
+        espera();
+        nueva()->forceActiveFocus();
+        s.e("tercera");
+        s.t(Qt::Key_Return);
+        VER(s.texto().contains("    - [ ] segunda\n    - [ ] tercera\n"));
+        s.t(Qt::Key_Return);
+        espera();
+        VER(!abierta());
+        // Cuentas atrás: se ponen y se quitan, y la etiqueta no sale en el asunto.
+        VER(modelo->ponerCuenta(linea("Ferreter"), true).value("ok").toBool() && s.texto().contains(QString::fromUtf8("Ferretería #countdown")));
+        VER(modelo->cuentas().size() == 1 && modelo->cuentas()[0].toMap()["queda"].toInt() == 1 && modelo->datosDe(linea("Ferreter"))["texto"] == QString::fromUtf8("Ferretería"));
+        VER(modelo->ponerCuenta(linea("Ferreter"), false).value("ok").toBool() && modelo->cuentas().isEmpty());
+        s.e("1");
+        s.raiz->setSize(QSizeF(700, 600));
+        ventana->resize(700, 600);
+        s.nota(T);
+        s.una();
+        QTest::qWait(60);
+        VER(modelo->property("vista") == "lista");
+    }
+    s.nota(QString(T).replace("Pedir micros", "Pedir micros nuevos ya"));
     // El buscador de todo.
     const auto hallado = [&](const QString &q) {
         s.boveda.buscar(q);
@@ -587,6 +766,7 @@ int main(int argc, char *argv[])
     qmlRegisterType<Lectura>("DOCText", 1, 0, "Lectura");
     qmlRegisterType<Numeros>("DOCText", 1, 0, "Numeros");
     qmlRegisterType<VistaAgenda>("DOCText", 1, 0, "VistaAgenda");
+    qmlRegisterType<DiasDelMes>("DOCText", 1, 0, "DiasDelMes");
     QSettings("DOCTextPlus", "DOCTextPlus").remove("letra"); // de una vez anterior que se cortara
     Tema tema;
     QQuickWindow v;

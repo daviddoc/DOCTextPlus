@@ -441,6 +441,7 @@ void Boveda::poner(std::shared_ptr<const Indice> indice)
     emit cambioIndice();
     emit cambioEstado();
     mostrarFicha();
+    leerCuentas();
     if (!m_porMostrar.isEmpty() && (m_indice->numeroDe(m_porMostrar) >= 0 || esOtro(m_porMostrar) || m_indice->carpetas.contains(m_raiz + QLatin1Char('/') + m_porMostrar)))
         QTimer::singleShot(0, this, [this, r = std::exchange(m_porMostrar, {})] { emit aparecida(r); });
 }
@@ -1151,6 +1152,29 @@ QString Boveda::agenda() const
                 otra = n.ruta;
         }
     return otra;
+}
+
+void Boveda::ponerCuentas(const QString &ruta, const QVariantList &cuentas)
+{
+    if (ruta != agenda() || cuentas == m_cuentas)
+        return;
+    m_cuentas = cuentas;
+    emit cambioCuentas();
+}
+void Boveda::leerCuentas()
+{
+    const QString ruta = agenda();
+    const int n = m_indice ? m_indice->numeroDe(ruta) : -1;
+    if (n < 0) {
+        if (ruta.isEmpty())
+            ponerCuentas(ruta, {});
+        return;
+    }
+    const QString hoy = QDate::currentDate().toString(Qt::ISODate), clave = ruta + QLatin1Char('|') + QString::number(m_indice->notas[n].fecha) + hoy;
+    if (clave == m_cuentasDe)
+        return;
+    m_cuentasDe = clave;
+    ponerCuentas(ruta, VistaAgenda::cuentasDe(agenda::leer(leerTexto(m_indice->archivo(n)), hoy), hoy));
 }
 
 static qsizetype marcaEn(const QString &texto) // dónde empieza la «#» o la «@» del final; -1 si no hay

@@ -20,6 +20,9 @@ Popup {
     property var proyectos: []
     property var personas: []
     property var subtareas: []
+    property var nuevas: []      // las de una que aún no está
+    property string categoria: ""
+    property bool cuenta: false  // con cuenta atrás
     property bool elegida: false // la clase se ha elegido a mano
     property string panel: ""    // dia u hora
     property var borrador: null  // lo que se dejó a medias al añadir
@@ -49,11 +52,14 @@ Popup {
         proyectos = d.proyectos || []
         personas = d.personas || []
         subtareas = d.subtareas || []
+        nuevas = d.nuevas || []
+        categoria = d.categoria || ""
+        cuenta = !!d.cuenta
         asunto.text = d.texto || ""
         asunto.cursorPosition = asunto.length
     }
     function datos(): var {
-        return { ln: ln, clase: clase, dia: dia, fin: fin, dias: dias, hora: hora, horaFin: horaFin, proyectos: proyectos, personas: personas, texto: asunto.text, elegida: elegida }
+        return { ln: ln, clase: clase, dia: dia, fin: fin, dias: dias, hora: hora, horaFin: horaFin, proyectos: proyectos, personas: personas, texto: asunto.text, nuevas: nuevas, categoria: clase === "tarea" ? categoria : "", cuenta: cuenta && dia !== "", elegida: elegida }
     }
     readonly property bool vacia: asunto.displayText.trim() === "" && proyectos.length === 0
 
@@ -86,6 +92,7 @@ Popup {
     function guardar() {
         Qt.inputMethod.commit()
         separar(true)
+        subNueva.poner()
         if (vacia) {
             if (ln < 0)
                 close()
@@ -109,19 +116,43 @@ Popup {
     property bool terminada: false
     property string original: "" // para no tocar el archivo si no se cambia nada
     function otra(clon: bool) { // duplicar, o lo contrario con el mismo proyecto
-        const d = datos(), evento = d.clase === "evento"
+        const d = datos(), evento = d.clase === "evento", subs = subtareas.map(s => s.texto)
         guardar()
         if (!terminada)
             return
         d.ln = -1
         d.subtareas = []
+        d.nuevas = clon ? subs : []
         if (!clon) {
             d.clase = evento ? "tarea" : "evento"
             d.texto = evento ? "Preparar: " + d.texto : d.texto
+            d.categoria = ""
+            d.cuenta = false
             d.fin = d.hora = d.horaFin = ""
         }
         d.elegida = true
         Qt.callLater(() => { abrir(-1, d); asunto.selectAll() })
+    }
+    // Las subtareas de una que ya está cambian la nota al momento.
+    function enSub(que: string, texto: string, cual: int): bool {
+        const r = modelo.accion(ln, que, texto, cual >= 0 ? String(cual) : "")
+        if (r.ok)
+            subtareas = modelo.datosDe(ln).subtareas
+        else
+            hecho(r)
+        return r.ok
+    }
+    function cambiarSub(i: int, cual: int, texto: string) {
+        if (ln >= 0)
+            enSub("subtxt", texto, cual)
+        else
+            nuevas = nuevas.map((x, n) => n === i ? texto : x)
+    }
+    function quitarSub(i: int, cual: int) {
+        if (ln >= 0)
+            enSub("subdel", "", cual)
+        else
+            nuevas = nuevas.filter((x, n) => n !== i)
     }
     function elegirClase(c: string) {
         elegida = true
@@ -354,6 +385,25 @@ Popup {
                     onQuitar: ficha.personas = ficha.personas.filter(x => x !== modelData)
                 }
             }
+            Dato {
+                objectName: "datoCategoria"
+                visible: ficha.clase === "tarea" && ficha.modelo.categorias.length > 0
+                icono: "view-list-tree"
+                puesto: ficha.categoria !== ""
+                abierto: ficha.panel === "categoria"
+                text: ficha.categoria || "Categoría"
+                onClicked: ficha.panel = ficha.panel === "categoria" ? "" : "categoria"
+                onQuitar: ficha.categoria = ""
+            }
+            Dato {
+                objectName: "datoCuenta"
+                visible: ficha.dia !== ""
+                icono: "chronometer"
+                puesto: ficha.cuenta
+                text: "Cuenta atrás"
+                onClicked: ficha.cuenta = !ficha.cuenta
+                onQuitar: ficha.cuenta = false
+            }
             Dato { objectName: "datoPersona"; visible: ficha.personas.length === 0; icono: "user-identity"; text: "Persona"; onClicked: ficha.ofrecer("@") }
         }
         ListView { // los próximos días
@@ -385,6 +435,15 @@ Popup {
                 }
                 onClicked: { ficha.dia = modelData.dia; ficha.dias = []; ficha.fin = ""; ficha.panel = "" }
             } }
+        }
+        Flow {
+            width: parent.width
+            spacing: 6
+            visible: ficha.panel === "categoria" && sugeridas.count === 0
+            Repeater {
+                model: ficha.panel === "categoria" ? ficha.modelo.categorias : []
+                Boton { required property string modelData; text: modelData; elegido: ficha.categoria === modelData; background: Rectangle { radius: 10; color: parent.elegido ? tema.marcado : parent.hovered ? tema.sobre : tema.cabecera } onClicked: { ficha.categoria = modelData; ficha.panel = "" } }
+            }
         }
         component Horas: ListView {
             id: horas
@@ -429,38 +488,108 @@ Popup {
             delante: "a "
             onCogida: h => { ficha.horaFin = h; ficha.panel = "" }
         }
-        Repeater { // las subtareas que tenga: aquí se marcan
-            model: ficha.subtareas
-            AbstractButton {
-                id: sub
-                required property int index
-                required property var modelData
-                property bool lista: modelData.hecha
-                width: parent ? parent.width : 0
-                height: tema.tactil ? 40 : 30
-                focusPolicy: Qt.NoFocus
-                background: Rectangle { radius: 8; color: sub.hovered ? tema.sobre : "transparent" }
-                contentItem: Item {
-                    Rectangle {
-                        id: caja
-                        x: 6 + (sub.modelData.nivel - 1) * 20
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 18; height: 18; radius: 5
-                        color: sub.lista ? tema.positivo : "transparent"
-                        border.width: sub.lista ? 0 : 2
-                        border.color: tema.tenue
-                        Text { anchors.centerIn: parent; visible: sub.lista; text: "✓"; font.pixelSize: 13; font.bold: true; color: "#ffffff" }
+        Flickable { // las subtareas: se marcan, se cambian y se añaden aquí
+            id: zonaSubs
+            width: parent.width
+            height: Math.min(contentHeight, tema.tactil ? 200 : 240)
+            contentHeight: lasSubs.height
+            visible: sugeridas.count === 0 && lasSubs.height > 0
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            Column {
+                id: lasSubs
+                width: parent.width
+                Repeater {
+                    model: ficha.ln >= 0 ? ficha.subtareas : ficha.nuevas.map((t, i) => ({ ln: -1 - i, nivel: 1, hecha: false, texto: t }))
+                    Item {
+                        id: sub
+                        required property int index
+                        required property var modelData
+                        readonly property bool lista: modelData.hecha
+                        width: lasSubs.width
+                        height: tema.tactil ? 42 : 32
+                        HoverHandler { id: sobreSub }
+                        AbstractButton {
+                            id: caja
+                            x: (sub.modelData.nivel - 1) * 22
+                            width: 32
+                            height: parent.height
+                            enabled: ficha.ln >= 0
+                            focusPolicy: Qt.NoFocus
+                            contentItem: Item {
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: 18; height: 18; radius: 5
+                                    color: sub.lista ? tema.positivo : "transparent"
+                                    border.width: sub.lista ? 0 : 2
+                                    border.color: tema.tenue
+                                    Text { anchors.centerIn: parent; visible: sub.lista; text: "✓"; font.pixelSize: 13; font.bold: true; color: "#ffffff" }
+                                }
+                            }
+                            onClicked: ficha.enSub("subt", "", sub.modelData.ln)
+                        }
+                        TextField {
+                            id: nombreSub
+                            anchors { left: caja.right; right: botonesSub.left; verticalCenter: parent.verticalCenter }
+                            leftPadding: 4
+                            text: sub.modelData.texto
+                            font.pixelSize: tema.tactil ? 15 : 14
+                            color: sub.lista ? tema.tenue : tema.texto
+                            selectionColor: tema.seleccion
+                            selectedTextColor: tema.texto
+                            selectByMouse: true
+                            background: Rectangle { radius: 6; color: nombreSub.activeFocus ? tema.vista : "transparent" }
+                            onAccepted: { cambiar(); subNueva.forceActiveFocus() }
+                            onEditingFinished: cambiar()
+                            Keys.onEscapePressed: e => { e.accepted = true; text = sub.modelData.texto; asunto.forceActiveFocus() }
+                            function cambiar() {
+                                const t = text.trim()
+                                if (t !== "" && t !== sub.modelData.texto)
+                                    Qt.callLater(ficha.cambiarSub, sub.index, sub.modelData.ln, t)
+                            }
+                        }
+                        Row {
+                            id: botonesSub
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            opacity: tema.tactil || sobreSub.hovered || nombreSub.activeFocus ? 1 : 0
+                            Boton { visible: ficha.ln >= 0; text: "Añadir una dentro"; icono: "list-add"; soloIcono: true; implicitWidth: 34; onClicked: { subNueva.dentro = sub.modelData.ln; subNueva.forceActiveFocus() } }
+                            Boton { text: "Quitar"; icono: "window-close"; soloIcono: true; implicitWidth: 34; onClicked: ficha.quitarSub(sub.index, sub.modelData.ln) }
+                        }
                     }
-                    Text { anchors { left: caja.right; leftMargin: 10; right: parent.right; verticalCenter: parent.verticalCenter } text: sub.modelData.texto; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: tema.tactil ? 15 : 13; color: sub.lista ? tema.tenue : tema.texto }
-                }
-                onClicked: {
-                    const r = ficha.modelo.accion(ficha.ln, "subt", "", String(modelData.ln))
-                    if (r.ok)
-                        ficha.subtareas = ficha.modelo.datosDe(ficha.ln).subtareas
-                    else
-                        ficha.hecho(r)
                 }
             }
+        }
+        TextField {
+            id: subNueva
+            objectName: "subNueva"
+            property int dentro: -1 // la línea de la que será una parte
+            visible: sugeridas.count === 0
+            width: parent.width
+            height: tema.tactil ? 42 : 32
+            leftPadding: 36
+            font.pixelSize: tema.tactil ? 15 : 14
+            color: tema.texto
+            placeholderText: dentro >= 0 ? "Dentro de «" + ((ficha.subtareas.find(s => s.ln === dentro) || { texto: "" }).texto) + "»" : "Añadir una subtarea"
+            placeholderTextColor: tema.tenue
+            selectByMouse: true
+            background: Rectangle { radius: 6; color: subNueva.activeFocus ? tema.vista : "transparent"; Icono { x: 8; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 16; nombre: "list-add"; color: tema.tenue } }
+            function poner() {
+                const t = text.trim()
+                if (t === "")
+                    return
+                if (ficha.ln < 0) {
+                    ficha.nuevas = ficha.nuevas.concat([t])
+                } else if (!ficha.enSub("subadd", t, dentro)) {
+                    return
+                }
+                dentro = -1
+                clear()
+                if (tema.tactil)
+                    Qt.inputMethod.reset()
+                Qt.callLater(() => zonaSubs.contentY = Math.max(0, zonaSubs.contentHeight - zonaSubs.height))
+            }
+            onAccepted: { Qt.inputMethod.commit(); if (text.trim() === "") ficha.guardar(); else poner() } // sin nada, Intro acaba
+            Keys.onEscapePressed: e => { e.accepted = true; clear(); dentro = -1; asunto.forceActiveFocus() }
         }
         Item {
             width: parent.width

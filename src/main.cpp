@@ -53,6 +53,7 @@ int main(int argc, char *argv[])
     qmlRegisterType<Lectura>("DOCText", 1, 0, "Lectura");
     qmlRegisterType<Numeros>("DOCText", 1, 0, "Numeros");
     qmlRegisterType<VistaAgenda>("DOCText", 1, 0, "VistaAgenda");
+    qmlRegisterType<DiasDelMes>("DOCText", 1, 0, "DiasDelMes");
     QQmlApplicationEngine motor;
     motor.addImageProvider(QStringLiteral("icono"), new Iconos);
     motor.rootContext()->setContextProperty(QStringLiteral("tema"), &tema);

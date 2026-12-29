@@ -68,6 +68,17 @@ static int comparar(const QString &archivo)
             } else if (r.vale && r.ln != o["ir"].toInt())
                 mal(que + " (línea)", QString::number(o["ir"].toInt()), QString::number(r.ln));
         }
+        for (const QJsonValue &x : c["cats"].toArray()) {
+            const QJsonObject o = x.toObject();
+            QString error;
+            const Resultado r = categoria(texto, o["que"].toString(), o["n"].toString(), o["nuevo"].toString(), o["paso"].toInt(), hoy, &error);
+            const QString que = "categoria " + QJsonDocument(o).toJson(QJsonDocument::Compact).left(90);
+            ++total;
+            if (r.vale != o["vale"].toBool() || error.isEmpty() != !o["error"].toBool())
+                mal(que, o["vale"].toBool() ? "cambia" : "no cambia", error);
+            else if (r.vale && r.texto != o["texto"].toString())
+                mal(que, o["texto"].toString().left(600), r.texto.left(600));
+        }
         for (const QJsonValue &x : c["rapidos"].toArray()) {
             const QJsonObject o = x.toObject();
             QStringList personas, tipos;
@@ -129,6 +140,18 @@ int main(int n, char **a)
     r = cambiar(T, sesion, x, H);
     VER(r.texto.contains(QStringLiteral("Miércoles\n    - 2026-12-30 16:00-18:00 #-UNO·cur·RADIO··· | SESIÓN 1/3\n")));
     VER(!cambiar(T, sesion, sesion, H).vale);
+    { // Categorías propias.
+        QString error;
+        Resultado c = categoria(T, QStringLiteral("crear"), QStringLiteral("Revisar"), {}, 0, H, &error);
+        VER(c.vale && c.texto.contains(QStringLiteral("categorias:\n  - Revisar\n---")) && leer(c.texto, H).categorias == QStringList{QStringLiteral("Revisar")});
+        c = accion(c.texto, *leer(c.texto, H).enLinea(tarea.ln + 2), QStringLiteral("tipo"), {QStringLiteral("cat:Revisar")}, H);
+        VER(c.vale && c.texto.contains(QStringLiteral("## Revisar\n")));
+        VER(!categoria(c.texto, QStringLiteral("borrar"), QStringLiteral("Revisar"), {}, 0, H, &error).vale && !error.isEmpty());
+        c = categoria(c.texto, QStringLiteral("renombrar"), QStringLiteral("Revisar"), QStringLiteral("Mirar"), 0, H, &error);
+        VER(c.vale && c.texto.contains(QStringLiteral("## Mirar\n")) && !c.texto.contains(QStringLiteral("Revisar")));
+        VER(!pegaDeCategoria(c.texto, QStringLiteral("mirar"), {}, H).isEmpty() && !pegaDeCategoria(T, QStringLiteral("Notas"), {}, H).isEmpty()
+            && !pegaDeCategoria(T, QStringLiteral("Tareas"), {}, H).isEmpty() && pegaDeCategoria(T, QStringLiteral("Ideas"), {}, H).isEmpty());
+    }
     // Escribir deprisa.
     const QStringList P{QStringLiteral("Ana García López"), QStringLiteral("Marta Ruiz Gómez"), QStringLiteral("María Ruiz")}, V{QStringLiteral("VISITA")};
     Rapido q = leerRapido(QStringLiteral("mañana 17:00 #-UNO·cur·RADIO··· @marta Visita al centro"), H, P, V);
