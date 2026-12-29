@@ -309,6 +309,8 @@ private:
             QString plano;
             for (const Tramo &x : std::as_const(m_tramos))
                 plano += x.clase == Tramo::Salto ? QStringLiteral("\n") : x.texto;
+            if (std::any_of(m_tramos.cbegin(), m_tramos.cend(), [](const Tramo &x) { return x.clase == Tramo::Codigo; }))
+                plano += QString(plano.size() / 5 + 1, QChar(0xA0)); // la letra del código es más ancha
             m_celdas += html(m_tramos);
             m_planas += plano;
             m_tramos.clear();
