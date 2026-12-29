@@ -1,6 +1,7 @@
 // Lo que pasa al escribir, con la vista de verdad y pulsando teclas: tablas, listas, plegado y deshacer.
 #include "ayudas.h"
 #include "boveda.h"
+#include "colores.h"
 #include "externos.h"
 #include "hallador.h"
 #include "lectura.h"
@@ -18,6 +19,7 @@
 #include <QFile>
 #include <QFontDatabase>
 #include <QGuiApplication>
+#include <QImage>
 #include <QMimeData>
 #include <QQmlComponent>
 #include <QQmlContext>
@@ -30,6 +32,7 @@
 #include <QTest>
 #include <QTextBlock>
 #include <QTextCursor>
+#include <QTextLayout>
 
 #include <chrono>
 #include <csignal>
@@ -1164,6 +1167,89 @@ int main(int argc, char *argv[])
         tema.ponerLetra(Tema::letraNormal());
         VER(asentada());
         VER(qAbs(arriba() - antes) <= 1 && qAbs(s.margen(1) - colgaba) < 0.1);
+    }
+    { // Archivos copiados, arrastrados o pedidos con «/»; y los adjuntos en «[[».
+        { QFile f(caja.filePath("playa.png")); if (f.open(QIODevice::WriteOnly)) f.write("x"); }
+        s.boveda.refrescar();
+        s.nota("");
+        QStringList traidos;
+        int imagenes = 0, pedidos = 0;
+        bool soltados = false;
+        QObject::connect(s.ay(), &Ayudas::traidos, s.ay(), [&](const QStringList &l, bool si) { traidos = l; soltados = si; });
+        QObject::connect(s.ay(), &Ayudas::traidaImagen, s.ay(), [&] { ++imagenes; });
+        QObject::connect(s.ay(), &Ayudas::pedidoAdjunto, s.ay(), [&] { ++pedidos; });
+        const auto pega = [&](QMimeData *m) { QGuiApplication::clipboard()->setMimeData(m); s.t(Qt::Key_V, Qt::ControlModifier); };
+        auto *m = new QMimeData;
+        m->setUrls({QUrl::fromLocalFile(caja.filePath("playa.png"))});
+        m->setText(caja.filePath("playa.png"));
+        pega(m);
+        VER(traidos == QStringList{caja.filePath("playa.png")} && !soltados && s.texto().isEmpty());
+        m = new QMimeData;
+        m->setImageData(QImage(2, 2, QImage::Format_RGB32));
+        pega(m);
+        VER(imagenes == 1 && s.texto().isEmpty());
+        m = new QMimeData; // Excel: manda el texto
+        m->setImageData(QImage(2, 2, QImage::Format_RGB32));
+        m->setText("hola");
+        pega(m);
+        VER(imagenes == 1 && s.texto() == "hola");
+        m = new QMimeData; // una web no es un archivo
+        m->setUrls({QUrl("https://a.org/x.png")});
+        m->setText("https://a.org/x.png");
+        traidos.clear();
+        pega(m);
+        VER(traidos.isEmpty() && s.texto().endsWith("https://a.org/x.png"));
+        s.ay()->soltar({QUrl::fromLocalFile(caja.filePath("playa.png"))}, 2);
+        VER(soltados && traidos.size() == 1 && s.cursor() == 2);
+        s.nota("");
+        VER(QTest::qWaitFor([&] { s.boveda.refrescar(); QTest::qWait(30); return s.boveda.arbol()->mostrar("playa.png") >= 0; }, 5000));
+        s.e("[[playa");
+        VER(s.ay()->sugiriendo() && s.ay()->sugerencias()->filas().last().titulo == "playa.png");
+        s.t(Qt::Key_Return);
+        VER(s.texto() == "[[playa.png]]");
+        s.nota("");
+        QObject::connect(s.ay(), &Ayudas::pedidoAdjunto, s.ay(), [&] { ++pedidos; });
+        s.e("/adjunt");
+        s.t(Qt::Key_Return);
+        VER(pedidos > 0 && s.texto().isEmpty());
+    }
+    { // Colores de lo que no es Markdown.
+        const auto en = [&](const char *nombre, const QString &t, const std::function<QColor(int, int)> *&c) {
+            static QTextDocument *d = nullptr;
+            delete d;
+            d = new QTextDocument;
+            d->setPlainText(t);
+            auto *r = ColoresDeCodigo::para(nombre, d);
+            if (r)
+                r->rehighlight();
+            static const std::function<QColor(int, int)> f = [](int l, int col) {
+                for (const auto &x : d->findBlockByNumber(l).layout()->formats())
+                    if (col >= x.start && col < x.start + x.length)
+                        return x.format.foreground().color();
+                return QColor();
+            };
+            c = &f;
+            return r != nullptr;
+        };
+        const std::function<QColor(int, int)> *c = nullptr;
+        VER(!en("a.txt", "x", c) && !en("a.log", "x", c));
+        VER(en("a.csv", "n;\"a;b\nc\";z\n1;2;3", c) && (*c)(0, 0) != (*c)(0, 3) && (*c)(1, 0) == (*c)(0, 3) && (*c)(1, 3) != (*c)(1, 0) && (*c)(2, 2) == (*c)(1, 0) && (*c)(2, 1) == tema.tenue());
+        VER(ColoresDeCodigo::separador("a\tb,\"c;d;e\"\tf") == QLatin1Char('\t'));
+        VER(en("a.json", "{\"a\": \"b\", \"n\": 12, \"x\": true} // c", c) && (*c)(0, 1) == tema.acento() && (*c)(0, 6) == tema.positivo() && (*c)(0, 16) == tema.neutro() && (*c)(0, 25) == tema.neutro() && (*c)(0, 32) == tema.tenue());
+        VER(en("a.html", "<p class=\"a\nb\">t &amp; <!-- c\nd --> e</p>", c) && (*c)(0, 1) == tema.acento() && (*c)(0, 3) == tema.enlace() && (*c)(1, 0) == tema.positivo() && !(*c)(1, 3).isValid() && (*c)(1, 6) == tema.neutro() && (*c)(2, 0) == tema.tenue() && !(*c)(2, 6).isValid() && (*c)(2, 9) == tema.acento());
+        VER(en("a.css", "/* a\nb */ .c, p { color: #fff; margin: 3px }", c) && (*c)(1, 0) == tema.tenue() && (*c)(1, 5) == tema.acento() && (*c)(1, 14) == tema.acento() && (*c)(1, 21) == tema.neutro());
+        VER(en("a.py", "def f(x):  # c\n  \"\"\"doc\nmás\"\"\" + 'a' + None", c) && (*c)(0, 0) == tema.acento() && (*c)(0, 4) == tema.enlace() && (*c)(0, 12) == tema.tenue() && (*c)(2, 1) == tema.positivo() && (*c)(2, 9) == tema.positivo() && (*c)(2, 16) == tema.neutro());
+        VER(en("a.yaml", "a: 1 # c\nlista:\n  - b: \"x # y\"\n  - hola", c) && (*c)(0, 0) == tema.acento() && (*c)(0, 3) == tema.neutro() && (*c)(0, 6) == tema.tenue() && (*c)(2, 4) == tema.acento() && (*c)(2, 12) == tema.positivo() && !(*c)(3, 5).isValid());
+        VER(en("a.ini", "[a]\nk = 2\n; c", c) && (*c)(0, 1) == tema.acento() && (*c)(1, 0) == tema.acento() && (*c)(1, 4) == tema.neutro() && (*c)(2, 0) == tema.tenue());
+        std::mt19937 azar(5);
+        const QString letras = QStringLiteral("a\"'`<>/*!-#:;=[]{}()\\\n ,1&.@$");
+        for (int k = 0; k < 3000; ++k) { // que nada se cuelgue ni se salga
+            QString t;
+            for (int i = 0; i < 60; ++i)
+                t += letras[int(azar() % letras.size())];
+            en(std::vector<const char *>{"a.csv", "a.html", "a.css", "a.json", "a.yaml", "a.ini", "a.py", "a.js", "a.sh", "a.sql"}[k % 10], t, c);
+        }
+        VER(true);
     }
     { // Varios cursores.
         const auto otros = [&] { return s.ay()->cursores(); };

@@ -109,8 +109,10 @@ public:
     QList<Etiqueta> etiquetas;
     QStringList carpetas;  // todas, para vigilar los cambios
     QHash<QString, QString> adjuntos; // imágenes y demás: por su nombre, sin tildes ni mayúsculas
+    QStringList otros; // lo que no son notas pero se enseña: adjuntos y archivos de texto
     QStringList ilegibles; // notas y carpetas que no se han podido leer
 
+    QString textoAdjunto(const QString &ruta) const; // cómo se escribe un enlace a él: el nombre, o la ruta si hay otro igual
     int numeroDe(const QString &ruta) const { return m_numero.value(ruta, -1); }
     QStringList rutas() const;
     QString textoEnlace(int nota) const; // cómo se escribe un enlace a ella: el nombre, o la ruta si hay otra que se llama igual

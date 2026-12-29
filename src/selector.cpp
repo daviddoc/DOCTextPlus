@@ -7,18 +7,21 @@
 #include <QDBusObjectPath>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QFile>
 
 static const QString Servicio = QStringLiteral("org.freedesktop.portal.Desktop");
 static const QString Peticion = QStringLiteral("org.freedesktop.portal.Request");
 #endif
 
-void Selector::pedir(const QString &titulo, bool carpeta)
+void Selector::pedir(const QString &titulo, const QString &que, const QString &nombre, const QString &carpeta)
 {
+    m_que = que;
+    m_nombre = nombre;
     m_carpeta = carpeta;
 #ifdef CON_PORTAL
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
-        emit sinPortal(m_carpeta);
+        emit sinPortal(m_que, m_nombre, m_carpeta);
         return;
     }
     if (!m_peticion.isEmpty())
@@ -30,16 +33,23 @@ void Selector::pedir(const QString &titulo, bool carpeta)
     bus.connect(Servicio, m_peticion, Peticion, QStringLiteral("Response"), this, SLOT(respuesta(uint, QVariantMap)));
 
     QDBusMessage m = QDBusMessage::createMethodCall(Servicio, QStringLiteral("/org/freedesktop/portal/desktop"),
-                                                    QStringLiteral("org.freedesktop.portal.FileChooser"), QStringLiteral("OpenFile"));
-    m << QString() << titulo
-      << QVariantMap{{QStringLiteral("handle_token"), testigo}, {QStringLiteral("directory"), carpeta},
-                     {QStringLiteral("modal"), true}, {QStringLiteral("multiple"), false}};
+                                                    QStringLiteral("org.freedesktop.portal.FileChooser"), que == QLatin1String("destino") ? QStringLiteral("SaveFile") : QStringLiteral("OpenFile"));
+    QVariantMap opciones{{QStringLiteral("handle_token"), testigo}, {QStringLiteral("modal"), true}};
+    if (que == QLatin1String("destino")) {
+        opciones.insert(QStringLiteral("current_name"), nombre);
+        if (!carpeta.isEmpty())
+            opciones.insert(QStringLiteral("current_folder"), QFile::encodeName(carpeta).append('\0')); // la norma pide el cero del final
+    } else {
+        opciones.insert(QStringLiteral("directory"), que == QLatin1String("carpeta"));
+        opciones.insert(QStringLiteral("multiple"), que == QLatin1String("varios"));
+    }
+    m << QString() << titulo << opciones;
     auto *espera = new QDBusPendingCallWatcher(bus.asyncCall(m), this);
     connect(espera, &QDBusPendingCallWatcher::finished, this, [this, espera] {
         const QDBusPendingReply<QDBusObjectPath> r = *espera;
         espera->deleteLater();
         if (r.isError())
-            emit sinPortal(m_carpeta);
+            emit sinPortal(m_que, m_nombre, m_carpeta);
         else if (const QString ruta = r.value().path(); ruta != m_peticion) { // portales antiguos
             QDBusConnection::sessionBus().connect(Servicio, ruta, Peticion, QStringLiteral("Response"), this, SLOT(respuesta(uint, QVariantMap)));
             m_peticion = ruta;
@@ -47,7 +57,7 @@ void Selector::pedir(const QString &titulo, bool carpeta)
     });
 #else
     Q_UNUSED(titulo)
-    emit sinPortal(m_carpeta);
+    emit sinPortal(m_que, m_nombre, m_carpeta);
 #endif
 }
 
@@ -58,8 +68,12 @@ void Selector::respuesta(uint codigo, const QVariantMap &datos)
     const QStringList uris = datos.value(QStringLiteral("uris")).toStringList();
     if (uris.isEmpty())
         return;
-    if (m_carpeta)
+    if (m_que == QLatin1String("carpeta"))
         emit elegida(QUrl(uris.first()));
+    else if (m_que == QLatin1String("varios"))
+        emit elegidos(QUrl::fromStringList(uris));
+    else if (m_que == QLatin1String("destino"))
+        emit elegidoDestino(QUrl(uris.first()));
     else
         emit elegidoArchivo(QUrl(uris.first()));
 }

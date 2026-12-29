@@ -1,6 +1,7 @@
 #include "sesion.h"
 #include "teclado.h"
 #include "externos.h"
+#include "colores.h"
 #include "resaltador.h"
 #include "texto.h"
 
@@ -353,6 +354,8 @@ void Sesion::conectar(VistaNota *vista, QObject *textEdit, QObject *flickable)
     // El documento es el dueño del resaltador y lo borra al cerrarse.
     if (const Editor *e = vista->m_documento; !e->externa() || esMarkdown(e->nombre()) || e->nombre().endsWith(QLatin1String(".txt"), Qt::CaseInsensitive))
         new Resaltador(texto->textDocument(), textEdit->property("font").value<QFont>().pixelSize());
+    else
+        ColoresDeCodigo::para(e->nombre(), texto->textDocument());
     if (!vista->m_espejo)
         vista->m_documento->conectar(textEdit, texto->textDocument());
 }

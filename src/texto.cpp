@@ -211,3 +211,10 @@ QString tipoDeAdjunto(const QString &nombre)
     const auto p = nombre.lastIndexOf(QLatin1Char('.'));
     return p < 0 ? QString() : tipos.value(nombre.mid(p + 1).toLower());
 }
+
+bool esTextoPlano(const QString &nombre)
+{
+    static const QStringList l = QStringLiteral("txt text csv tsv json jsonc json5 xml yaml yml toml ini cfg conf log html htm css js mjs cjs ts py sh bat cmd ps1 sql tex bib srt vtt").split(QLatin1Char(' '));
+    const auto p = nombre.lastIndexOf(QLatin1Char('.'));
+    return p >= 0 && l.contains(nombre.mid(p + 1), Qt::CaseInsensitive);
+}

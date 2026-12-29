@@ -101,6 +101,15 @@
         </activity>
 
         <provider
+            android:name="es.doc.doctextplus.Archivos"
+            android:authorities="es.doc.doctextplus.archivos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/archivos"/>
+        </provider>
+        <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.qtprovider"
             android:exported="false"

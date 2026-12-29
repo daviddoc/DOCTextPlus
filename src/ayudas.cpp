@@ -7,6 +7,7 @@
 
 #include <QAbstractTextDocumentLayout>
 #include <QClipboard>
+#include <QFileInfo>
 #include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QKeyEvent>
@@ -622,6 +623,35 @@ bool Ayudas::csvEnTabla()
     return true;
 }
 
+// Solo si todos son archivos de verdad.
+static QStringList archivosDe(const QList<QUrl> &urls)
+{
+    QStringList r;
+    for (const QUrl &u : urls) {
+        const QString a = u.scheme() == QLatin1String("content") ? u.toString(QUrl::FullyEncoded) : u.toLocalFile();
+        if (a.isEmpty() || (u.isLocalFile() && !QFileInfo(a).isFile()))
+            return {};
+        r += a;
+    }
+    return r;
+}
+
+void Ayudas::soltar(const QList<QUrl> &archivos, int posicion)
+{
+    const QStringList l = archivosDe(archivos);
+    if (l.isEmpty())
+        return;
+    if (editable()) {
+        if (componiendo())
+            soltarTeclado();
+        unCursor();
+        m_editor->forceActiveFocus();
+        const int p = qBound(0, posicion, m_doc->characterCount() - 1);
+        elegir(p, p);
+    }
+    emit traidos(l, true);
+}
+
 void Ayudas::pegar(bool sinConvertir)
 {
     if (componiendo())
@@ -648,6 +678,15 @@ void Ayudas::pegar(bool sinConvertir)
     }
     if (sinConvertir || !editable() || enCodigo(m_doc->findBlock(desdeSel()))) {
         normal();
+        return;
+    }
+    // Archivos copiados en el gestor de archivos, o una imagen suelta. Excel también pone una imagen: si hay texto, manda el texto.
+    if (const QStringList l = archivosDe(m->urls()); !l.isEmpty()) {
+        emit traidos(l, false);
+        return;
+    }
+    if (m->hasImage() && m->text().trimmed().isEmpty()) {
+        emit traidaImagen();
         return;
     }
     tras();

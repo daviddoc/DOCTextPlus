@@ -3,11 +3,13 @@
 #include "externos.h"
 #include "texto.h"
 
+#include <QClipboard>
 #include <QDir>
 #include <QDirIterator>
 #include <QMap>
 #include <QFile>
 #include <QGuiApplication>
+#include <QImage>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -975,6 +977,90 @@ int main(int argc, char *argv[])
         VER(f[1].tipo == "mia" && f[1].detalle.contains("<b>perro</b>") && f[1].detalle.contains("&lt;come&gt;") && f[2].detalle.contains("<b>gato</b>") && f[3].detalle.isEmpty());
         s.boveda.permitirEscribir(false);
         VER(s.boveda.enviar("p", {"b.md"}, {"z"}, true)["fallos"].toStringList().size() == 2);
+    }
+    { // Adjuntos y archivos de texto: en el árbol, moverlos con sus enlaces, borrarlos y adjuntar.
+        QTemporaryDir t, fuera;
+        poner(t.filePath("Uno/n.md"), "![[foto.png|300]] y ![x](../fotos/foto.png) ![[fotos/foto.png]] [[datos.csv]]\n`![[foto.png]]`\n");
+        poner(t.filePath("raiz.md"), "![[foto.png]] [c](Uno/datos.csv)");
+        poner(t.filePath("fotos/foto.png"), "PNG");
+        poner(t.filePath("fotos/raro.xyz"), "?");
+        poner(t.filePath("Uno/datos.csv"), "a;b\n1;2\n");
+        Caso s(t.path());
+        Arbol *a = s.boveda.arbol();
+        a->desplegar("Uno");
+        a->desplegar("fotos");
+        VER(a->filaDe("Uno/datos.csv") == 3 && a->filaDe("Uno/n.md") == 4 && a->filaDe("fotos/foto.png") == 1 && a->filaDe("fotos/raro.xyz") < 0);
+        a->ponerVerAdjuntos(false);
+        VER(a->filaDe("fotos/foto.png") < 0 && a->filaDe("Uno/datos.csv") == 2);
+        a->ponerVerAdjuntos(true);
+        VER(s.boveda.claseDe("x/a.CSV") == "texto" && s.boveda.claseDe("a.svg") == "imagen" && s.boveda.claseDe("a.md") == "nota" && s.boveda.claseDe("a.docx") == "otro");
+        VER(s.boveda.enlaceA("fotos/foto.png") == "![[foto.png]]" && s.boveda.enlaceA("Uno/n.md") == "[[n]]" && s.boveda.enlaceA("Uno/datos.csv") == "[[Uno/datos.csv]]");
+        VER(s.boveda.destinoDe("Uno/datos.csv", "raiz.md")["archivo"].toString() == t.filePath("Uno/datos.csv") && s.boveda.destinoDe("nada.csv", "raiz.md").isEmpty());
+        // Renombrar: con o sin escribir la extensión.
+        VER(s.boveda.resumenDe("fotos/foto.png")["enlazan"].toInt() == 2);
+        VER(s.boveda.prepararMudanza("fotos/foto.png", "fotos/playa").isEmpty() && s.boveda.afectadas()->cuantas() == 2);
+        VER(s.boveda.mudar("fotos/foto.png", "fotos/playa.png").isEmpty() && QFile::exists(t.filePath("fotos/playa.png")) && !QFile::exists(t.filePath("fotos/foto.png")));
+        VER(ver(t.filePath("Uno/n.md")) == "![[playa.png|300]] y ![x](../fotos/playa.png) ![[fotos/playa.png]] [[datos.csv]]\n`![[foto.png]]`\n" && ver(t.filePath("raiz.md")) == "![[playa.png]] [c](Uno/datos.csv)");
+        VER(s.boveda.deshacerMudanza().isEmpty() && ver(t.filePath("raiz.md")).contains("![[foto.png]]") && QFile::exists(t.filePath("fotos/foto.png")));
+        // Moverla sin cambiarle el nombre: los enlaces cortos siguen valiendo.
+        VER(s.boveda.mudar("fotos/foto.png", "Uno/foto.png").isEmpty());
+        VER(ver(t.filePath("Uno/n.md")).startsWith("![[foto.png|300]] y ![x](foto.png) ![[Uno/foto.png]]") && ver(t.filePath("raiz.md")).startsWith("![[foto.png]]"));
+        // Un archivo de texto abierto: sigue abierto con su ruta nueva, también si se mueve su carpeta.
+        VER(s.boveda.abrirExterna(t.filePath("Uno/datos.csv")).isEmpty() && s.ed().ruta() == t.filePath("Uno/datos.csv") && !s.ed().soloLectura());
+        VER(s.boveda.mudar("Uno/datos.csv", "Uno/tabla").isEmpty() && s.ed().ruta() == t.filePath("Uno/tabla.csv") && ver(t.filePath("raiz.md")).contains("(Uno/tabla.csv)"));
+        VER(s.boveda.mudar("Uno", "Dos").isEmpty() && s.ed().ruta() == t.filePath("Dos/tabla.csv"));
+        s.escribir("a,b");
+        VER(s.ed().guardar() && ver(t.filePath("Dos/tabla.csv")).contains("a,b"));
+        s.boveda.permitirEscribir(false);
+        VER(s.ed().soloLectura() && !s.boveda.escribirEn(t.filePath("x.md"), "x").isEmpty());
+        s.boveda.permitirEscribir(true);
+        VER(!s.ed().soloLectura());
+        VER(s.boveda.borrar("Dos/tabla.csv", true).isEmpty() && !QFile::exists(t.filePath("Dos/tabla.csv")) && !s.sesion.abierta(t.filePath("Dos/tabla.csv")));
+        // Adjuntar: a «adjuntos», junto a la nota, sin pisar nada.
+        poner(fuera.filePath("foto.png"), "OTRA");
+        poner(fuera.filePath("a # (1).docx"), "DOC");
+        QVariantMap r = s.boveda.adjuntar({fuera.filePath("foto.png"), fuera.filePath("a # (1).docx"), t.filePath("Dos/foto.png"), fuera.filePath("no.png")}, "Dos/n.md");
+        VER(r["cuantos"].toInt() == 3 && !r["error"].toString().isEmpty());
+        VER(r["texto"].toString() == "![[Dos/adjuntos/foto.png]]\n[a (1).docx](adjuntos/a%20%281%29.docx)\n![[Dos/foto.png]]");
+        VER(ver(t.filePath("Dos/adjuntos/foto.png")) == "OTRA" && ver(t.filePath("Dos/foto.png")) == "PNG" && ver(t.filePath("Dos/adjuntos/a (1).docx")) == "DOC");
+        VER(s.boveda.destinoDe("adjuntos/a (1).docx", "Dos/n.md")["archivo"].toString() == t.filePath("Dos/adjuntos/a (1).docx"));
+        r = s.boveda.adjuntar({fuera.filePath("foto.png")}, "Dos/n.md");
+        VER(r["texto"].toString() == "![[foto 2.png]]" && r["error"].toString().isEmpty() && QFile::exists(t.filePath("Dos/adjuntos/foto 2.png")));
+        QImage im(3, 2, QImage::Format_RGB32);
+        im.fill(Qt::red);
+        QGuiApplication::clipboard()->setImage(im);
+        r = s.boveda.adjuntarImagen("raiz.md");
+        VER(r["texto"].toString().startsWith("![[Imagen pegada ") && QImage(t.filePath("adjuntos/" + r["texto"].toString().mid(3).chopped(2))).size() == QSize(3, 2));
+        VER(!s.boveda.adjuntar({fuera.filePath("foto.png")}, "/otra.md")["error"].toString().isEmpty());
+        s.boveda.permitirEscribir(false);
+        VER(s.boveda.adjuntar({fuera.filePath("foto.png")}, "raiz.md")["cuantos"].toInt() == 0);
+    }
+    { // Notas sueltas y «Guardar como».
+        QTemporaryDir t, fuera;
+        poner(t.filePath("a.md"), "a");
+        Caso s(t.path());
+        VER(s.boveda.nuevaSuelta()["error"].toString().isEmpty() && s.boveda.nuevaSuelta()["ruta"].toString().isEmpty());
+        VER(QFile::exists(t.filePath("Borradores/Sin título.md")) && QFile::exists(t.filePath("Borradores/Sin título 2.md")));
+        QTest::qWait(5);
+        s.boveda.permitirEscribir(false); // sin permiso, las guarda el programa
+        const QString una = s.boveda.nuevaSuelta()["ruta"].toString();
+        VER(s.boveda.esSuelta(una) && s.boveda.abrirExterna(una).isEmpty() && s.ed().ruta() == una && !s.ed().soloLectura());
+        VER(s.boveda.sueltas().size() == 1);
+        s.escribir("# Hola: qué/tal\n\ntexto");
+        VER(s.boveda.sueltas().first().toMap()["titulo"].toString() == "Hola quétal");
+        VER(s.boveda.escribirEn(fuera.filePath("sub/x.md"), s.ed().texto()).isEmpty() == QFile::exists(fuera.filePath("sub/x.md")));
+        VER(s.boveda.escribirEn(fuera.filePath("x.md"), s.ed().texto()).isEmpty() && ver(fuera.filePath("x.md")).startsWith("# Hola"));
+        s.boveda.quitarSuelta(una);
+        VER(!QFile::exists(una) && !s.sesion.abierta(una) && s.boveda.sueltas().isEmpty());
+        const QString vacia = s.boveda.nuevaSuelta()["ruta"].toString();
+        VER(QFile::exists(vacia) && s.boveda.sueltas().isEmpty() && !QFile::exists(vacia));
+        VER(Boveda::nombreSugerido("---\n\n- [x](y) a?\n") == "x(y) a" && Boveda::nombreSugerido(" \n![[foto.png]]\n").isEmpty() && Boveda::nombreSugerido("Acta ![[a b.pdf]]") == "Acta");
+        s.boveda.permitirEscribir(true);
+        s.sesion.ponerAutomatico(false);
+        s.abrir("a.md");
+        s.escribir("b");
+        VER(!s.boveda.escribirEn(t.filePath("a.md"), "otro").isEmpty() && ver(t.filePath("a.md")) == "a");
+        s.sesion.ponerAutomatico(true); // se recuerda de una vez para otra
     }
     std::printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos ? 1 : 0;

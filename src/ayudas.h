@@ -13,6 +13,7 @@
 #include <QMouseEvent>
 #include <QPointer>
 #include <QTimer>
+#include <QUrl>
 #include <QQuickItem>
 #include <QTextBlock>
 #include <QTextCursor>
@@ -78,6 +79,7 @@ public:
     Q_INVOKABLE bool csvEnTabla(); // lo seleccionado
     Q_INVOKABLE void filtrar(const QString &texto);
     Q_INVOKABLE void pegar(bool sinConvertir = false);
+    Q_INVOKABLE void soltar(const QList<QUrl> &archivos, int posicion); // arrastrados hasta ahí
     Q_INVOKABLE void sangrar(bool dentro);
     Q_INVOKABLE void moverLineas(int sentido);
     Q_INVOKABLE bool plegar(int linea = -1); // o desplegar; sin línea, por el cursor
@@ -138,6 +140,9 @@ signals:
     void cambioSugerencias();
     void cambioCursores();
     void cambioTocando();
+    void traidos(const QStringList &archivos, bool soltados); // archivos copiados o arrastrados aquí
+    void traidaImagen();   // una imagen copiada
+    void pedidoAdjunto();  // con «/»
     void pegadoDePdf(int desde, const QString &texto); // lo que se acaba de pegar parece de un PDF
 
 protected:

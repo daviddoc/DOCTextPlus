@@ -2,9 +2,12 @@
 #include "texto.h"
 
 #include <QCoreApplication>
+#include <QDesktopServices>
+#include <QMimeDatabase>
 #include <QDir>
 #include <QFileInfo>
 #include <QHash>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSettings>
@@ -205,6 +208,15 @@ void Externos::recoger()
             emit fallo(e);
         } else if (tipo == QLatin1String("permiso")) {
             emit permiso(o.value(QStringLiteral("vale")).toBool());
+        } else if (tipo == QLatin1String("adjuntos")) {
+            QStringList rutas;
+            for (const QJsonValue &v : o.value(QStringLiteral("rutas")).toArray()) {
+                const QJsonObject a = v.toObject();
+                const QString r = a.value(QStringLiteral("ruta")).toString();
+                vistos.insert(r, a.value(QStringLiteral("nombre")).toString());
+                rutas += r;
+            }
+            emit adjuntos(rutas);
         } else if (tipo == QLatin1String("carpeta")) {
             emit carpeta(ruta);
         } else {
@@ -267,5 +279,92 @@ void Externos::guardarComo(const QString &nombre, const QString &texto)
 #else
     Q_UNUSED(nombre)
     Q_UNUSED(texto)
+#endif
+}
+
+bool Externos::copiar(const QString &de, const QString &hasta, QString *error)
+{
+    const auto fallo = [&](const QString &m) {
+        if (error)
+            *error = m;
+        return false;
+    };
+    if (QFileInfo::exists(hasta))
+        return fallo(tr("Ya existe un archivo con ese nombre."));
+    if (!QDir().mkpath(QFileInfo(hasta).absolutePath()))
+        return fallo(tr("No se puede crear la carpeta."));
+    if (esDireccion(de)) {
+#ifdef Q_OS_ANDROID
+        if (QJniObject::callStaticMethod<jboolean>(Clase, "copiar", "(Ljava/lang/String;Ljava/lang/String;)Z",
+                                                   QJniObject::fromString(de).object<jstring>(), QJniObject::fromString(hasta).object<jstring>()))
+            return true;
+        return fallo(falloJava());
+#else
+        QByteArray datos;
+        QFile f(hasta);
+        return puente.leer && puente.leer(de, &datos) && f.open(QIODevice::WriteOnly | QIODevice::NewOnly) && f.write(datos) == datos.size() ? true : fallo(tr("No se puede leer."));
+#endif
+    }
+    if (!QFileInfo(de).isFile())
+        return fallo(tr("No es un archivo."));
+    QFile f(de);
+    if (!f.copy(hasta))
+        return fallo(f.errorString());
+    if (QFileInfo(hasta).size() == QFileInfo(de).size())
+        return true;
+    QFile::remove(hasta); // es nuestro y está a medias
+    return fallo(tr("No se ha copiado entero."));
+}
+
+#ifdef Q_OS_ANDROID
+static QString mimeDe(const QString &nombre) { return QMimeDatabase().mimeTypeForFile(nombre, QMimeDatabase::MatchExtension).name(); }
+#endif
+
+bool Externos::abrirFuera(const QString &archivo)
+{
+#ifdef Q_OS_ANDROID
+    return QJniObject::callStaticMethod<jboolean>(Clase, "abrirFuera", "(Ljava/lang/String;Ljava/lang/String;)Z",
+                                                  QJniObject::fromString(archivo).object<jstring>(), QJniObject::fromString(mimeDe(archivo)).object<jstring>());
+#else
+    return QDesktopServices::openUrl(QUrl::fromLocalFile(archivo));
+#endif
+}
+
+void Externos::elegirAdjuntos()
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>(Clase, "elegirAdjuntos", "()V");
+#endif
+}
+
+void Externos::compartirTexto(const QString &titulo, const QString &texto)
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>(Clase, "compartirTexto", "(Ljava/lang/String;Ljava/lang/String;)V",
+                                       QJniObject::fromString(titulo).object<jstring>(), QJniObject::fromString(texto).object<jstring>());
+#else
+    Q_UNUSED(titulo)
+    Q_UNUSED(texto)
+#endif
+}
+
+void Externos::compartirCopia(const QString &nombre, const QString &texto)
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>(Clase, "compartirCopia", "(Ljava/lang/String;Ljava/lang/String;[B)V", QJniObject::fromString(nombre).object<jstring>(),
+                                       QJniObject::fromString(mimeDe(nombre)).object<jstring>(), aBytes(texto.toUtf8()).object<jbyteArray>());
+#else
+    Q_UNUSED(nombre)
+    Q_UNUSED(texto)
+#endif
+}
+
+void Externos::compartirArchivo(const QString &archivo)
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>(Clase, "compartirArchivo", "(Ljava/lang/String;Ljava/lang/String;)V",
+                                       QJniObject::fromString(archivo).object<jstring>(), QJniObject::fromString(mimeDe(archivo)).object<jstring>());
+#else
+    Q_UNUSED(archivo)
 #endif
 }

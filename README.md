@@ -83,6 +83,15 @@ Aquí la búsqueda es exacta: ni letras salteadas ni tildes de más.
 - Con el teclado: flechas, espacio, RePág, AvPág, Inicio y Fin. Botón derecho (o pulsación larga): copiar, o editar por ahí.
 - De momento, el texto se selecciona trozo a trozo; fórmulas, Mermaid y PDF llegarán más adelante.
 
+## Adjuntos y otros archivos
+
+- **Ctrl+Alt+A**, `/` y «Adjuntar un archivo», soltarlo sobre la nota o pegar una imagen: se copia a la carpeta «adjuntos» que hay junto a la nota y se pone su enlace.
+- El árbol enseña también adjuntos y archivos de texto, con un punto hueco. Los adjuntos se pueden ocultar en Ajustes. Se renombran, se mueven y se borran como las notas, y sus enlaces se corrigen.
+- Las imágenes se abren en un visor, con ampliación. El resto, en su programa.
+- CSV, HTML, XML, CSS, JSON, YAML, INI, Python, JavaScript, SQL y guiones de terminal salen con colores.
+- **Ctrl+Mayús+S**: guardar como. **Ctrl+Alt+N**: nota suelta, un borrador sin nombre. Con bóveda va a «Borradores»; sin ella la guarda el programa hasta que se elija sitio («Notas sueltas»).
+- En Android, «Compartir» manda el texto o el archivo a otra app.
+
 ## Archivos de fuera de la bóveda
 
 **Ctrl+Mayús+O**, o `./doctextplus archivo.md`. Vale cualquier archivo de texto. Llevan una flecha (↗) en la pestaña.

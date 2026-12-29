@@ -20,11 +20,18 @@ struct Mudanza {
     QString raiz;         // para comprobar si existe un adjunto
     QString carpetaAntes, carpetaDespues; // si lo que se muda es una carpeta entera
 
+    QString archivoAntes, archivoDespues; // o un archivo que no es una nota
+    bool porNombre = false;    // «archivoAntes» es el que se encuentra solo por su nombre
+    bool nombreLibre = true;   // el nombre nuevo no lo tiene ningún otro
+
     // «desde» y «hasta»: una nota (con extensión) o una carpeta.
     Mudanza(const QStringList &rutas, const QString &desde, const QString &hasta, const QString &raizBoveda);
+    // Un adjunto o un archivo de texto.
+    static Mudanza deArchivo(const QStringList &rutas, const QString &desde, const QString &hasta, const QString &raizBoveda, bool porNombre, bool nombreLibre);
 
     bool seMuda(int nota) const { return antes[nota] != despues[nota]; }
     QString nueva(const QString &ruta) const; // dónde queda un archivo cualquiera
+    bool esElArchivo(const QString &destino, const QString &carpeta) const; // si un enlace escrito así lleva a él
     bool existe(const QString &ruta) const;   // en su sitio de antes o en el de después
 };
 

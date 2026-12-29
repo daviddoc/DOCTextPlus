@@ -3,6 +3,7 @@
 #include "arbol.h"
 #include "bloques.h"
 #include "datos.h"
+#include "enlaces.h"
 #include "indice.h"
 #include "lista.h"
 #include "reemplazos.h"
@@ -156,6 +157,20 @@ public:
     bool puedeDeshacerCambios() const { return !m_tarea && (!m_cambiado.notas.isEmpty() || !m_cambiado.baseDespues.isEmpty()); }
     QString ultimoCambio() const { return m_cambiado.que; }
 
+    // Lo que no son notas (ver archivos.cpp). «nota», «texto», «imagen», «audio», «video», «pdf» u «otro».
+    Q_INVOKABLE QString claseDe(const QString &ruta) const;
+    // Copia unos archivos a la carpeta «adjuntos» de la nota (los que ya son de la bóveda, no). Devuelve { texto, cuantos, error }: el texto los enlaza.
+    Q_INVOKABLE QVariantMap adjuntar(const QStringList &archivos, const QString &nota);
+    Q_INVOKABLE QVariantMap adjuntarImagen(const QString &nota); // la del portapapeles
+    Q_INVOKABLE QString enlaceA(const QString &ruta) const;       // de un archivo de la bóveda, para copiarlo
+    // Notas sueltas: con bóveda, van a su carpeta «Borradores»; sin ella, las guarda el programa. Devuelve { ruta, error }; con bóveda, sin ruta: se abre sola.
+    Q_INVOKABLE QVariantMap nuevaSuelta();
+    Q_INVOKABLE QVariantList sueltas(); // [{ ruta, titulo, fecha }], y de paso borra las vacías
+    Q_INVOKABLE bool esSuelta(const QString &ruta) const;
+    Q_INVOKABLE void quitarSuelta(const QString &ruta); // ya está guardada en otro sitio
+    Q_INVOKABLE static QString nombreSugerido(const QString &texto); // por su título o su primera línea; vacío si no hay
+    Q_INVOKABLE QString escribirEn(const QString &archivo, const QString &texto); // «Guardar como» en el ordenador
+
     Q_INVOKABLE void cargarBorradas();
     Q_INVOKABLE QString textoDeBorrada(int fila) const;
     Q_INVOKABLE QString recuperarBorrada(int fila);
@@ -185,6 +200,10 @@ private:
     QString mudarA(const QString &ruta, const QString &destino, QStringList *fallos);
     bool esCarpeta(const QString &ruta) const;
     QStringList notasEn(const QString &ruta) const; // ella misma, o las de la carpeta
+    bool esOtro(const QString &ruta) const { return m_indice && m_indice->otros.contains(ruta); } // de la bóveda, pero no una nota
+    QList<Editor *> abiertosEn(const QString &ruta) const; // archivos de texto de la bóveda abiertos: él mismo, o los de la carpeta
+    Mudanza mudanzaDe(const QString &ruta, const QString &destino) const;
+    QVariantMap adjuntarCon(const QString &nota, const QStringList &nombres, const std::function<bool(int, const QString &, QString *)> &copiar);
     void ponerArbol();
     void cargar(const QString &raiz);
     void poner(std::shared_ptr<const Indice> indice);

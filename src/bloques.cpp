@@ -401,7 +401,7 @@ private:
                 break;
             }
             m_destino = QStringLiteral("nota:") + destino;
-            m_roto = tipoDeAdjunto(destino).isEmpty() ? !m_l.nota(destino, m_ruta).existe : m_l.adjunto(destino, m_ruta).isEmpty();
+            m_roto = (!tipoDeAdjunto(destino).isEmpty() || !m_l.nota(destino, m_ruta).existe) && m_l.adjunto(destino, m_ruta).isEmpty();
             break;
         }
         default: break;

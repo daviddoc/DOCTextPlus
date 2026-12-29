@@ -111,6 +111,10 @@ void Ayudas::envolver(const QString &marca)
 
 bool Ayudas::formato(const QString &orden)
 {
+    if (orden == QLatin1String("adjuntar")) {
+        emit pedidoAdjunto();
+        return true;
+    }
     if (!editable())
         return false;
     soltarTeclado();

@@ -32,6 +32,9 @@ public:
     static QString rutaReal(const QString &direccion);
 
     Q_INVOKABLE QString titulo(const QString &ruta) const; // para enseñarlo
+    // Con el programa que tenga el sistema. Falso si no hay ninguno.
+    Q_INVOKABLE bool abrirFuera(const QString &archivo);
+    static bool copiar(const QString &de, const QString &hasta, QString *error); // «de»: un archivo o una dirección. No pisa nada
     Q_INVOKABLE void recoger(); // lo que haya llegado de Android
 
     // Solo Android.
@@ -41,6 +44,10 @@ public:
     Q_INVOKABLE bool tienePermiso() const;
     Q_INVOKABLE void pedirPermiso();
     Q_INVOKABLE void guardarComo(const QString &nombre, const QString &texto);
+    Q_INVOKABLE void elegirAdjuntos();
+    Q_INVOKABLE void compartirTexto(const QString &titulo, const QString &texto);
+    Q_INVOKABLE void compartirCopia(const QString &nombre, const QString &texto); // como archivo
+    Q_INVOKABLE void compartirArchivo(const QString &archivo);
 
     // Para las pruebas: hace de Android.
     struct Puente {
@@ -54,5 +61,6 @@ signals:
     void carpeta(const QString &ruta);
     void permiso(bool vale);
     void guardada(const QString &ruta); // con «Guardar como»
+    void adjuntos(const QStringList &rutas);
     void fallo(const QString &texto);
 };

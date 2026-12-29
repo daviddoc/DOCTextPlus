@@ -100,6 +100,10 @@ ApplicationWindow {
 
     // «escribir»: el teclado pasa a la nota; si no, se queda donde esté (en el árbol).
     function abrirRuta(ruta: string, nueva: bool, escribir: bool) {
+        if (boveda.ruta !== "" && !/^(\/|content:|[A-Za-z]:\/)/.test(ruta) && boveda.claseDe(ruta) !== "nota") {
+            abrirArchivo(boveda.ruta + "/" + ruta)
+            return
+        }
         cajon.close()
         desdeArbol = !escribir
         sesion.abrir(ruta, nueva)
@@ -109,6 +113,62 @@ ApplicationWindow {
         if (nota.conflicto)
             decidir()
     }
+    // Un archivo que no es una nota: el texto, en una pestaña; las imágenes, en el visor; lo demás, con el programa del sistema.
+    function abrirArchivo(archivo: string) {
+        const clase = boveda.claseDe(archivo)
+        if (clase === "nota" || clase === "texto") {
+            abrirExterna(archivo)
+        } else if (clase === "imagen") {
+            cajon.close()
+            dlg(cVisor).ver(archivo, enBoveda(archivo))
+        } else {
+            abrirFuera(archivo)
+        }
+    }
+    function abrirFuera(archivo: string) { if (!externos.abrirFuera(archivo)) fallo("No se ha podido abrir «" + corto(archivo) + "»: no hay ningún programa para ese tipo de archivo.") }
+    function enBoveda(archivo: string): string { return boveda.ruta !== "" && archivo.startsWith(boveda.ruta + "/") ? archivo.slice(boveda.ruta.length + 1) : "" }
+    function copiarEnlace(ruta: string) {
+        portapapeles.text = boveda.enlaceA(ruta)
+        portapapeles.selectAll()
+        portapapeles.copy()
+        avisar("Copiado: " + portapapeles.text)
+    }
+    TextEdit { id: portapapeles; visible: false }
+
+    // ---------- Adjuntar ----------
+
+    property string adjuntando: "" // la nota a la que irán
+    function pedirAdjuntos() {
+        adjuntando = nota.ruta
+        if (externos.android)
+            externos.elegirAdjuntos()
+        else
+            selector.pedirVarios("Adjuntar a la nota")
+    }
+    function traer(archivos: var, soltados: bool) {
+        // Una nota o un archivo de texto que se arrastra desde fuera se abre; para adjuntarlo está la orden.
+        if (soltados && archivos.every(a => enBoveda(a) === "" && ["nota", "texto"].includes(boveda.claseDe(a))))
+            archivos.forEach(a => abrirExterna(a))
+        else
+            adjuntado(boveda.adjuntar(archivos, nota.ruta))
+    }
+    function adjuntado(r: var) {
+        if (r.texto !== "" && vista) {
+            editor.forceActiveFocus()
+            vista.ayudas.insertar(r.texto, 0)
+        }
+        if (r.error !== "")
+            fallo(r.error)
+        else
+            avisar(r.cuantos === 1 ? "Adjuntado a la nota" : r.cuantos + " archivos adjuntados a la nota")
+    }
+    function adjuntarElegidos(archivos: var) {
+        if (nota.ruta !== adjuntando || leyendo)
+            fallo("Vuelve a la nota, en modo de edición, y adjúntalos otra vez.")
+        else if (archivos.length > 0)
+            adjuntado(boveda.adjuntar(archivos, nota.ruta))
+    }
+
     function enfocar() {
         if (ancha && vista && !desdeArbol)
             vista.enfocar()
@@ -132,6 +192,13 @@ ApplicationWindow {
 
     // En otro panel a la derecha; si ya hay alguno a ese lado, también se parte este.
     function abrirAlLado(ruta: string) {
+        const otro = boveda.claseDe(ruta) !== "nota", solo = sesion.cuantas === 0
+        if (otro) {
+            abrirRuta(ruta, true, true)
+            if (!solo)
+                sesion.dividir(sesion.grupo, 1, sesion.grupo, sesion.activa)
+            return
+        }
         if (sesion.cuantas === 0) {
             abrirRuta(ruta, false, true)
             return
@@ -298,6 +365,9 @@ ApplicationWindow {
     Connections {
         target: ventana.vista ? ventana.vista.ayudas : null
         function onPegadoDePdf(desde, texto) { ventana.pegadoDePdf(desde, texto) }
+        function onTraidos(archivos, soltados) { ventana.traer(archivos, soltados) }
+        function onTraidaImagen() { ventana.adjuntado(ventana.boveda.adjuntarImagen(ventana.nota.ruta)) }
+        function onPedidoAdjunto() { Qt.callLater(ventana.pedirAdjuntos) }
     }
 
     function cambiarLetra(paso: int) {
@@ -403,36 +473,89 @@ ApplicationWindow {
             dejarYLuego([], () => boveda.abrir(ruta))
     }
     property string guardandoComo: "" // la nota que se está guardando en otro sitio
+    property string guardandoTexto: ""
     function guardarComo() {
+        if (tema.tactil)
+            Qt.inputMethod.commit()
         guardandoComo = nota.ruta
-        externos.guardarComo(nota.nombre, nota.texto())
+        guardandoTexto = nota.texto()
+        let nombre = nota.nombre
+        if (boveda.esSuelta(nota.ruta) || /^Sin título( \d+)?\.md$/.test(nombre))
+            nombre = (boveda.nombreSugerido(guardandoTexto) || "Sin título") + ".md"
+        if (externos.android)
+            externos.guardarComo(nombre, guardandoTexto)
+        else
+            selector.pedirDestino("Guardar como", nombre, nota.externa ? (boveda.esSuelta(nota.ruta) ? "" : nota.ruta.slice(0, nota.ruta.lastIndexOf("/"))) : boveda.ruta)
     }
+    function guardarEn(archivo: string) {
+        if (!/\.[^/.]+$/.test(archivo))
+            archivo += ".md"
+        const e = boveda.escribirEn(archivo, guardandoTexto)
+        if (e !== "")
+            fallo("No se ha podido guardar: " + e)
+        else
+            guardadaEn(archivo)
+    }
+    // Lo escrito ya está en el archivo nuevo.
+    function guardadaEn(ruta: string) {
+        const s = sesion, de = guardandoComo
+        guardandoComo = guardandoTexto = ""
+        const seSigue = boveda.esSuelta(de) || de.startsWith("content:")
+        if (boveda.esSuelta(de)) {
+            boveda.quitarSuelta(de)
+        } else if (seSigue && de !== ruta) {
+            s.irA(de)
+            if (nota.ruta === de) {
+                nota.descartar()
+                s.cerrar(s.activa)
+            }
+        }
+        const nombre = externos.titulo(ruta)
+        if (seSigue || de === ruta) {
+            abrirExterna(ruta)
+            avisar("Guardado como «" + nombre + "»")
+        } else { // una nota de la bóveda sigue siendo la que era
+            mostrarAviso("Guardado como «" + nombre + "»", () => abrirExterna(ruta), false, "Abrir")
+        }
+    }
+    function guardar() {
+        if (boveda.esSuelta(nota.ruta))
+            guardarComo()
+        else if (!nota.guardar())
+            decidir()
+    }
+    function notaSuelta() {
+        const r = boveda.nuevaSuelta()
+        fallo(r.error || "")
+        if (r.error)
+            return
+        if (r.ruta)
+            abrirExterna(r.ruta)
+        Qt.callLater(() => { // se pide para escribir: el teclado del móvil sale ya
+            if (!vista)
+                return
+            vista.enfocar()
+            if (tema.tactil)
+                Qt.inputMethod.show()
+        })
+    }
+    function compartir() { dlg(cCompartir).popup(Math.max(8, width / 2 - 110), height / 4) }
     Connections {
         target: ventana.externos
         function onAbierta(ruta) { ventana.abrirExterna(ruta) }
         function onFallo(texto) { ventana.fallo(texto) }
         function onPermiso(vale) { if (vale) ventana.externos.elegirCarpeta(); else ventana.fallo("Sin ese permiso no se puede tener la bóveda en una carpeta. Los archivos sueltos sí se pueden abrir.") }
         function onCarpeta(ruta) { ventana.carpetaElegida(ruta) }
-        function onGuardada(ruta) {
-            // Lo escrito ya está en el archivo nuevo: se sigue con él.
-            const s = ventana.sesion, de = ventana.guardandoComo
-            ventana.guardandoComo = ""
-            if (de !== "" && de !== ruta) {
-                s.irA(de)
-                if (ventana.nota.ruta === de) {
-                    ventana.nota.descartar()
-                    s.cerrar(s.activa)
-                }
-            }
-            ventana.abrirExterna(ruta)
-            ventana.avisar("Guardado como «" + ventana.nota.nombre + "»")
-        }
+        function onGuardada(ruta) { ventana.guardadaEn(ruta) }
+        function onAdjuntos(rutas) { ventana.adjuntarElegidos(rutas) }
     }
     Connections {
         target: ventana.selector
         function onElegidoArchivo(archivo) { ventana.abrirExterna(ventana.rutaDeUrl(archivo)) }
         function onElegida(carpeta) { ventana.carpetaElegida(ventana.rutaDeUrl(carpeta)) }
-        function onSinPortal(carpeta) { if (carpeta) selectorQt.mostrar(); else archivoQt.mostrar() }
+        function onElegidos(archivos) { ventana.adjuntarElegidos(archivos.map(a => ventana.rutaDeUrl(a))) }
+        function onElegidoDestino(archivo) { ventana.guardarEn(ventana.rutaDeUrl(archivo)) }
+        function onSinPortal(que, nombre, carpeta) { if (que === "carpeta") selectorQt.mostrar(); else archivoQt.mostrar(que, nombre, carpeta) }
     }
 
     Comandos {
@@ -477,7 +600,15 @@ ApplicationWindow {
                 { id: "plegar-arbol", nombre: "Plegar todas las carpetas del árbol", cuando: hay, hacer: () => b.arbol.plegarTodo() },
                 { id: "nueva-nota", nombre: "Nueva nota", atajo: "Ctrl+N", cuando: escribe, hacer: () => ventana.dlg(cNueva).pedir("", false) },
                 { id: "nueva-carpeta", nombre: "Nueva carpeta", cuando: escribe, hacer: () => ventana.dlg(cNueva).pedir("", true) },
-                { id: "guardar", nombre: "Guardar", atajo: "Ctrl+S", cuando: abierta, hacer: () => { if (!ventana.nota.guardar()) ventana.decidir() } },
+                { id: "guardar", nombre: "Guardar", atajo: "Ctrl+S", cuando: abierta, hacer: () => ventana.guardar() },
+                { id: "guardar-como", nombre: "Guardar como (en otro sitio)", atajo: "Ctrl+Shift+S", cuando: abierta, hacer: () => ventana.guardarComo() },
+                { id: "nota-suelta", nombre: "Nota suelta nueva (borrador)", atajo: "Ctrl+Alt+N", hacer: () => ventana.notaSuelta() },
+                { id: "notas-sueltas", nombre: "Notas sueltas guardadas en el programa", hacer: () => ventana.dlg(cSueltas).open() },
+                { id: "adjuntar", nombre: "Adjuntar archivos a la nota", atajo: "Ctrl+Alt+A", cuando: () => prosa() && !ventana.nota.externa, hacer: () => ventana.pedirAdjuntos() },
+                { id: "copiar-enlace", nombre: "Copiar el enlace a esta nota", cuando: () => ventana.abierta && !ventana.nota.externa, hacer: () => ventana.copiarEnlace(ventana.nota.ruta) },
+                { id: "abrir-fuera", nombre: "Abrir la nota con otro programa", cuando: () => ventana.abierta && !ventana.nota.direccion && !b.esEjemplo, hacer: () => ventana.abrirFuera(ventana.nota.externa ? ventana.nota.ruta : b.ruta + "/" + ventana.nota.ruta) },
+                { id: "compartir", nombre: "Compartir la nota con otra app", cuando: () => ventana.abierta && ventana.externos.android, hacer: () => ventana.compartir() },
+                { id: "ver-adjuntos", nombre: "Mostrar u ocultar los adjuntos en el árbol", cuando: hay, hacer: () => ventana.ponerAdjuntos(!b.arbol.verAdjuntos) },
                 { id: "renombrar", nombre: "Renombrar o mover la nota", atajo: "F2", cuando: editable, hacer: () => ventana.dlg(cRenombrar).pedir(ventana.nota.ruta, false) },
                 { id: "deshacer-mudanza", nombre: "Deshacer el último cambio de nombre o de carpeta", cuando: () => escribe() && b.puedeDeshacer, hacer: () => ventana.deshacerMudanza() },
                 { id: "leer", nombre: "Editar, las dos cosas o leer", atajo: "Ctrl+E", cuando: () => ventana.abierta && ventana.vista !== null && ventana.vista.ayudas.prosa, hacer: () => ventana.ponerModo(ventana.ancha ? ((ventana.vista ? ventana.vista.puesto : 0) + 1) % 3 : ventana.leyendo ? 0 : 2) },
@@ -637,6 +768,8 @@ ApplicationWindow {
     property bool numerar: prefs.valor("numerar", true)
     readonly property bool cabeDerecha: width >= 980
     function ponerAjuste(si: bool) { ajustar = si; prefs.poner("ajustar", si) }
+    function ponerAdjuntos(si: bool) { boveda.arbol.verAdjuntos = si; prefs.poner("ver-adjuntos", si) }
+    Component.onCompleted: boveda.arbol.verAdjuntos = prefs.valor("ver-adjuntos", true)
     function ponerNumeros(si: bool) { numerar = si; prefs.poner("numerar", si) }
 
     function alternarIzquierda() {
@@ -682,7 +815,7 @@ ApplicationWindow {
     // Un enlace de la vista de lectura.
     function seguirLeido(enlace: string, nueva: bool) {
         const dos = enlace.indexOf(":"), clase = enlace.slice(0, dos), resto = enlace.slice(dos + 1)
-        const fuera = archivo => { if (!Qt.openUrlExternally("file://" + (archivo.startsWith("/") ? "" : "/") + archivo.split("/").map(encodeURIComponent).join("/"))) fallo("No se ha podido abrir «" + corto(archivo) + "».") }
+        const fuera = archivo => abrirArchivo(archivo)
         if (clase === "etiqueta") {
             panelVisto = true
             if (!ancha)
@@ -793,7 +926,7 @@ ApplicationWindow {
         anchors.fill: parent
         visible: ventana.hayBoveda
         boveda: ventana.boveda
-        rutaActual: ventana.nota.ruta
+        rutaActual: ventana.enBoveda(ventana.nota.ruta) || ventana.nota.ruta
         menuAbierto: ventana.menuVisto === "boveda"
         onAbrirNota: (n, linea, nueva) => ventana.abrirNota(n, linea, nueva)
         busqueda: loBuscado
@@ -1031,9 +1164,18 @@ ApplicationWindow {
             id: menuNota
             onVisibleChanged: ventana.menuVisto = visible ? "nota" : ""
             tope: ventana.width
-            Opcion { text: "Guardar"; atajo: ventana.teclasDe("guardar"); enabled: ventana.nota.sinGuardar; onTriggered: if (!ventana.nota.guardar()) ventana.decidir() }
-            Opcion { text: "Guardar como…"; visible: ventana.externos.android; enabled: ventana.abierta; onTriggered: ventana.guardarComo() }
-            Opcion { text: "Guardar una copia en la bóveda"; visible: ventana.nota.externa; enabled: ventana.boveda.escribible; onTriggered: ventana.fallo(ventana.boveda.guardarEnBoveda(ventana.nota.nombre, ventana.nota.texto())) }
+            Opcion { text: "Guardar"; atajo: ventana.teclasDe("guardar"); enabled: ventana.nota.sinGuardar || ventana.boveda.esSuelta(ventana.nota.ruta); onTriggered: ventana.guardar() }
+            Opcion { text: "Guardar como…"; atajo: ventana.teclasDe("guardar-como"); enabled: ventana.abierta; onTriggered: ventana.guardarComo() }
+            Opcion { text: "Compartir…"; visible: ventana.externos.android; enabled: ventana.abierta; onTriggered: Qt.callLater(ventana.compartir) }
+            Opcion { text: "Adjuntar archivos…"; atajo: ventana.teclasDe("adjuntar"); visible: !ventana.nota.externa; enabled: ventana.abierta && !ventana.nota.soloLectura && !ventana.leyendo; onTriggered: ventana.pedirAdjuntos() }
+            Opcion { text: "Nota suelta nueva"; atajo: ventana.teclasDe("nota-suelta"); onTriggered: ventana.notaSuelta() }
+            Opcion { text: "Guardar una copia en la bóveda"; visible: ventana.nota.externa; enabled: ventana.boveda.escribible; onTriggered: {
+                const de = ventana.nota.ruta, t = ventana.nota.texto(), suelta = ventana.boveda.esSuelta(de)
+                const e = ventana.boveda.guardarEnBoveda(suelta ? ventana.boveda.nombreSugerido(t) || "Sin título" : ventana.nota.nombre, t)
+                ventana.fallo(e)
+                if (e === "" && suelta)
+                    ventana.boveda.quitarSuelta(de)
+            } }
             Opcion { text: "Buscar en la nota…"; atajo: ventana.teclasDe("buscar-en-nota"); enabled: ventana.abierta; onTriggered: ventana.buscarEnNota(false) }
             Opcion { text: "Abrir un archivo…"; atajo: ventana.teclasDe("abrir-archivo"); onTriggered: ventana.pedirArchivo() }
             Opcion { text: "Todas las órdenes…"; atajo: ventana.teclasDe("paleta"); onTriggered: ventana.dlg(cPaleta).open() }
@@ -1206,8 +1348,15 @@ ApplicationWindow {
             // Al cerrar lo que se abra desde aquí, el teclado vuelve al árbol.
             onAboutToShow: ventana.desdeArbol = true
             onClosed: Qt.callLater(() => { if (!ventana.visto(cNueva) && !ventana.visto(cRenombrar) && !ventana.visto(cBorrar)) ventana.volverAlArbol() })
-            Opcion { text: "Abrir en otra pestaña"; atajo: "Ctrl+Intro"; enabled: !menuArbol.esCarpeta; onTriggered: { ventana.desdeArbol = false; ventana.abrirRuta(menuArbol.ruta, true, true) } }
-            Opcion { text: "Abrir en un panel a la derecha"; enabled: !menuArbol.esCarpeta && ventana.ancha; onTriggered: { ventana.desdeArbol = false; ventana.abrirAlLado(menuArbol.ruta) } }
+            readonly property string clase: esCarpeta ? "carpeta" : ventana.boveda.claseDe(ruta)
+            readonly property string entera: ventana.boveda.ruta + "/" + ruta
+            Opcion { text: "Abrir"; visible: menuArbol.clase !== "nota" && menuArbol.clase !== "texto" && !menuArbol.esCarpeta; onTriggered: { ventana.desdeArbol = false; ventana.abrirRuta(menuArbol.ruta, true, true) } }
+            Opcion { text: "Editar como texto"; visible: /\.svg$/i.test(menuArbol.ruta); onTriggered: { ventana.desdeArbol = false; ventana.abrirExterna(menuArbol.entera) } }
+            Opcion { text: "Abrir en otra pestaña"; atajo: "Ctrl+Intro"; visible: menuArbol.esCarpeta || menuArbol.clase === "nota" || menuArbol.clase === "texto"; enabled: !menuArbol.esCarpeta; onTriggered: { ventana.desdeArbol = false; ventana.abrirRuta(menuArbol.ruta, true, true) } }
+            Opcion { text: "Abrir en un panel a la derecha"; visible: menuArbol.esCarpeta || menuArbol.clase === "nota" || menuArbol.clase === "texto"; enabled: !menuArbol.esCarpeta && ventana.ancha; onTriggered: { ventana.desdeArbol = false; ventana.abrirAlLado(menuArbol.ruta) } }
+            Opcion { text: "Abrir con otro programa"; visible: !menuArbol.esCarpeta && !ventana.boveda.esEjemplo; onTriggered: ventana.abrirFuera(menuArbol.entera) }
+            Opcion { text: "Copiar el enlace"; visible: !menuArbol.esCarpeta; onTriggered: ventana.copiarEnlace(menuArbol.ruta) }
+            Opcion { text: "Compartir…"; visible: !menuArbol.esCarpeta && ventana.externos.android && !ventana.boveda.esEjemplo; onTriggered: ventana.externos.compartirArchivo(menuArbol.entera) }
             Opcion { text: "Nueva nota aquí…"; enabled: ventana.boveda.escribible; onTriggered: ventana.dlg(cNueva).pedir(menuArbol.dentro, false) }
             Opcion { text: "Nueva carpeta aquí…"; enabled: ventana.boveda.escribible; onTriggered: ventana.dlg(cNueva).pedir(menuArbol.dentro, true) }
             Opcion { text: "Renombrar o mover…"; atajo: "F2"; enabled: ventana.boveda.escribible && menuArbol.ruta !== ""; onTriggered: ventana.dlg(cRenombrar).pedir(menuArbol.ruta, menuArbol.esCarpeta) }
@@ -1332,14 +1481,22 @@ ApplicationWindow {
         id: archivoQt
         active: false
         source: "ElegirArchivo.qml"
-        function mostrar() {
+        function mostrar(que: string, nombre: string, carpeta: string) {
             active = true
             if (item)
-                item.open()
+                item.pedir(que, nombre, carpeta)
         }
         Connections {
             target: archivoQt.item
-            function onAccepted() { ventana.abrirExterna(ventana.rutaDeUrl(archivoQt.item.selectedFile)) }
+            function onAccepted() {
+                const d = archivoQt.item
+                if (d.que === "varios")
+                    ventana.adjuntarElegidos(d.selectedFiles.map(a => ventana.rutaDeUrl(a)))
+                else if (d.que === "destino")
+                    ventana.guardarEn(ventana.rutaDeUrl(d.selectedFile))
+                else
+                    ventana.abrirExterna(ventana.rutaDeUrl(d.selectedFile))
+            }
         }
     }
     // El selector de carpetas solo se carga si hace falta (y si el sistema lo tiene).
@@ -1508,6 +1665,11 @@ ApplicationWindow {
                 text: "Números de línea"
                 checked: ventana.numerar
                 onToggled: ventana.ponerNumeros(checked)
+            }
+            Interruptor {
+                text: "Ver los adjuntos en el árbol"
+                checked: ventana.boveda.arbol.verAdjuntos
+                onToggled: ventana.ponerAdjuntos(checked)
             }
             Interruptor {
                 text: "Tema claro"
@@ -1927,7 +2089,8 @@ ApplicationWindow {
             onClosed: ventana.volverAlArbol()
             onOpened: {
                 nombreNuevo.forceActiveFocus()
-                nombreNuevo.select(nombreNuevo.text.lastIndexOf("/") + 1, nombreNuevo.text.length)
+                const punto = nombreNuevo.text.lastIndexOf("."), barra = nombreNuevo.text.lastIndexOf("/") + 1
+                nombreNuevo.select(barra, !dlgRenombrar.carpeta && ventana.boveda.claseDe(dlgRenombrar.ruta) !== "nota" && punto > barra ? punto : nombreNuevo.text.length)
             }
             Campo { id: nombreNuevo; width: parent.width; onTextChanged: dlgRenombrar.visto = false; onAccepted: dlgRenombrar.hacer() }
             Text {
@@ -2100,6 +2263,71 @@ ApplicationWindow {
         }
     }
 
+    Component {
+        id: cVisor
+        Visor {
+            compartible: ventana.externos.android
+            onFuera: archivo => ventana.abrirFuera(archivo)
+            onCopiar: ruta => { close(); ventana.copiarEnlace(ruta) }
+            onCompartir: archivo => ventana.externos.compartirArchivo(archivo)
+            onComoTexto: archivo => ventana.abrirExterna(archivo)
+            onClosed: ventana.enfocar()
+        }
+    }
+    Component {
+        id: cCompartir
+        Menus {
+            tope: ventana.width
+            Opcion {
+                text: "Como texto"
+                onTriggered: {
+                    const t = ventana.nota.texto()
+                    if (t.trim() === "")
+                        ventana.avisar("La nota está vacía: no hay nada que compartir.")
+                    else if (t.length > 100000)
+                        ventana.avisar("Es demasiado larga para enviarla como texto. Compártela como archivo.")
+                    else
+                        ventana.externos.compartirTexto(ventana.nota.titulo, t)
+                }
+            }
+            Opcion { text: "Como archivo"; onTriggered: ventana.externos.compartirCopia(ventana.nota.nombre, ventana.nota.texto()) }
+        }
+    }
+    Component {
+        id: cSueltas
+        Dialogo {
+            id: dlgSueltas
+            titulo: "Notas sueltas"
+            mensaje: todas.length === 0 ? "No hay ninguna. Las notas sueltas las guarda el programa hasta que las pongas donde quieras con «Guardar como»." : "Las guarda el programa. Con «Guardar como» pasan a ser un archivo donde elijas."
+            property var todas: []
+            onAboutToShow: todas = ventana.boveda.sueltas()
+            onOpened: if (todas.length > 0) { listaSueltas.primera(); listaSueltas.forceActiveFocus() }
+            function ir(i: int) { const r = todas[i].ruta; close(); ventana.abrirExterna(r) }
+            ListaBuscada {
+                id: listaSueltas
+                width: parent.width
+                height: Math.min(contentHeight, ventana.height * 0.5)
+                model: dlgSueltas.todas
+                onElegidaFila: i => dlgSueltas.ir(i)
+                delegate: Rectangle {
+                    id: filaSuelta
+                    required property int index
+                    required property var modelData
+                    width: listaSueltas.width
+                    height: tema.tactil ? 56 : 46
+                    radius: 6
+                    color: listaSueltas.senalada === index ? tema.pulsado : ratonSuelta.containsMouse ? tema.sobre : "transparent"
+                    MouseArea { id: ratonSuelta; anchors.fill: parent; hoverEnabled: true; onClicked: dlgSueltas.ir(filaSuelta.index) }
+                    Text { x: 12; y: 6; width: parent.width - 60; text: filaSuelta.modelData.titulo; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 15; color: tema.texto }
+                    Text { x: 12; anchors { bottom: parent.bottom; bottomMargin: 6 } text: filaSuelta.modelData.fecha; font.pixelSize: 12; color: tema.tenue }
+                }
+            }
+            botones: [
+                Boton { text: "Nota suelta nueva"; onClicked: { dlgSueltas.close(); ventana.notaSuelta() } },
+                Boton { text: "Cerrar"; onClicked: dlgSueltas.close() }
+            ]
+        }
+    }
     Component {
         id: cBorradas
         Dialogo {

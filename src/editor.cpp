@@ -398,7 +398,7 @@ void Editor::cargarDe(const Contenido &c)
         m_motivo = tr("Solo lectura: no está en UTF-8");
     else if (codificar(texto(), m_formato) != codificar(c.texto, m_formato) || huellaDe(codificar(c.texto, m_formato)) != c.huella)
         m_motivo = tr("Solo lectura: tiene saltos de línea mezclados"); // guardarla cambiaría líneas que no has tocado
-    else if (!externa() && !m_entorno->permiso)
+    else if (!m_entorno->permiso && (!externa() || (!m_entorno->raiz.isEmpty() && m_ruta.startsWith(m_entorno->raiz + QLatin1Char('/')))))
         m_motivo = tr("Solo lectura");
     else if (externa() ? !Externos::escribible(m_ruta) : !QFileInfo(archivo()).isWritable())
         m_motivo = tr("Solo lectura: el archivo está protegido");

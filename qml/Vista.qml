@@ -459,6 +459,20 @@ Item {
             }
         }
 
+        DropArea { // archivos arrastrados desde otro programa
+            id: suelta
+            anchors { fill: parent; leftMargin: margen.width }
+            keys: ["text/uri-list"]
+            onEntered: e => { e.accepted = e.hasUrls && !raiz.documento.soloLectura }
+            onDropped: e => {
+                const p = mapToItem(editor, e.x, e.y)
+                e.accept(Qt.CopyAction)
+                raiz.enfocada()
+                ayudas.soltar(e.urls, editor.positionAt(p.x, p.y))
+            }
+            Rectangle { anchors { fill: parent; margins: 2 } visible: suelta.containsDrag; color: "transparent"; radius: 6; border.width: 2; border.color: tema.acento }
+        }
+
         Loader { // solo cuando haga falta: son muchos botones
             property bool usada: false
             readonly property bool toca: ayudas.enTabla

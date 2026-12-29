@@ -17,28 +17,33 @@ QVariant Arbol::data(const QModelIndex &i, int papel) const
     case EsCarpeta: return f.carpeta;
     case Nivel: return f.nivel;
     case Abierta: return f.abierta;
+    case Otro: return f.otro;
     }
     return {};
 }
 
 QHash<int, QByteArray> Arbol::roleNames() const
 {
-    return {{Nombre, "nombre"}, {Ruta, "ruta"}, {EsCarpeta, "esCarpeta"}, {Nivel, "nivel"}, {Abierta, "abierta"}};
+    return {{Nombre, "nombre"}, {Ruta, "ruta"}, {EsCarpeta, "esCarpeta"}, {Nivel, "nivel"}, {Abierta, "abierta"}, {Otro, "otro"}};
 }
 
-void Arbol::poner(const QStringList &notas, const QStringList &carpetas)
+void Arbol::poner(const QStringList &notas, const QStringList &carpetas, const QStringList &textos, const QStringList &adjuntos)
 {
     m_carpetasEn.clear();
     m_notasEn.clear();
+    m_adjuntosEn.clear();
     for (const QString &c : carpetas)
         if (!c.isEmpty())
             m_carpetasEn[carpetaDe(c)] += c;
-    for (const QString &n : notas)
-        m_notasEn[carpetaDe(n)] += n;
+    for (const QStringList *l : {&notas, &textos})
+        for (const QString &n : *l)
+            m_notasEn[carpetaDe(n)] += n;
+    for (const QString &n : adjuntos)
+        m_adjuntosEn[carpetaDe(n)] += n;
     QCollator orden{QLocale(QLocale::Spanish)};
     orden.setNumericMode(true);
     orden.setCaseSensitivity(Qt::CaseInsensitive);
-    for (auto *mapa : {&m_carpetasEn, &m_notasEn})
+    for (auto *mapa : {&m_carpetasEn, &m_notasEn, &m_adjuntosEn})
         for (QStringList &l : *mapa)
             std::sort(l.begin(), l.end(), [&](const QString &a, const QString &b) {
                 const int c = orden.compare(a, b);
@@ -51,12 +56,24 @@ void Arbol::anadir(const QString &carpeta, int nivel, QList<Fila> &filas) const
 {
     for (const QString &c : m_carpetasEn.value(carpeta)) {
         const bool abierta = m_abiertas.contains(c);
-        filas.append({c, true, nivel, abierta});
+        filas.append({c, true, nivel, abierta, false});
         if (abierta)
             anadir(c, nivel + 1, filas);
     }
     for (const QString &n : m_notasEn.value(carpeta))
-        filas.append({n, false, nivel, false});
+        filas.append({n, false, nivel, false, !esMarkdown(n)});
+    if (m_verAdjuntos)
+        for (const QString &n : m_adjuntosEn.value(carpeta))
+            filas.append({n, false, nivel, false, true});
+}
+
+void Arbol::ponerVerAdjuntos(bool si)
+{
+    if (si == m_verAdjuntos)
+        return;
+    m_verAdjuntos = si;
+    rehacer();
+    emit cambioVerAdjuntos();
 }
 
 void Arbol::rehacer()

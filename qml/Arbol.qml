@@ -271,6 +271,7 @@ ListView {
         required property bool esCarpeta
         required property int nivel
         required property bool abierta
+        required property bool otro
         readonly property bool destino: arbol.sobreCarpeta !== "" && esCarpeta && arbol.sobreCarpeta === ruta
         readonly property bool actual: ruta === arbol.rutaActual
 
@@ -296,13 +297,16 @@ ListView {
             color: tema.tenue
         }
         Rectangle { // una nota: un punto
-            x: 18 + fila.nivel * 16
-            width: 4
-            height: 4
-            radius: 2
+            x: (fila.otro ? 17 : 18) + fila.nivel * 16
+            width: fila.otro ? 6 : 4
+            height: width
+            radius: width / 2
             anchors.verticalCenter: parent.verticalCenter
             visible: !fila.esCarpeta
-            color: fila.actual ? tema.acento : tema.tenue
+            // Lo que no es una nota, con el punto hueco
+            color: fila.otro ? "transparent" : fila.actual ? tema.acento : tema.tenue
+            border.width: fila.otro ? 1 : 0
+            border.color: fila.actual ? tema.acento : tema.tenue
         }
         Text {
             x: 34 + fila.nivel * 16

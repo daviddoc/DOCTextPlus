@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo que se puede dar a otra app al compartir o al «Abrir con»: solo el archivo elegido, y solo para leerlo. -->
+<paths>
+    <cache-path name="copias" path="compartir/" />
+    <external-path name="dispositivo" path="." />
+    <files-path name="programa" path="." />
+    <root-path name="tarjeta" path="storage/" />
+</paths>

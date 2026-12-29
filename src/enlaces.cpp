@@ -56,8 +56,35 @@ Mudanza::Mudanza(const QStringList &rutas, const QString &desde, const QString &
     nombresDespues = Nombres(despues);
 }
 
+Mudanza Mudanza::deArchivo(const QStringList &rutas, const QString &desde, const QString &hasta, const QString &raizBoveda, bool porNombre, bool nombreLibre)
+{
+    Mudanza m(rutas, QString(), QString(), raizBoveda);
+    m.archivoAntes = desde;
+    m.archivoDespues = hasta;
+    m.porNombre = porNombre;
+    m.nombreLibre = nombreLibre;
+    return m;
+}
+
+bool Mudanza::esElArchivo(const QString &destino, const QString &carpeta) const
+{
+    if (archivoAntes.isEmpty())
+        return false;
+    // En el mismo orden en que se busca: junto a la nota, desde la raíz y, si no, por el nombre.
+    for (const QString &r : {unir(carpeta, destino), destino}) {
+        if (r == archivoAntes)
+            return true;
+        if (r != archivoDespues && QFileInfo(raiz + QLatin1Char('/') + r).isFile())
+            return false; // es otro
+    }
+    const auto ultimo = [](const QString &r) { return sinTildes(r.mid(r.lastIndexOf(QLatin1Char('/')) + 1)); };
+    return porNombre && ultimo(destino) == ultimo(archivoAntes);
+}
+
 QString Mudanza::nueva(const QString &ruta) const
 {
+    if (!archivoAntes.isEmpty() && ruta == archivoAntes)
+        return archivoDespues;
     return !carpetaAntes.isEmpty() && ruta.startsWith(carpetaAntes + QLatin1Char('/')) ? carpetaDespues + ruta.mid(carpetaAntes.size()) : ruta;
 }
 
@@ -86,6 +113,18 @@ QList<Cambio> cambiosDeEnlaces(const QString &texto, int nota, const Mudanza &m)
         if (viejo.nota < 0) {
             // Un adjunto escrito con su ruta: ![[Carpeta/foto.png]]
             const QString archivo = destino.section(QLatin1Char('#'), 0, 0).trimmed();
+            if (!m.archivoAntes.isEmpty()) { // ha cambiado un adjunto
+                if (!m.esElArchivo(archivo, carpetaAntes))
+                    continue;
+                const QString nombre = m.archivoDespues.mid(m.archivoDespues.lastIndexOf(QLatin1Char('/')) + 1);
+                const bool corto = !archivo.contains(QLatin1Char('/')) && m.nombreLibre && !tipoDeAdjunto(nombre).isEmpty();
+                const QString escrito = corto ? nombre : m.archivoDespues;
+                if (escrito != archivo) {
+                    const qsizetype en = c.capturedStart(1) + dentro.indexOf(archivo);
+                    cambios.append({en, en + archivo.size(), escrito});
+                }
+                continue;
+            }
             if (archivo.contains(QLatin1Char('/')) && m.nueva(archivo) != archivo && m.existe(archivo)) {
                 const qsizetype en = c.capturedStart(1) + dentro.indexOf(archivo);
                 cambios.append({en, en + archivo.size(), m.nueva(archivo)});

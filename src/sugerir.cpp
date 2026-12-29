@@ -65,6 +65,22 @@ Sugerencias enlaces(const Contexto &c, const QString &q, const Indice &indice)
     ordenar(todas, 50);
     for (auto &x : todas)
         r.lista += std::move(x.que);
+    if (consulta.isEmpty() || almohadilla >= 0)
+        return r;
+    // Imágenes, audio, vídeo y PDF, detrás de las notas.
+    todas.clear();
+    for (const QString &a : indice.otros) {
+        if (tipoDeAdjunto(a).isEmpty())
+            continue;
+        const QString nombre = a.mid(a.lastIndexOf(QLatin1Char('/')) + 1);
+        if (const int n = parecido(consulta, sinTildes(nombre)); n >= 0)
+            todas.append({n, {nombre, carpetaDe(a), QStringLiteral("adjunto"), a, {}, 0, true}});
+    }
+    ordenar(todas, 20);
+    for (auto &x : todas) {
+        x.que.texto = indice.textoAdjunto(x.que.texto);
+        r.lista += std::move(x.que);
+    }
     return r;
 }
 
@@ -169,7 +185,7 @@ struct Bloque {
 constexpr Bloque BLOQUES[] = {
     {"titulo1", "Encabezado 1", "#", "titulo h1", 0}, {"titulo2", "Encabezado 2", "##", "titulo h2", 0}, {"titulo3", "Encabezado 3", "###", "titulo h3", 0},
     {"tarea", "Tarea", "- [ ]", "casilla pendiente todo checkbox", 1}, {"vinetas", "Lista con viñetas", "-", "vinetas bullet", 0}, {"numerada", "Lista numerada", "1.", "numeros ordenada", 0},
-    {"cita", "Cita", ">", "quote bloque", 0}, {"llamada", "Llamada…", "[!aviso]", "callout nota aviso info", 0}, {"llamada-plegada", "Llamada plegada…", "[!aviso]-", "callout nota aviso cerrada", 0}, {"tabla", "Tabla", "| a | b |", "columnas filas", 0},
+    {"cita", "Cita", ">", "quote bloque", 0}, {"llamada", "Llamada…", "[!aviso]", "callout nota aviso info", 0}, {"llamada-plegada", "Llamada plegada…", "[!aviso]-", "callout nota aviso cerrada", 0}, {"tabla", "Tabla", "| a | b |", "columnas filas", 0}, {"adjuntar", "Adjuntar un archivo…", "imagen, PDF…", "imagen foto audio video pdf adjunto insertar", 0},
     {"bloque", "Bloque de código", "```", "code programacion", 0}, {"separador", "Separador", "---", "linea horizontal regla", 0},
     {"fecha", "Fecha de hoy", "", "hoy dia", 2}, {"arroba", "Otra fecha o persona…", "@", "mañana lunes calendario contacto", 2}, {"hora", "Hora actual", "", "reloj", 2},
     {"wikilink", "Enlace a una nota", "[[ ]]", "wikilink nota link", 2}, {"etiqueta", "Etiqueta", "#", "tag", 2}};

@@ -193,7 +193,7 @@ bool seDejaLeer(const QString &carpeta)
 }
 
 void listar(const QString &carpeta, const QString &prefijo, QList<Archivo> &salida, QStringList &carpetas,
-            QStringList &ilegibles, QHash<QString, QString> &adjuntos, const std::atomic_bool &cancelar)
+            QStringList &ilegibles, QHash<QString, QString> &adjuntos, QStringList &otros, const std::atomic_bool &cancelar)
 {
     carpetas += carpeta;
     const auto entradas = QDir(carpeta).entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
@@ -207,13 +207,16 @@ void listar(const QString &carpeta, const QString &prefijo, QList<Archivo> &sali
             continue; // .doctext, .obsidian, .git…
         if (e.isDir()) {
             if (nombre != QLatin1String("node_modules") && !e.isSymLink())
-                listar(e.filePath(), prefijo + nombre + QLatin1Char('/'), salida, carpetas, ilegibles, adjuntos, cancelar);
+                listar(e.filePath(), prefijo + nombre + QLatin1Char('/'), salida, carpetas, ilegibles, adjuntos, otros, cancelar);
         } else if (esMarkdown(nombre)) {
             salida.append({prefijo + nombre, e.lastModified().toMSecsSinceEpoch(), e.size()});
         } else if (!tipoDeAdjunto(nombre).isEmpty()) {
             QString &a = adjuntos[sinTildes(nombre)];
             if (a.isEmpty() || prefijo.count(QLatin1Char('/')) < a.count(QLatin1Char('/'))) // el menos anidado
                 a = prefijo + nombre;
+            otros += prefijo + nombre;
+        } else if (esTextoPlano(nombre)) {
+            otros += prefijo + nombre;
         }
     }
 }
@@ -278,7 +281,7 @@ std::shared_ptr<const Indice> Indice::construir(const QString &raiz, const std::
     auto indice = std::make_shared<Indice>();
     indice->raiz = raiz;
     QList<Archivo> archivos;
-    listar(raiz, QString(), archivos, indice->carpetas, indice->ilegibles, indice->adjuntos, cancelar);
+    listar(raiz, QString(), archivos, indice->carpetas, indice->ilegibles, indice->adjuntos, indice->otros, cancelar);
 
     QCollator orden{QLocale(QLocale::Spanish)};
     orden.setNumericMode(true);
@@ -317,6 +320,7 @@ std::shared_ptr<const Indice> Indice::releer(const std::shared_ptr<const Indice>
     indice->carpetas = anterior->carpetas;
     indice->ilegibles = anterior->ilegibles;
     indice->adjuntos = anterior->adjuntos;
+    indice->otros = anterior->otros;
     indice->notas.reserve(anterior->notas.size());
     for (const Nota &n : anterior->notas) {
         if (rutas.contains(n.ruta)) {
@@ -432,6 +436,15 @@ QString Indice::adjunto(const QString &destino, const QString &carpeta) const
             return a;
     const QString a = adjuntos.value(sinTildes(d.section(QLatin1Char('/'), -1)));
     return a.isEmpty() ? QString() : raiz + QLatin1Char('/') + a;
+}
+
+QString Indice::textoAdjunto(const QString &ruta) const
+{
+    const QString nombre = ruta.mid(ruta.lastIndexOf(QLatin1Char('/')) + 1), clave = sinTildes(nombre);
+    int n = 0;
+    for (const QString &o : otros)
+        n += sinTildes(o.mid(o.lastIndexOf(QLatin1Char('/')) + 1)) == clave;
+    return n > 1 || tipoDeAdjunto(nombre).isEmpty() ? ruta : nombre;
 }
 
 QList<Etiqueta> Indice::resumenEtiquetas() const

@@ -23,6 +23,7 @@ QString cambiarLetras(const QString &texto, const QString &como);
 
 QString claveDeEncabezado(const QString &texto); // para comparar con el de un enlace
 QString tipoDeAdjunto(const QString &nombre);    // imagen, audio, video o pdf; vacío si no es ninguno
+bool esTextoPlano(const QString &nombre);        // csv, json, html…: se edita, pero no es Markdown
 
 // En una tabla, el alias de un enlace se escribe «[[nota\|alias]]»: esa barra no es del nombre.
 inline QString sinBarra(const QString &destino) { return destino.endsWith(QLatin1Char('\\')) ? destino.chopped(1) : destino; }
