@@ -51,6 +51,9 @@ class Teclado:
         self.t[cual] = teclas
         print("teclas", cual, len(teclas), " ".join(teclas)[:700], flush=True)
 
+        # Si no dice sus teclas, van por su sitio: cuatro filas iguales debajo de la barra de sugerencias.
+        self.zonas = [n for n in nodos() if n[0] == self.p] if len(teclas) < 20 else []
+
     def da(self, cual, *nombres):
         for n in nombres:
             if n in self.t[cual]:
@@ -146,7 +149,7 @@ def prueba(nombre, ime):
     if len(k.t["letras"]) < 20:
         ver("se ven las teclas", False)
         foto(nombre + "-2")
-        print([n for n in nodos() if n[0] != P][:40])
+        print(k.zonas)
         return
     k.escribe("\ntres\n\n")
     foto(nombre + "-2")
@@ -160,7 +163,7 @@ def prueba(nombre, ime):
     time.sleep(2)
     ver("al desplazar no sale el teclado", not con_teclado())
     foto(nombre + "-3")
-    toca(900, 1900, 2)
+    toca(1040, 1900, 2)
     ver("al tocar, sí", con_teclado())
     k.escribe("zz")
     foto(nombre + "-4")
@@ -192,6 +195,7 @@ def prueba(nombre, ime):
 adb("install", "-r", "app.apk", falla=True)
 adb("install", "-r", "teclado.apk", falla=True)
 adb("shell", "appops", "set", P, "MANAGE_EXTERNAL_STORAGE", "allow")
+adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
 adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")  # los avisos del propio simulador
 time.sleep(20)
 adb("shell", "am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS")
