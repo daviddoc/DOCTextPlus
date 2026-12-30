@@ -16,8 +16,9 @@ Item {
         Object.assign(cuadro.item, datos)
         cuadro.item.open()
     }
-    // «tras»: la fila de «columnasOrden» detrás de la que va; -1, su sitio.
+    // Va en su sitio, o detrás de la fila «tras» de «columnasOrden» si se elige.
     function entidad(tras: int) { abrir(cEntidad, { tras: modelo.columnasOrden()[tras] && modelo.columnasOrden()[tras].clase === "entidad" ? tras : -1 }) }
+    function entidadDetras(tras: int) { entidad(tras); cuadro.item.detras = true }
     function ponente(col: int, de: string) { abrir(cPonente, { col: col, de: de }) }
     function nombre(d: var) { abrir(cNombre, { d: d }) }
     function fila(d: var) { if (d) abrir(cFila, { d: d }) }
@@ -76,7 +77,7 @@ Item {
         Cuadro {
             id: d1
             property int tras: -1
-            property bool detras: tras >= 0
+            property bool detras: false
             readonly property var cols: poner.modelo.columnasOrden()
             readonly property string leida: poner.modelo.leida(marca())
             property var valores: []

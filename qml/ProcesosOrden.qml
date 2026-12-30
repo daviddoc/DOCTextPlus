@@ -346,7 +346,7 @@ Popup {
         Opcion { visible: menuColumna.suya; text: "Cambiar el nombre…"; atajo: "Intro"; onTriggered: Qt.callLater(orden.poner.nombre, menuColumna.d) }
         Opcion { visible: menuColumna.suya && orden.act; text: "Añadir un ponente…"; onTriggered: Qt.callLater(orden.poner.ponente, menuColumna.d.col, menuColumna.d.nombre) }
         Opcion { visible: (menuColumna.d.ponentes || []).some(p => p.extra); text: "Quitar un ponente…"; onTriggered: Qt.callLater(orden.poner.quitarPonente, menuColumna.d) }
-        Opcion { visible: menuColumna.suya; text: orden.act ? "Añadir otra actividad detrás…" : "Añadir otro centro detrás…"; atajo: "N"; onTriggered: Qt.callLater(orden.poner.entidad, menuColumna.i) }
+        Opcion { visible: menuColumna.suya; text: orden.act ? "Añadir otra actividad detrás…" : "Añadir otro centro detrás…"; onTriggered: Qt.callLater(orden.poner.entidadDetras, menuColumna.i) }
         Opcion { visible: menuColumna.suya; text: "Poner una separación detrás"; onTriggered: orden.contar(orden.modelo.ponerHueco(orden.columnas[menuColumna.i + 1].col)) }
         Opcion { text: menuColumna.suya ? "Quitar de la tabla…" : "Quitar la separación"; atajo: "Supr"; onTriggered: Qt.callLater(orden.poner.quitarColumna, menuColumna.d.col, menuColumna.d.nombre) }
     }
