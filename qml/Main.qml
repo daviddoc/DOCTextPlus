@@ -715,7 +715,7 @@ ApplicationWindow {
             return [
                 { id: "abrir-rapido", nombre: "Abrir una nota", atajo: "Ctrl+O", cuando: hay, hacer: () => ventana.dlg(cRapida).open() },
                 { id: "abrir-archivo", nombre: "Abrir un archivo de fuera de la bóveda", atajo: "Ctrl+Shift+O", hacer: () => ventana.pedirArchivo() },
-                { id: "paleta", nombre: "Paleta de comandos", atajo: "Ctrl+P", hacer: () => ventana.dlg(cPaleta).open() },
+                { id: "paleta", nombre: "Todas las órdenes y los ajustes", atajo: "Ctrl+K", otro: "Ctrl+P", hacer: () => ventana.dlg(cPaleta).open() },
                 { id: "buscar-en-nota", nombre: "Buscar en la nota", atajo: "Ctrl+F", cuando: abierta, hacer: () => ventana.buscarEnNota(false) },
                 { id: "reemplazar-en-nota", nombre: "Buscar y reemplazar en la nota", atajo: "Ctrl+H", cuando: () => ventana.abierta && !ventana.nota.soloLectura, hacer: () => ventana.buscarEnNota(true) },
                 { id: "buscar-siguiente", nombre: "Buscar el siguiente", atajo: "F3", cuando: abierta, hacer: () => ventana.buscarOtro(1) },
@@ -749,6 +749,7 @@ ApplicationWindow {
                 { id: "agenda-categorias", nombre: "Agenda: categorías", cuando: hay, hacer: () => ventana.enAgenda(a => a.abrirCategorias("")) },
                 { id: "procesos", nombre: "Procesos: abrirlos, o cambiar entre procesos y texto", atajo: "Ctrl+Alt+P", cuando: hay, hacer: () => ventana.verProcesos() },
                 { id: "procesos-anadir", nombre: "Procesos: añadir un centro o una actividad", cuando: hay, hacer: () => ventana.enProcesos(p => p.anadir()) },
+                { id: "procesos-ponente", nombre: "Procesos: añadir un ponente a la actividad", cuando: hay, hacer: () => ventana.enProcesos(p => p.ponente(-1)) },
                 { id: "procesos-organizar", nombre: "Procesos: organizar las columnas y los pasos", cuando: hay, hacer: () => ventana.enProcesos(p => p.organizar("col", -1)) },
                 { id: "procesos-reiniciar", nombre: "Procesos: reiniciar el año", cuando: hay, hacer: () => ventana.enProcesos(p => p.reiniciar()) },
                 { id: "procesos-ajustes", nombre: "Procesos: ajustes, bloques plegados y desplegados", cuando: hay, hacer: () => ventana.enProcesos(p => p.ajustes()) },
@@ -777,13 +778,15 @@ ApplicationWindow {
                 f("lista-numerada", "Lista numerada", "numerada"),
                 f("cita", "Cita", "cita"),
                 f("insertar-llamada", "Insertar una llamada (elegir tipo)", "llamada", "Ctrl+Alt+K"),
-                f("insertar-enlace", "Insertar un enlace", "enlace", "Ctrl+K"),
+                f("insertar-enlace", "Insertar un enlace", "enlace", "Alt+K"),
                 f("insertar-wikilink", "Enlazar una nota [[ ]]", "wikilink"),
                 f("insertar-etiqueta", "Insertar una etiqueta (#)", "etiqueta"),
                 f("insertar-arroba", "Insertar una persona o una fecha (@)", "arroba"),
                 f("menu-barra", "Insertar un bloque o un snippet (/)", "barra"),
                 { id: "sugerir", nombre: "Mostrar qué se puede poner aquí", atajo: "Ctrl+Space", cuando: prosa, hacer: () => ay().mirarSugerencias(true) },
-                f("seleccionar-linea", "Seleccionar la línea", "seleccionar-linea"),
+                f("seleccionar-linea", "Seleccionar el párrafo o la línea entera", "seleccionar-linea", "Alt+L"),
+                { id: "seleccionar-arriba", nombre: "Seleccionar hasta el principio del párrafo", atajo: "Ctrl+Shift+Up", cuando: escribiendo, hacer: () => ay().seleccionarParrafo(false) },
+                { id: "seleccionar-abajo", nombre: "Seleccionar hasta el final del párrafo", atajo: "Ctrl+Shift+Down", cuando: escribiendo, hacer: () => ay().seleccionarParrafo(true) },
                 f("duplicar-linea", "Duplicar la línea", "duplicar-linea", "Alt+Shift+Down"),
                 f("borrar-linea", "Borrar la línea", "borrar-linea", "Ctrl+Shift+K"),
                 f("a-mayusculas", "Texto a MAYÚSCULAS", "mayusculas"),
@@ -885,12 +888,59 @@ ApplicationWindow {
                 { id: "anadir-boveda", nombre: "Abrir otra carpeta como bóveda", cuando: hay, hacer: () => ventana.pedirBoveda() },
                 { id: "recargar", nombre: "Volver a mirar los archivos de la bóveda", cuando: hay, hacer: () => b.refrescar() },
                 { id: "ajustes", nombre: "Ajustes", atajo: "Ctrl+,", hacer: () => ventana.dlg(cAjustes).open() },
-                { id: "ajustes-escritura", nombre: "Ajustes de escritura: tablas, listas y títulos", hacer: () => ventana.dlg(cEscritura).open() },
+                { id: "ajustes-escritura", nombre: "Ajustes de escritura: tablas, listas y títulos", hacer: () => ventana.dlg(cAjustes).pedir("Escritura") },
                 { id: "tema", nombre: "Cambiar entre tema claro y oscuro", hacer: () => tema.claro = !tema.claro },
                 { id: "licencias", nombre: "Acerca de DOCText Plus y licencias", hacer: () => ventana.dlg(cLicencias).open() },
                 { id: "atajos", nombre: "Atajos de teclado", hacer: () => ventana.dlg(cAtajos).open() }
-            ]
+            ].map(ventana.conEstado).concat(ventana.losAjustes.filter(a => !a.orden).map(a => ({
+                id: "ajuste-" + a.id, nombre: "Ajuste: " + a.nombre, atajo: "", cuando: a.cuando, estado: () => ventana.comoEsta(a), hacer: () => ventana.usarAjuste(a)
+            })))
         }
+    }
+    // Los ajustes, para su cuadro y para la paleta. Cada uno es de sí o no, salvo que lleve «opciones», «max» o «abrir».
+    // «orden»: ya hay una orden que lo cambia, y en la paleta sale esa.
+    readonly property var losAjustes: {
+        const b = ventana.boveda
+        return [
+            { grupo: "Guardar", id: "automatico", nombre: "Guardado automático", nota: "Si lo quitas, guarda con Ctrl+S. Al cambiar de nota o cerrar con cambios, te preguntará.", valor: () => ventana.sesion.automatico, poner: v => ventana.sesion.automatico = v },
+            { grupo: "Guardar", id: "permitir", nombre: "Permitir guardar en esta bóveda", cuando: () => !b.esEjemplo && !b.suelta, valor: () => b.escribible, poner: v => { if (v) ventana.dlg(cPermiso).open(); else b.permitirEscribir(false) } },
+            { grupo: "Aspecto", id: "claro", orden: "tema", nombre: "Tema claro", valor: () => tema.claro, poner: v => tema.claro = v },
+            { grupo: "Aspecto", id: "letra", orden: "letra-mayor", nombre: "Tamaño de letra de las notas", min: 10, max: 32, normal: tema.letraNormal, valor: () => tema.letra, poner: v => tema.letra = v },
+            { grupo: "Aspecto", id: "partir", orden: "ajuste-linea", nombre: "Partir las líneas largas", valor: () => ventana.ajustar, poner: v => ventana.ponerAjuste(v) },
+            { grupo: "Aspecto", id: "numeros", orden: "numeros-linea", nombre: "Números de línea", valor: () => ventana.numerar, poner: v => ventana.ponerNumeros(v) },
+            { grupo: "Aspecto", id: "adjuntos", orden: "ver-adjuntos", nombre: "Ver los adjuntos en el árbol", valor: () => b.arbol.verAdjuntos, poner: v => ventana.ponerAdjuntos(v) },
+            { grupo: "Aspecto", id: "grafica", nombre: "Dibujar con la tarjeta gráfica", nota: "Gasta más memoria. Vale desde la próxima vez que lo abras.", cuando: () => Qt.platform.os === "linux", valor: () => prefs.valor("con-grafica", false), poner: v => prefs.poner("con-grafica", v) },
+            { grupo: "Escritura", id: "nivel", orden: "nivel-encabezado", nombre: "Nivel de los títulos (H1, H2…)", opciones: ["No", "A la izquierda", "Al final"], valor: () => ["no", "izquierda", "final"].indexOf(escritura.nivel), poner: v => escritura.poner("nivel", ["no", "izquierda", "final"][v]) },
+            { grupo: "Escritura", id: "flechas", orden: "flechas-plegado", nombre: "Flechas para plegar títulos y listas", cuando: () => !ventana.vista || ventana.vista.ayudas.puedePlegar, valor: () => escritura.flechas, poner: v => escritura.poner("flechas", v) },
+            { grupo: "Escritura", id: "listas", nombre: "Numerar solas las listas numeradas", valor: () => escritura.listas, poner: v => escritura.poner("listas", v) },
+            { grupo: "Escritura", id: "guias", orden: "guias-lista", nombre: "Guías verticales en las listas", valor: () => escritura.guias, poner: v => escritura.poner("guias", v) },
+            { grupo: "Escritura", id: "sangria", nombre: "Al pulsar Tab", opciones: ["2 espacios", "4 espacios", "Tabulador"], valor: () => ["2", "4", "tab"].indexOf(escritura.sangria), poner: v => escritura.poner("sangria", ["2", "4", "tab"][v]) },
+            { grupo: "Escritura", id: "pdf", nombre: "Al pegar texto que parece de un PDF", opciones: ["Preguntar", "Limpiarlo", "Nada"], valor: () => ventana.alPegarPdf, poner: v => { ventana.alPegarPdf = v; prefs.poner("pegar-pdf", v) } },
+            { grupo: "Escritura", id: "barra", orden: "barra-botones", nombre: "Barra de botones", nota: "Cuáles salen y cuándo.", abrir: () => ventana.dlg(cBarra).open() },
+            { grupo: "Agenda y procesos", id: "bloques", orden: "procesos-ajustes", nombre: "Bloques de Procesos plegados o desplegados", cuando: () => ventana.vista !== null && b.procesos() !== "", abrir: () => ventana.enProcesos(p => p.ajustes()) },
+            { grupo: "Bóvedas y datos", id: "bovedas", orden: "cambiar-boveda", nombre: "Bóvedas", nota: "Cambiar de una a otra, añadir u olvidar.", abrir: () => ventana.dlg(cBovedas).open() },
+            { grupo: "Bóvedas y datos", id: "datos", orden: "datos-carpeta", nombre: "Snippets, etiquetas y personas", nota: "De qué carpeta se leen.", abrir: () => ventana.dlg(cDatos).open() },
+            { grupo: "Bóvedas y datos", id: "selector", nombre: "Abrir archivos con", opciones: ["Preguntar", "Android", "DOCFiles+"], cuando: () => ventana.externos.android && ventana.externos.hayDocfiles(), valor: () => prefs.valor("selector", 0), poner: v => prefs.poner("selector", v) },
+            { grupo: "Teclado y programa", id: "atajos", orden: "atajos", nombre: "Atajos de teclado", abrir: () => ventana.dlg(cAtajos).open() },
+            { grupo: "Teclado y programa", id: "acerca", orden: "licencias", nombre: "Acerca de DOCText Plus y licencias", abrir: () => ventana.dlg(cLicencias).open() }
+        ]
+    }
+    function comoEsta(a: var): string { return a.abrir ? "" : a.opciones ? a.opciones[a.valor()] : a.max !== undefined ? String(a.valor()) : a.valor() ? "Sí" : "No" }
+    // Desde la paleta: los de sí o no cambian ahí mismo; los demás, en su sitio.
+    function usarAjuste(a: var) {
+        if (a.abrir) {
+            a.abrir()
+        } else if (a.opciones || a.max !== undefined) {
+            dlg(cAjustes).pedir(a.nombre)
+        } else {
+            a.poner(!a.valor())
+            if (a.id !== "permitir")
+                avisar(a.nombre + ": " + comoEsta(a).toLowerCase())
+        }
+    }
+    function conEstado(c: var): var {
+        const a = losAjustes.find(x => x.orden === c.id && !x.abrir)
+        return a ? Object.assign(c, { estado: () => comoEsta(a) }) : c
     }
     QtObject { // lo que se busca en las notas; las opciones valen también para toda la bóveda
         id: loBuscado
@@ -1733,129 +1783,8 @@ ApplicationWindow {
     }
 
     Component {
-        id: cEscritura
-        Dialogo {
-            id: dlgEscritura
-            titulo: "Escritura"
-            Text { text: "Nivel de los títulos (H1, H2…)"; font.pixelSize: 15; color: tema.texto }
-            Segmentos {
-                readonly property var valores: ["no", "izquierda", "final"]
-                width: parent.width
-                opciones: [{ texto: "No" }, { texto: "A la izquierda" }, { texto: "Al final" }]
-                actual: valores.indexOf(escritura.nivel)
-                onElegida: n => escritura.poner("nivel", valores[n])
-            }
-            Text { text: "Al pulsar Tab"; font.pixelSize: 15; color: tema.texto }
-            Segmentos {
-                readonly property var valores: ["2", "4", "tab"]
-                width: parent.width
-                opciones: [{ texto: "2 espacios" }, { texto: "4 espacios" }, { texto: "Tabulador" }]
-                actual: valores.indexOf(escritura.sangria)
-                onElegida: n => escritura.poner("sangria", valores[n])
-            }
-            Text { text: "Al pegar texto que parece de un PDF"; font.pixelSize: 15; color: tema.texto }
-            Segmentos {
-                width: parent.width
-                opciones: [{ texto: "Ofrecer limpiarlo" }, { texto: "Limpiarlo" }, { texto: "Nada" }]
-                actual: ventana.alPegarPdf
-                onElegida: n => { ventana.alPegarPdf = n; prefs.poner("pegar-pdf", n) }
-            }
-            Interruptor { text: "Numerar solas las listas numeradas"; checked: escritura.listas; onToggled: escritura.poner("listas", checked) }
-            Interruptor { text: "Guías verticales en las listas"; checked: escritura.guias; onToggled: escritura.poner("guias", checked) }
-            Interruptor { visible: !ventana.vista || ventana.vista.ayudas.puedePlegar; text: "Flechas para plegar títulos y listas"; checked: escritura.flechas; onToggled: escritura.poner("flechas", checked) }
-            botones: Boton { text: "Cerrar"; relleno: true; onClicked: dlgEscritura.close() }
-        }
-    }
-    Component {
         id: cAjustes
-        Dialogo {
-            id: dlgAjustes
-            property int selectorPorDefecto: 0
-            onAboutToShow: selectorPorDefecto = prefs.valor("selector", 0)
-            titulo: "Ajustes"
-            Interruptor {
-                text: "Guardado automático"
-                checked: ventana.sesion.automatico
-                onToggled: ventana.sesion.automatico = checked
-            }
-            Text {
-                width: parent.width
-                wrapMode: Text.Wrap
-                text: "Si lo quitas, guarda con Ctrl+S. Al cambiar de nota o cerrar con cambios, te preguntará."
-                font.pixelSize: 13
-                color: tema.tenue
-            }
-            Interruptor {
-                visible: !ventana.boveda.esEjemplo && !ventana.boveda.suelta
-                text: "Permitir guardar en esta bóveda"
-                checked: ventana.boveda.escribible
-                onToggled: {
-                    if (checked) {
-                        dlgAjustes.close()
-                        ventana.dlg(cPermiso).open()
-                    } else {
-                        ventana.boveda.permitirEscribir(false)
-                    }
-                    checked = Qt.binding(() => ventana.boveda.escribible)
-                }
-            }
-            Text {
-                visible: elegirSelector.visible
-                text: "Abrir archivos con"
-                font.pixelSize: 14
-                color: tema.texto
-            }
-            Segmentos {
-                id: elegirSelector
-                width: parent.width
-                visible: ventana.externos.android && ventana.externos.hayDocfiles()
-                opciones: [{ texto: "Preguntar" }, { texto: "Android" }, { texto: "DOCFiles+" }]
-                actual: dlgAjustes.selectorPorDefecto
-                onElegida: n => { dlgAjustes.selectorPorDefecto = n; prefs.poner("selector", n) }
-            }
-            Row {
-                spacing: 6
-                Text { anchors.verticalCenter: parent.verticalCenter; text: "Tamaño de letra de las notas"; font.pixelSize: 15; color: tema.texto }
-                Item { width: 6; height: 1 }
-                Boton { text: "−"; enabled: tema.letra > 10; onClicked: --tema.letra }
-                Text { anchors.verticalCenter: parent.verticalCenter; width: 26; horizontalAlignment: Text.AlignHCenter; text: tema.letra; font.pixelSize: 15; font.bold: true; color: tema.texto }
-                Boton { text: "+"; enabled: tema.letra < 32; onClicked: ++tema.letra }
-                Boton { text: "Normal"; visible: tema.letra !== tema.letraNormal; onClicked: tema.letra = tema.letraNormal }
-            }
-            Interruptor {
-                text: "Partir las líneas largas"
-                checked: ventana.ajustar
-                onToggled: ventana.ponerAjuste(checked)
-            }
-            Interruptor {
-                text: "Números de línea"
-                checked: ventana.numerar
-                onToggled: ventana.ponerNumeros(checked)
-            }
-            Interruptor {
-                text: "Ver los adjuntos en el árbol"
-                checked: ventana.boveda.arbol.verAdjuntos
-                onToggled: ventana.ponerAdjuntos(checked)
-            }
-            Interruptor {
-                visible: Qt.platform.os === "linux"
-                text: "Dibujar con la tarjeta gráfica (gasta más memoria; al volver a abrir)"
-                checked: prefs.valor("con-grafica", false)
-                onToggled: prefs.poner("con-grafica", checked)
-            }
-            Interruptor {
-                text: "Tema claro"
-                checked: tema.claro
-                onToggled: tema.claro = checked
-            }
-            Boton { text: "Bóvedas…"; onClicked: { dlgAjustes.close(); ventana.dlg(cBovedas).open() } }
-            Boton { visible: ventana.vista !== null && ventana.boveda.procesos() !== ""; text: "Procesos: bloques plegados…"; onClicked: { dlgAjustes.close(); ventana.enProcesos(p => p.ajustes()) } }
-            Boton { text: "Escritura: tablas, listas y títulos…"; onClicked: { dlgAjustes.close(); ventana.dlg(cEscritura).open() } }
-            Boton { text: "Barra de botones…"; onClicked: { dlgAjustes.close(); ventana.dlg(cBarra).open() } }
-            Boton { text: "Snippets, etiquetas y personas…"; onClicked: { dlgAjustes.close(); ventana.dlg(cDatos).open() } }
-            Boton { text: "Atajos de teclado…"; onClicked: { dlgAjustes.close(); ventana.dlg(cAtajos).open() } }
-            botones: Boton { text: "Cerrar"; relleno: true; onClicked: dlgAjustes.close() }
-        }
+        Ajustes { boveda: ventana.boveda; lista: ventana.losAjustes }
     }
 
     Component {

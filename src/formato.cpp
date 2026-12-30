@@ -85,7 +85,10 @@ void Ayudas::moverCursor(int paso)
 
 void Ayudas::envolver(const QString &marca)
 {
-    const int a = desdeSel(), b = hastaSel(), n = int(marca.size());
+    const int a = desdeSel(), n = int(marca.size());
+    int b = hastaSel();
+    if (b > a && m_doc->characterAt(b - 1) == QChar::ParagraphSeparator)
+        --b; // la marca, antes del salto de línea
     const auto hay = [&](int p) {
         for (int i = 0; i < n; ++i)
             if (p + i < 0 || p + i >= m_doc->characterCount() || m_doc->characterAt(p + i) != marca[i])
@@ -138,7 +141,10 @@ bool Ayudas::formato(const QString &orden)
         return true;
     }
     const auto es = [&](const char *s) { return orden == QLatin1String(s); };
-    const int a = desdeSel(), b = hastaSel();
+    const int a = desdeSel();
+    int b = hastaSel();
+    if ((es("enlace") || es("wikilink")) && b > a && m_doc->characterAt(b - 1) == QChar::ParagraphSeparator)
+        --b; // el párrafo entero lleva el salto del final, que no es parte del enlace
     const QTextBlock la = m_doc->findBlock(a);
     int primera = la.blockNumber(), ultima = m_doc->findBlock(b).blockNumber();
     if (ultima > primera && inicio(ultima) == b)

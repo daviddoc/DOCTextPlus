@@ -175,6 +175,21 @@ void Ayudas::elegir(int ancla, int cursor)
         QMetaObject::invokeMethod(m_editor, "select", Q_ARG(int, ancla), Q_ARG(int, cursor));
 }
 
+// Como en los procesadores de texto: hasta el principio o el final del párrafo y, si ya se está ahí, el siguiente.
+void Ayudas::seleccionarParrafo(bool abajo)
+{
+    if (!m_doc || !m_editor)
+        return;
+    soltarTeclado();
+    unCursor();
+    const int donde = cursor(), a = desdeSel(), b = hastaSel(), ancla = a == b ? donde : donde == a ? b : a;
+    const QTextBlock bl = m_doc->findBlock(donde);
+    const int limite = abajo ? bl.position() + bl.length() - 1 : bl.position();
+    const QTextBlock otro = abajo ? bl.next() : bl.previous();
+    const int hasta = donde != limite || !otro.isValid() ? limite : abajo ? otro.position() + otro.length() - 1 : otro.position();
+    elegir(ancla, hasta);
+}
+
 void Ayudas::cambiar(int desde, int hasta, const QString &nuevo, bool junto)
 {
     QTextDocument *d = principal();

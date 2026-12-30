@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// Paleta de comandos: escribir lo que se quiere hacer y pulsar Intro.
+// Todas las órdenes y los ajustes: escribir lo que se quiere hacer y pulsar Intro.
 Popup {
     id: paleta
 
@@ -49,7 +49,7 @@ Popup {
             id: campo
             busca: true
             width: parent.width
-            placeholderText: "Qué quieres hacer…"
+            placeholderText: "Qué quieres hacer o ajustar…"
             onDisplayTextChanged: paleta.filtrar()
             resultados: lista
         }
@@ -65,7 +65,8 @@ Popup {
                 required property int index
                 required property var modelData
                 Accessible.role: Accessible.ListItem
-                Accessible.name: modelData.nombre
+                Accessible.name: modelData.nombre + (estado !== "" ? ", " + estado : "")
+                readonly property string estado: modelData.estado ? modelData.estado() : ""
                 Accessible.onPressAction: paleta.hacer(modelData)
                 width: ListView.view.width
                 height: tema.tactil ? 44 : 34
@@ -78,12 +79,13 @@ Popup {
                     color: tema.borde
                 }
                 Text {
-                    anchors { left: parent.left; leftMargin: 12; right: tecla.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    anchors { left: parent.left; leftMargin: 12; right: ahora.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                     text: fila.modelData.nombre
                     elide: Text.ElideRight
                     font.pixelSize: 14
                     color: tema.texto
                 }
+                Text { id: ahora; anchors { right: tecla.left; rightMargin: tecla.text === "" ? 0 : 12; verticalCenter: parent.verticalCenter } text: fila.estado; font.pixelSize: 13; font.bold: true; color: fila.estado === "No" ? tema.tenue : tema.acento }
                 Text {
                     id: tecla
                     anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }

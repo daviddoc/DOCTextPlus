@@ -72,6 +72,16 @@ FocusScope {
     function mostrarColumna(c: int) { if (enTabla) aLaVista(-1, c); else entidad = modelo.duena(c) }
     function conOrden(hacer: var) { soltarOrden.stop(); cargaOrden.active = true; hacer(cargaOrden.item) }
     function organizar(que: string, n: int) { conOrden(o => o.orden.abrir(que, n)) }
+    // De la actividad «c», o de la que se está viendo.
+    function ponente(c: int) {
+        const suya = c >= 0 ? c : entidad >= 0 ? entidad : col >= 0 && conTeclas ? modelo.duena(col) : -1
+        if (modelo.hoja !== "act")
+            contar({ ok: false, mensaje: "Los ponentes son de las actividades: pasa a esa pestaña." })
+        else if (suya < 0)
+            contar({ ok: false, mensaje: "Abre antes la actividad a la que quieres añadirlo." })
+        else
+            conOrden(o => o.poner.ponente(suya, modelo.ficha(suya).nombre))
+    }
     function anadir() { conOrden(o => o.poner.entidad(-1)) }
     function reiniciar() { conOrden(o => o.poner.reiniciar()) }
     function llevarAAgenda(f: int, c: int) {
@@ -376,7 +386,8 @@ FocusScope {
                             Text { width: parent.width; visible: text !== ""; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WrapAnywhere; maximumLineCount: 2; lineHeight: 0.9; text: (raiz.modelo.subtitulos[letrero.index] || "").replace("·", "\n"); textFormat: Text.PlainText; font.pixelSize: 11; color: raiz.deProyecto }
                         }
                         onClicked: if (raiz.entidad === raiz.modelo.duena(index)) raiz.entidad = -1; else raiz.abrir(index)
-                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: raiz.organizar("col", raiz.modelo.duena(letrero.index)) }
+                        onPressAndHold: menuEntidad.abrir(raiz.modelo.duena(index))
+                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: menuEntidad.abrir(raiz.modelo.duena(letrero.index)) }
                     }
                 }
             }
@@ -538,6 +549,27 @@ FocusScope {
                 }
             }
         }
+        Item { // las separaciones entre grupos: una franja de arriba abajo
+            x: raiz.nombres
+            width: parent.width - x
+            height: Math.min(parent.height, letreros.height + lista.contentHeight - 80 - Math.max(0, lista.contentY))
+            clip: true
+            z: 3
+            Repeater {
+                model: raiz.enTabla ? raiz.modelo.columnas.length : 0
+                Rectangle {
+                    required property int index
+                    objectName: "separacion"
+                    visible: raiz.modelo.columnas[index] === "g"
+                    x: medida.xDe(index) + 8 - lista.contentX
+                    y: 4
+                    width: 8
+                    height: parent.height - 4
+                    radius: 4
+                    color: Qt.tint(tema.borde, Qt.rgba(tema.acento.r, tema.acento.g, tema.acento.b, 0.45))
+                }
+            }
+        }
         Rectangle { // con varias elegidas
             visible: raiz.cuantas > 0
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 18 }
@@ -605,6 +637,8 @@ FocusScope {
                         Tramos { anchors { left: parent.left; leftMargin: 14; right: parent.right; rightMargin: 14; bottom: parent.bottom; bottomMargin: 12 } tramos: uno.modelData.tramos }
                     }
                     onClicked: raiz.abrir(uno.modelData.col)
+                    onPressAndHold: menuEntidad.abrir(uno.modelData.col)
+                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: menuEntidad.abrir(uno.modelData.col) }
                 }
             }
         }
@@ -683,6 +717,7 @@ FocusScope {
                     }
                 }
                 Tramos { width: parent.width; tramos: ficha.d.tramos || [] }
+                Boton { visible: raiz.modelo.hoja === "act"; objectName: "masPonente"; text: "Añadir un ponente"; icono: "list-add"; onClicked: raiz.ponente(raiz.entidad) }
                 Item { width: 1; height: 2 }
                 Repeater {
                     model: (ficha.d.bloques || []).length
@@ -803,6 +838,25 @@ FocusScope {
         Opcion { text: "Elegir varias"; visible: raiz.enTabla && menu.c.clase === "casilla"; onTriggered: { const f = menu.fila, c = menu.col; Qt.callLater(() => raiz.alternarElegida(f, c)) } }
         Opcion { text: "Llevar a la agenda…"; visible: menu.c.clase !== "dato"; onTriggered: Qt.callLater(raiz.llevarAAgenda, menu.fila, menu.col) }
         Opcion { text: "Ver en el texto"; onTriggered: Qt.callLater(raiz.textoPedido, raiz.modelo.lineaDe(menu.fila)) }
+    }
+    Menus { // el de un centro o una actividad, desde su nombre
+        id: menuEntidad
+        property var d: ({ col: -1, nombre: "", ponentes: [] })
+        property var sigue: null // lo que va detrás
+        function abrir(c: int) {
+            const l = raiz.modelo.columnasOrden(), i = l.findIndex(x => x.col === c)
+            d = l[i] || { col: c, nombre: "", ponentes: [] }
+            sigue = l[i + 1] || null
+            popup()
+        }
+        onClosed: if (!tema.tactil) raiz.enfocar()
+        Opcion { text: "Abrir su ficha"; onTriggered: Qt.callLater(raiz.abrir, menuEntidad.d.col) }
+        Opcion { visible: raiz.modelo.hoja === "act"; text: "Añadir un ponente…"; onTriggered: Qt.callLater(raiz.ponente, menuEntidad.d.col) }
+        Opcion { visible: menuEntidad.d.ponentes.some(p => p.extra); text: "Quitar un ponente…"; onTriggered: { const d = menuEntidad.d; Qt.callLater(() => raiz.conOrden(o => o.poner.quitarPonente(d))) } }
+        Opcion { visible: menuEntidad.sigue !== null && menuEntidad.sigue.clase === "entidad"; text: "Poner separación detrás"; onTriggered: raiz.contar(raiz.modelo.ponerHueco(menuEntidad.sigue.col)) }
+        Opcion { visible: menuEntidad.sigue !== null && menuEntidad.sigue.clase === "hueco" && !menuEntidad.sigue.fijo; text: "Quitar separación"; onTriggered: raiz.contar(raiz.modelo.quitarColumna(menuEntidad.sigue.col)) }
+        Opcion { text: "Cambiar el nombre…"; onTriggered: { const d = menuEntidad.d; Qt.callLater(() => raiz.conOrden(o => o.poner.nombre(d))) } }
+        Opcion { text: "Organizar…"; onTriggered: Qt.callLater(raiz.organizar, "col", menuEntidad.d.col) }
     }
     Menus {
         id: menuMas

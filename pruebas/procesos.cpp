@@ -142,6 +142,41 @@ int main(int n, char **a)
     VER(r.texto.contains(QStringLiteral("|   480,00 |   300,00 |")) && !ponerTexto(d, 0, 10, 0, QStringLiteral("123456789")).error.isEmpty());
     Horas h;
     VER(leerHoras(QStringLiteral("2,5h 60€"), &h) && importeDe(h) == QLatin1String("150,00") && escribirHoras(h, 8) == QStringLiteral("2,5h 60€") && escribirHoras({12.5, 60}, 8) == QStringLiteral("12,5 60€"));
+    { // Los gastos: la suma, mientras nadie los escriba a mano.
+        const QString G = QString(X) + QStringLiteral(
+            "| DESP▒▒▒▒ | DESP▒▒▒▒ | DESP▒▒▒▒ | ░░░ | DESP▒▒▒▒ | Importe desplazamientos |\n"
+            "| €_REFORA | €_REFORA | €_REFORA | ░░░ | €_REFORA | Gastos en REFORACEN |\n");
+        QString s = G, aviso;
+        const auto pon = [&](int f, int c, const QString &v) {
+            const Documento a = leer(s);
+            aviso.clear();
+            s = conGastos(a, 0, v == QLatin1String("n") ? ponerEstado(a, 0, f, c, NoAplica) : v == QLatin1String("p") ? ponerEstado(a, 0, f, c, Pendiente) : ponerTexto(a, 0, f, c, v), &aviso).texto;
+        };
+        const auto gasto = [&](int c) { return leer(s).tablas[0].filas[12].celdas[c].trimmed(); };
+        const QString pide = QStringLiteral("€_REFORA"), nada = QStringLiteral("▒▒▒▒▒▒▒▒");
+        VER(filaDeGastos(leer(s).tablas[0]) == 12 && filaDeGastos(t) == -1);
+        pon(10, 0, QStringLiteral("300,00"));
+        VER(gasto(0) == pide); // falta el desplazamiento
+        pon(11, 0, QStringLiteral("5,72"));
+        VER(gasto(0) == QLatin1String("305,72") && gasto(1) == pide && gasto(2) == pide);
+        pon(11, 0, QStringLiteral("n"));
+        VER(gasto(0) == QLatin1String("300,00"));
+        pon(10, 0, QStringLiteral("8h 60€")); // otra vez previsto
+        VER(gasto(0) == pide);
+        pon(10, 0, QStringLiteral("n"));
+        VER(gasto(0) == nada);
+        pon(10, 0, QStringLiteral("245,00"));
+        VER(gasto(0) == QLatin1String("245,00"));
+        pon(12, 0, QStringLiteral("180,00")); // a mano
+        VER(gasto(0) == QLatin1String("180,00"));
+        pon(11, 0, QStringLiteral("65,00"));
+        VER(gasto(0) == QLatin1String("180,00") && aviso.contains(QLatin1String("310,00")) && sumaDeGastos(leer(s).tablas[0], 0) == QLatin1String("310,00"));
+        pon(12, 0, QStringLiteral("310,00")); // y vuelve a la suma
+        pon(11, 0, QStringLiteral("70,00"));
+        VER(gasto(0) == QLatin1String("315,00") && aviso.isEmpty());
+        pon(11, 1, QStringLiteral("10,00")); // el otro ponente, lo suyo
+        VER(gasto(1) == QLatin1String("310,00") && gasto(0) == QLatin1String("315,00"));
+    }
     int tt = 0, cc = 0;
     VER(hallarEtiqueta(d, QStringLiteral("#-olmo·sem·huerto"), &tt, &cc) && cc == 2 && !hallarEtiqueta(d, QStringLiteral("#-OLMO------"), &tt, &cc));
     sal << total << " comprobaciones, " << malas << " fallos\n";

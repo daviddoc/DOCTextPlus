@@ -112,6 +112,20 @@ Popup {
             inputMethodHints: panel.horas || panel.dinero ? Qt.ImhFormattedNumbersOnly : Qt.ImhNone
             onAccepted: panel.guardar()
         }
+        Item { // los gastos: la suma, para ponerla o volver a ella
+            visible: !!panel.c.gastos
+            width: parent.width
+            height: laSuma.implicitHeight
+            readonly property string suma: panel.c.suma || ""
+            Text {
+                anchors { left: parent.left; right: laSuma.visible ? laSuma.left : parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                wrapMode: Text.Wrap
+                font.pixelSize: 14
+                color: tema.tenue
+                text: parent.suma === "" ? "Se rellena sola cuando estén las enseñanzas y el desplazamiento." : parent.suma === "no" ? "Ni enseñanzas ni desplazamiento: no aplica." : parent.suma === (panel.c.texto || "") ? "Es la suma de enseñanzas y desplazamiento." : "Enseñanzas y desplazamiento suman " + parent.suma + " €."
+            }
+            Boton { id: laSuma; objectName: "usarSuma"; anchors.right: parent.right; visible: parent.suma !== "" && parent.suma !== "no" && parent.suma !== (panel.c.texto || ""); text: "Poner la suma"; onClicked: panel.poner(parent.suma) }
+        }
         Text { visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; text: panel.error; font.pixelSize: 14; color: tema.negativo }
         Item {
             width: parent.width

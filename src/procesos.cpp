@@ -356,6 +356,83 @@ Resultado ponerEstado(const Documento &d, int tabla, int fila, int col, Estado a
     return poner(d, tabla, fila, col, deEstado(t.filas[fila], t.cols[col].ancho, a));
 }
 
+// ---------- Gastos ----------
+
+static int filaDeTipo(const Tabla &t, Tipo cual)
+{
+    for (int i = 0; i < t.filas.size(); ++i)
+        if (t.filas[i].clase == Paso && t.tipo(i) == cual)
+            return i;
+    return -1;
+}
+int filaDeGastos(const Tabla &t)
+{
+    if (!t.actividades || filaDeTipo(t, Ensenanza) < 0 || filaDeTipo(t, Desplazamiento) < 0)
+        return -1;
+    for (int i = 0; i < t.filas.size(); ++i)
+        if (t.filas[i].clase == Paso && t.filas[i].codigo.startsWith(QStringLiteral("€_REFO"), Qt::CaseInsensitive))
+            return i;
+    return -1;
+}
+static bool euros(const QString &celda, double *n)
+{
+    bool ok = false;
+    *n = QString(celda).remove(u'€').trimmed().replace(u',', u'.').toDouble(&ok);
+    return ok;
+}
+QString sumaDeGastos(const Tabla &t, int col)
+{
+    double suma = 0;
+    int nada = 0;
+    for (const Tipo cual : {Ensenanza, Desplazamiento}) {
+        const int f = filaDeTipo(t, cual);
+        const Estado e = f < 0 ? Nada : t.estado(f, col);
+        double n = 0;
+        if (e == NoAplica)
+            ++nada;
+        else if (e != ConValor || !euros(t.filas[f].celdas[col], &n))
+            return {};
+        suma += n;
+    }
+    return nada == 2 ? QStringLiteral("no") : QString::number(suma, 'f', 2).replace(u'.', u',');
+}
+Resultado conGastos(const Documento &antes, int tabla, const Resultado &r, QString *aviso)
+{
+    if (!r.error.isEmpty())
+        return r;
+    const Tabla &a = antes.tablas[tabla];
+    const int f = filaDeGastos(a);
+    if (f < 0)
+        return r;
+    Documento d = leer(r.texto);
+    if (d.tablas.size() <= tabla || d.tablas[tabla].filas.size() != a.filas.size() || d.tablas[tabla].cols.size() != a.cols.size())
+        return r;
+    Resultado hecho = r;
+    for (int col = 0; col < a.leyenda; ++col) {
+        const Tabla &t = d.tablas[tabla];
+        if (a.cols[col].clase != Suya || col >= a.filas[f].celdas.size() || a.filas[f].celdas[col] != t.filas[f].celdas.value(col))
+            continue; // los gastos los acaba de cambiar la persona
+        const QString era = sumaDeGastos(a, col), es = sumaDeGastos(t, col);
+        if (era == es)
+            continue;
+        const Estado e = a.estado(f, col);
+        double habia = 0, sumaba = 0;
+        const bool sola = e == Pendiente || (e == NoAplica && era == QLatin1String("no"))
+            || (e == ConValor && euros(a.filas[f].celdas[col], &habia) && euros(era, &sumaba) && qAbs(habia - sumaba) < 0.005);
+        if (!sola) {
+            if (aviso && e == ConValor && !es.isEmpty() && es != QLatin1String("no"))
+                *aviso = QStringLiteral("Los gastos están puestos a mano (%1): no los cambio. La suma son %2.").arg(a.filas[f].celdas[col].trimmed(), es);
+            continue;
+        }
+        const Resultado x = es.isEmpty() || es == QLatin1String("no") ? ponerEstado(d, tabla, f, col, es.isEmpty() ? Pendiente : NoAplica) : ponerTexto(d, tabla, f, col, es);
+        if (!x.error.isEmpty())
+            continue; // no cabe: lo dirá al ponerlo a mano
+        hecho = x;
+        d = leer(x.texto);
+    }
+    return hecho;
+}
+
 // ---------- Etiquetas ----------
 
 bool leerEtiqueta(const QString &s, Etiqueta *e)

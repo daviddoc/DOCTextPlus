@@ -178,7 +178,7 @@ class FilaDeCasillas : public QQuickPaintedItem
     Q_PROPERTY(bool oscuro MEMBER m_oscuro NOTIFY cambio)
 
 public:
-    static constexpr double Separacion = 14;
+    static constexpr double Separacion = 24;
     explicit FilaDeCasillas(QQuickItem *padre = nullptr);
     void paint(QPainter *p) override;
     Q_INVOKABLE int columnaEn(qreal x) const; // -1 si no hay

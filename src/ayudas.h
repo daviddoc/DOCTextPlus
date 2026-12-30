@@ -89,6 +89,7 @@ public:
     Q_INVOKABLE bool formato(const QString &orden);
     Q_INVOKABLE void insertar(const QString &texto, int atras = 0); // en lugar de la selección
     Q_INVOKABLE void deshacer(bool rehacer = false);
+    Q_INVOKABLE void seleccionarParrafo(bool abajo); // desde el cursor hasta un extremo
     Q_INVOKABLE void moverCursor(int paso);
     bool tocando() const { return m_tocando; }
     bool sugiriendo() const { return m_sugiriendo; }

@@ -2265,6 +2265,31 @@ int main(int argc, char *argv[])
         std::printf("leer: %lld ms; volver a mirar el texto, %lld ms; %d trozos\n", pasar, r.elapsed(), m->cuantas());
         s.sesion.grupo()->ponerModo(0);
     }
+    { // Seleccionar hasta el principio o el final del párrafo, y seguir con los de al lado.
+        s.nota("uno dos\n\ntres cuatro\ncinco");
+        s.tras("tres");
+        s.ay()->seleccionarParrafo(true);
+        VER(s.elegido() == " cuatro");
+        s.ay()->seleccionarParrafo(true);
+        VER(s.elegido() == " cuatro\ncinco");
+        s.ay()->seleccionarParrafo(true); // ya no hay más
+        VER(s.elegido() == " cuatro\ncinco");
+        s.tras("tres");
+        s.ay()->seleccionarParrafo(false);
+        VER(s.elegido() == "tres");
+        s.ay()->seleccionarParrafo(true); // de vuelta: hacia el otro lado
+        VER(s.elegido() == " cuatro");
+        VER(s.texto() == "uno dos\n\ntres cuatro\ncinco");
+        // El párrafo entero, con su salto: las marcas se quedan dentro de él.
+        for (const auto &[orden, queda] : {std::pair{"enlace", "[tres cuatro]()"}, {"negrita", "**tres cuatro**"}, {"wikilink", "[[tres cuatro]]"}}) {
+            s.nota("uno dos\n\ntres cuatro\ncinco");
+            s.tras("tres");
+            s.ay()->formato("seleccionar-linea");
+            VER(s.elegido() == "tres cuatro\n");
+            s.ay()->formato(orden);
+            VER(s.texto() == QStringLiteral("uno dos\n\n%1\ncinco").arg(queda));
+        }
+    }
     enLaAgenda(s, false);
     enLosProcesos(s, false);
     std::printf("Qt %s: %d comprobaciones, %d fallos\n", qVersion(), hechas, fallos);

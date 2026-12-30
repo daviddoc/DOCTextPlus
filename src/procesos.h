@@ -100,6 +100,13 @@ Resultado moverFila(const Documento &d, int tabla, int fila, int antes);
 Resultado editarFila(const Documento &d, int tabla, int fila, const QString &codigo, const QString &desc); // en un proceso, «desc» es su nombre
 Resultado vaciar(const Documento &d, int tabla, const QList<int> &filas); // lo hecho vuelve a estar pendiente
 
+// «Gastos en REFORACEN» es lo que se paga por las enseñanzas más los desplazamientos.
+int filaDeGastos(const Tabla &t);                         // -1 si la tabla no la lleva
+// La suma, «305,72»; «no» si ninguna de las dos cosas aplica; vacía mientras falte alguna.
+QString sumaDeGastos(const Tabla &t, int col);
+// Tras un cambio en lo que se suma: pone al día los gastos, salvo que se escribieran a mano («aviso» lo dice).
+Resultado conGastos(const Documento &antes, int tabla, const Resultado &r, QString *aviso = nullptr);
+
 struct Horas { double horas = 0; int tarifa = 0; };
 bool leerHoras(const QString &texto, Horas *h); // «8h 60€»
 QString importeDe(const Horas &h);              // «480,00»

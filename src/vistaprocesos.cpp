@@ -562,7 +562,8 @@ QVariantMap VistaProcesos::celda(int fila, int col) const
         leerHoras(x.codigo, &h);
     return {{QStringLiteral("nombre"), !x.desc.isEmpty() ? x.desc : x.clase == Dato ? nombresDeDatos().value(x.codigo.toUpper(), legible(x.codigo)) : x.codigo}, {QStringLiteral("de"), e ? t->nombre(*e) + (e->col != col || !t->ponente(col).isEmpty() ? QStringLiteral(" · ") + t->ponente(col) : QString()) : QString()},
             {QStringLiteral("clase"), x.clase == Dato ? QStringLiteral("dato") : QString::fromLatin1(clases[t->tipo(fila)])}, {QStringLiteral("estado"), QString(letra(*t, fila, col))}, {QStringLiteral("texto"), valorDe(*t, fila, col)},
-            {QStringLiteral("ancho"), t->cols[col].ancho}, {QStringLiteral("horas"), h.horas > 0 ? QString::number(h.horas).replace(u'.', u',') : QString()}, {QStringLiteral("tarifa"), h.tarifa ? h.tarifa : 60}};
+            {QStringLiteral("ancho"), t->cols[col].ancho}, {QStringLiteral("horas"), h.horas > 0 ? QString::number(h.horas).replace(u'.', u',') : QString()}, {QStringLiteral("tarifa"), h.tarifa ? h.tarifa : 60},
+            {QStringLiteral("suma"), fila == filaDeGastos(*t) ? sumaDeGastos(*t, col) : QString()}, {QStringLiteral("gastos"), fila == filaDeGastos(*t)}};
 }
 QVariantMap VistaProcesos::calcular(const QString &horas, int tarifa, int ancho) const
 {
@@ -679,7 +680,7 @@ QVariantMap VistaProcesos::marcar(const QVariantList &cuales, const QString &est
         cambian += t->estado(c.fila, c.col) != a;
     }
     const QString que = a == Hecho ? tr("hecha(s)") : a == NoAplica ? tr("no aplica") : tr("vacía(s)");
-    return aplicar(procesos::marcar(m_doc, m_tabla, l), cambian == 1 ? tr("1 casilla: %1").arg(QString(que).remove(QLatin1String("(s)"))) : tr("%1 casillas: %2").arg(cambian).arg(QString(que).remove(u'(').remove(u')')));
+    return aplicar(conGastos(m_doc, m_tabla, procesos::marcar(m_doc, m_tabla, l)), cambian == 1 ? tr("1 casilla: %1").arg(QString(que).remove(QLatin1String("(s)"))) : tr("%1 casillas: %2").arg(cambian).arg(QString(que).remove(u'(').remove(u')')));
 }
 QVariantMap VistaProcesos::marcarUna(int fila, int col, const QString &estado)
 {
@@ -689,13 +690,17 @@ QVariantMap VistaProcesos::marcarUna(int fila, int col, const QString &estado)
     if (fila < 0 || fila >= t->filas.size())
         return respuesta(false, {});
     const Estado a = !estado.isEmpty() ? deLetra(estado) : elQueSigue(t->estado(fila, col));
-    return aplicar(ponerEstado(m_doc, m_tabla, fila, col, a), {}); // se ve en su sitio: sin aviso
+    QString aviso;
+    const auto r = conGastos(m_doc, m_tabla, ponerEstado(m_doc, m_tabla, fila, col, a), &aviso);
+    return aplicar(r, aviso); // se ve en su sitio: sin decir nada más
 }
 QVariantMap VistaProcesos::ponerValor(int fila, int col, const QString &texto)
 {
     if (const QString e = impedimento(); !e.isEmpty())
         return respuesta(false, e);
-    return aplicar(ponerTexto(m_doc, m_tabla, fila, col, texto), tr("Guardado"));
+    QString aviso;
+    const auto r = conGastos(m_doc, m_tabla, ponerTexto(m_doc, m_tabla, fila, col, texto), &aviso);
+    return aplicar(r, aviso.isEmpty() ? tr("Guardado") : aviso);
 }
 void VistaProcesos::deshacer()
 {

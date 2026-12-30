@@ -25,7 +25,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 ## Usar
 
 - `./doctextplus [carpeta]`, o elegir la carpeta al abrir. Recuerda la última.
-- **Ctrl+P**: todas las órdenes. Los atajos se cambian en Ajustes; de entrada son los de DOCText.
+- **Ctrl+K** (o Ctrl+P): todas las órdenes y los ajustes. Los atajos se cambian en Ajustes; de entrada son los de DOCText.
 - **Ctrl+O**: abrir una nota escribiendo unas letras; con Ctrl+Intro, en otra pestaña. Con `nota#título`, va a ese título.
   Con una barra al final (`actas/`) busca solo carpetas, e Intro la abre en el árbol.
 - **Ctrl+S**: guardar. **Ctrl+N**: nota nueva. **F2**: renombrar o mover.
