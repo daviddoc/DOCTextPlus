@@ -1232,7 +1232,9 @@ int main(int argc, char *argv[])
         { // Otro equipo de la red («//equipo/…»): solo si se toca el enlace, no al dibujar la nota.
             const QString red = "/" + t.filePath("Uno/datos.csv");
             VER(s.boveda.leyente().adjunto(red, "raiz.md").isEmpty() && s.boveda.leyente().adjunto(t.filePath("Uno/datos.csv"), "raiz.md") == t.filePath("Uno/datos.csv"));
+#ifndef Q_OS_WIN // allí «/C:/…» no es una ruta
             VER(!s.boveda.destinoDe(red, "raiz.md").isEmpty());
+#endif
         }
         { // Las versiones viejas de los archivos de fuera también se quitan.
             Historial h(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation), "externas");
