@@ -4,9 +4,9 @@
 #include "externos.h"
 #include "historial.h"
 #include "lista.h"
+#include "vigia.h"
 
 #include <QElapsedTimer>
-#include <QFileSystemWatcher>
 #include <QObject>
 #include <QPointer>
 #include <QTextDocument>
@@ -27,7 +27,7 @@ struct Entorno {
     QHash<QString, QString> enMemoria;
     QHash<QString, Contenido> traidas; // de otra app: ya leídas, para abrirlas sin volver a pedirlas
     std::function<void(const QString &)> quedo; // no se ha podido guardar y su pestaña ya no está
-    QFileSystemWatcher vigia; // uno para todas: el sistema limita cuántos puede haber
+    Vigia vigia; // uno para todas: el sistema limita cuántos puede haber
 };
 
 // Cambia ese trozo tocando solo lo que es distinto, línea a línea si hay las mismas; «junto»: se deshace a la vez que lo último.
@@ -111,6 +111,7 @@ public:
     // Deja los cambios en una copia de recuperación para decidir otro día.
     Q_INVOKABLE bool aparcar();
     Q_INVOKABLE void comprobarDisco();
+    void volver(); // la unidad de red responde otra vez, o toca reintentar lo que no se pudo guardar
     void alSalir(); // se pasa a otra app, y puede que no se vuelva
 
     Q_INVOKABLE void prepararConflicto();
@@ -133,6 +134,7 @@ signals:
 private:
     QString archivo() const { return externa() ? m_ruta : m_entorno->raiz + QLatin1Char('/') + m_ruta; }
     bool enMemoria() const { return m_entorno->memoria && !externa(); }
+    bool puedeEscribirse() const;
     bool hayCarpeta() const; // la bóveda, o la carpeta del archivo, sigue ahí
     void tocada();
     void contar();
@@ -169,6 +171,8 @@ private:
     bool m_soloLectura = true, m_sinGuardar = false, m_conflicto = false, m_borrada = false;
     bool m_cargando = false, m_recuperada = false, m_aparcada = false;
     Formato m_formato;
+    QByteArray m_enviada; // la de lo último que se intentó escribir: si aparece en el disco, es nuestro
+    bool m_sinLeer = false; // al abrirla, la unidad de red no contestaba
     QByteArray m_huella; // la del disco la última vez que lo leímos o escribimos
     QTimer m_espera, m_mirar, m_contar;
     QElapsedTimer m_desde; // cuánto lleva escribiendo sin guardar

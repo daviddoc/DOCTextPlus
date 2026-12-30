@@ -10,8 +10,9 @@
 #include "sesion.h"
 #include "sugerir.h"
 
+#include "vigia.h"
+
 #include <QElapsedTimer>
-#include <QFileSystemWatcher>
 #include <QObject>
 #include <QTimer>
 #include <QUrl>
@@ -29,6 +30,7 @@ class Boveda : public QObject
     Q_PROPERTY(QString ruta READ ruta NOTIFY cambioEstado)
     Q_PROPERTY(QString resumen READ resumen NOTIFY cambioEstado)
     Q_PROPERTY(QString aviso READ aviso NOTIFY cambioEstado) // carpetas que no se leen, bóveda desconectada…
+    Q_PROPERTY(bool sinRed READ sinRed NOTIFY cambioEstado) // su unidad de red no contesta
     Q_PROPERTY(bool esEjemplo READ esEjemplo NOTIFY cambioEstado)
     Q_PROPERTY(bool suelta READ suelta NOTIFY cambioEstado) // sin bóveda: solo archivos sueltos
     Q_PROPERTY(bool escribible READ escribible NOTIFY cambioEstado)
@@ -66,6 +68,7 @@ public:
     QString aviso() const { return m_aviso; }
     bool esEjemplo() const { return m_raiz.startsWith(QLatin1Char(':')); }
     bool suelta() const { return m_indice && m_raiz.isEmpty(); }
+    bool sinRed() const;
     bool escribible() const { return m_escribible; }
     bool buscando() const { return m_buscando; }
     int notaActual() const;
@@ -233,6 +236,7 @@ private:
     void analizarExterna(const QString &ruta);
     void abrirAparte(const QString &ruta);
     void podar(bool ahora);
+    void refrescarYa();
 
     // Lo necesario para deshacer la última mudanza.
     struct Hecha {
@@ -295,7 +299,8 @@ private:
     std::shared_ptr<Historial> m_historial;
     QList<Etiqueta> m_todasEtiquetas;
     std::shared_ptr<std::atomic_bool> m_cancelarCarga, m_cancelarBusqueda;
-    QFileSystemWatcher m_vigia;
+    Vigia m_vigia;
+    QTimer m_reintento; // lo que no se pudo guardar
     QTimer m_calma, m_recoger;
     QElapsedTimer m_podado;
     bool m_trayendo = false;

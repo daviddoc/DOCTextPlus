@@ -1,5 +1,6 @@
 // Lo de la bóveda que no son notas (adjuntos y archivos de texto) y las notas sueltas.
 #include "boveda.h"
+#include "red.h"
 #include "externos.h"
 #include "texto.h"
 
@@ -88,7 +89,7 @@ QVariantMap Boveda::adjuntarCon(const QString &nota, const QStringList &nombres,
                 error = e;
                 break;
             }
-            if (QFileInfo::exists(m_raiz + QLatin1Char('/') + ruta))
+            if (red::existe(m_raiz + QLatin1Char('/') + ruta))
                 continue;
             error.clear();
             if (copiar(k, m_raiz + QLatin1Char('/') + ruta, &error))
@@ -123,7 +124,7 @@ QVariantMap Boveda::adjuntar(const QStringList &archivos, const QString &nota)
     QStringList nombres;
     for (const QString &a : archivos) {
         const QString real = esDireccion(a) ? Externos::rutaReal(a) : QDir::cleanPath(QDir::fromNativeSeparators(a));
-        const bool suyo = !m_raiz.isEmpty() && real.startsWith(m_raiz + QLatin1Char('/')) && QFileInfo(real).isFile();
+        const bool suyo = !m_raiz.isEmpty() && real.startsWith(m_raiz + QLatin1Char('/')) && red::esArchivo(real);
         nombres += suyo ? real.mid(m_raiz.size()) : Externos::nombre(a);
     }
     return adjuntarCon(nota, nombres, [&](int k, const QString &hasta, QString *error) { return Externos::copiar(archivos[k], hasta, error); });
@@ -160,7 +161,7 @@ QVariantMap Boveda::nuevaSuelta(const QString &texto)
         const QString nombre = i == 1 ? base : QStringLiteral("%1 %2").arg(base).arg(i);
         if (m_indice && !m_raiz.isEmpty() && !esEjemplo() && m_escribible) {
             const QString ruta = tr("Borradores/") + nombre;
-            if (QFileInfo::exists(m_raiz + QLatin1Char('/') + ruta + QStringLiteral(".md")))
+            if (red::existe(m_raiz + QLatin1Char('/') + ruta + QStringLiteral(".md")))
                 continue;
             return {{QStringLiteral("error"), crear(ruta, texto)}};
         }

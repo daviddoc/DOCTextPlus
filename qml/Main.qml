@@ -1632,7 +1632,7 @@ ApplicationWindow {
             Flow {
                 width: parent.width
                 spacing: 8
-                enabled: ventana.boveda.estado !== "cargando"
+                enabled: ventana.boveda.estado !== "cargando" || ventana.boveda.sinRed // si no contesta, se puede ir a otra cosa
                 Boton { text: "Elegir carpeta…"; relleno: true; visible: selectorQt.status !== Loader.Error; onClicked: if (ventana.externos.android) ventana.pedirBoveda(); else ventana.selector.pedirCarpeta("Elige la carpeta de tu bóveda") }
                 Boton { text: "Abrir un archivo…"; onClicked: ventana.pedirArchivo() }
                 Boton { text: "Abrir ruta"; visible: !ventana.externos.android; enabled: rutaEscrita.text !== ""; onClicked: ventana.dejarYLuego([], () => ventana.boveda.abrir(rutaEscrita.text)) }

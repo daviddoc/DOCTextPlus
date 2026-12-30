@@ -1,4 +1,5 @@
 #include "disco.h"
+#include "red.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -6,6 +7,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
+#include <QMutex>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QThread>
@@ -13,6 +16,8 @@
 #include <QStandardPaths>
 #include <QStringDecoder>
 #include <QUrl>
+
+#include <memory>
 
 namespace {
 
@@ -38,6 +43,14 @@ QString motivo(const QFileDevice &f)
     }
 }
 
+// Lo que llegó de una unidad de red cuando ya no se le esperaba: puede ser solo lenta, y así la próxima vez sirve.
+struct Tarde {
+    Contenido c;
+    QDateTime cuando;
+};
+QMutex cerrojo;
+QHash<QString, Tarde> tarde;
+
 } // namespace
 
 QByteArray huellaDe(const QByteArray &datos)
@@ -45,7 +58,7 @@ QByteArray huellaDe(const QByteArray &datos)
     return QCryptographicHash::hash(datos, QCryptographicHash::Sha256);
 }
 
-Contenido leerNota(const QString &archivo)
+static Contenido leerYa(const QString &archivo)
 {
     Contenido c;
     QFile f(archivo);
@@ -54,6 +67,29 @@ Contenido leerNota(const QString &archivo)
         return c;
     const QByteArray datos = f.readAll();
     return f.error() == QFileDevice::NoError ? contenidoDe(datos) : c;
+}
+
+Contenido leerNota(const QString &archivo)
+{
+    if (!red::lejos(archivo))
+        return leerYa(archivo);
+    {
+        const QMutexLocker l(&cerrojo);
+        if (const Tarde t = tarde.take(archivo); t.cuando.isValid() && t.cuando.msecsTo(QDateTime::currentDateTime()) < 5000)
+            return t.c;
+    }
+    const auto r = std::make_shared<Contenido>();
+    if (red::hacer(archivo, [r, archivo](const std::atomic_bool &dejado) {
+            *r = leerYa(archivo);
+            if (dejado && r->legible) {
+                const QMutexLocker l(&cerrojo);
+                tarde.insert(archivo, {*r, QDateTime::currentDateTime()});
+            }
+        }))
+        return *r;
+    Contenido c;
+    c.existe = c.sinRespuesta = true; // que no conteste no quiere decir que no esté
+    return c;
 }
 
 Contenido contenidoDe(QByteArray datos)
@@ -82,7 +118,7 @@ QByteArray codificar(const QString &texto, const Formato &formato)
     return (formato.bom ? Bom : QByteArray()) + s.toUtf8();
 }
 
-static bool escribirUnaVez(const QString &archivo, const QByteArray &datos, QString *error)
+static bool escribirUnaVez(const QString &archivo, const QByteArray &datos, QString *error, const std::atomic_bool &dejado)
 {
     const auto fallo = [&](const QString &m) {
         if (error)
@@ -100,6 +136,10 @@ static bool escribirUnaVez(const QString &archivo, const QByteArray &datos, QStr
         f.cancelWriting();
         return fallo(m);
     }
+    if (dejado) { // la unidad ha tardado demasiado: mientras, puede haber cambiado
+        f.cancelWriting();
+        return fallo(red::mensaje());
+    }
     if (!f.commit())
         return fallo(motivo(f));
     QFile leido(archivo);
@@ -108,7 +148,7 @@ static bool escribirUnaVez(const QString &archivo, const QByteArray &datos, QStr
     return true;
 }
 
-bool escribirSeguro(const QString &archivo, const QByteArray &datos, QString *error)
+static bool escribirYa(const QString &archivo, const QByteArray &datos, QString *error, const std::atomic_bool &dejado)
 {
 #ifdef Q_OS_WIN
     // El antivirus o el buscador de Windows pueden tener el archivo cogido un instante: se insiste un poco,
@@ -116,18 +156,48 @@ bool escribirSeguro(const QString &archivo, const QByteArray &datos, QString *er
     const QFileInfo antes(archivo);
     (void)antes.exists(), (void)antes.size(), (void)antes.lastModified(); // que lo mire ahora, no luego
     for (int espera : {30, 60, 120, 240}) {
-        if (escribirUnaVez(archivo, datos, error))
+        if (escribirUnaVez(archivo, datos, error, dejado))
             return true;
+        if (dejado)
+            return false;
         QThread::msleep(espera);
         const QFileInfo ahora(archivo);
         if (ahora.exists() != antes.exists() || ahora.size() != antes.size() || ahora.lastModified() != antes.lastModified() || (antes.exists() && !ahora.isWritable()))
             return false;
     }
 #endif
-    return escribirUnaVez(archivo, datos, error);
+    return escribirUnaVez(archivo, datos, error, dejado);
 }
 
-bool crearArchivo(const QString &archivo, const QByteArray &datos, QString *error)
+// En una unidad de red, sin quedarse esperando para siempre.
+static bool conPrisa(const QString &archivo, const QByteArray &datos, QString *error, bool (*que)(const QString &, const QByteArray &, QString *, const std::atomic_bool &))
+{
+    if (!red::lejos(archivo)) {
+        const std::atomic_bool no{false};
+        return que(archivo, datos, error, no);
+    }
+    struct Vuelta {
+        bool bien = false;
+        QString error;
+    };
+    const auto v = std::make_shared<Vuelta>();
+    const int ms = int(qMin(qsizetype(20000), 4000 + datos.size() / 100)); // una lenta también tiene que poder
+    if (!red::hacer(archivo, [v, archivo, datos, que](const std::atomic_bool &dejado) { v->bien = que(archivo, datos, &v->error, dejado); }, ms)) {
+        if (error)
+            *error = red::mensaje();
+        return false;
+    }
+    if (error && !v->bien)
+        *error = v->error;
+    return v->bien;
+}
+
+bool escribirSeguro(const QString &archivo, const QByteArray &datos, QString *error)
+{
+    return conPrisa(archivo, datos, error, escribirYa);
+}
+
+static bool crearYa(const QString &archivo, const QByteArray &datos, QString *error, const std::atomic_bool &dejado)
 {
     const auto fallo = [&](const QString &m) {
         if (error)
@@ -136,6 +206,8 @@ bool crearArchivo(const QString &archivo, const QByteArray &datos, QString *erro
     };
     if (!QDir().mkpath(QFileInfo(archivo).absolutePath()))
         return fallo(tr("No se puede crear la carpeta."));
+    if (dejado)
+        return fallo(red::mensaje());
     QFile f(archivo);
     if (!f.open(QIODevice::WriteOnly | QIODevice::NewOnly))
         return fallo(QFile::exists(archivo) ? tr("Ya existe una nota con ese nombre.") : motivo(f));
@@ -145,6 +217,11 @@ bool crearArchivo(const QString &archivo, const QByteArray &datos, QString *erro
         return fallo(m);
     }
     return true;
+}
+
+bool crearArchivo(const QString &archivo, const QByteArray &datos, QString *error)
+{
+    return conPrisa(archivo, datos, error, crearYa);
 }
 
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)

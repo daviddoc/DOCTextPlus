@@ -1,4 +1,5 @@
 #include "boveda.h"
+#include "red.h"
 
 #include "agenda.h"
 #include "vistaagenda.h"
@@ -22,6 +23,7 @@
 #include <QThreadPool>
 
 #include <algorithm>
+#include <cstdlib>
 #include <utility>
 
 #ifdef __GLIBC__
@@ -73,7 +75,27 @@ Boveda::Boveda(Sesion *sesion, QObject *padre)
     m_calma.setSingleShot(true);
     m_calma.setInterval(800); // OneDrive suele traer varios archivos seguidos
     connect(&m_calma, &QTimer::timeout, this, &Boveda::refrescar);
-    connect(&m_vigia, &QFileSystemWatcher::directoryChanged, this, [this] { m_calma.start(); });
+    connect(&m_vigia, &Vigia::carpeta, this, [this] { m_calma.start(); });
+    connect(red::aviso(), &red::Aviso::cayo, this, [this] {
+        m_aviso = red::mensaje() + tr(" Puedes seguir escribiendo: queda a salvo en este equipo y se guarda cuando vuelva.");
+        if (m_estado == QLatin1String("cargando"))
+            m_resumen = red::mensaje() + tr(" Se abrirá cuando vuelva.");
+        emit cambioEstado();
+    });
+    connect(red::aviso(), &red::Aviso::volvio, this, [this] {
+        m_aviso.clear();
+        emit cambioEstado();
+        for (Editor *e : m_sesion->documentos()->lista())
+            e->volver();
+        refrescar();
+    });
+    m_reintento.setInterval(15000);
+    connect(&m_reintento, &QTimer::timeout, this, [this] {
+        for (Editor *e : m_sesion->documentos()->lista())
+            if (!red::caida(esExterna(e->ruta()) ? e->ruta() : m_raiz))
+                e->volver();
+    });
+    m_reintento.start();
     connect(m_sesion, &Sesion::guardada, this, [this](const QString &r) { releer({r}); });
     connect(m_sesion, &Sesion::cambiadaFuera, this, [this](const QString &r) { releer({r}); });
     connect(m_sesion, &Sesion::creada, this, [this] { refrescar(); });
@@ -130,7 +152,10 @@ Boveda::~Boveda()
             *c = true;
     *m_cancelarCarga = true;
     *m_cancelarBusqueda = true;
-    QThreadPool::globalInstance()->waitForDone();
+    // Con la red caída puede no acabar nunca. Lo escrito y las pestañas ya están apuntados en este equipo.
+    while (!QThreadPool::globalInstance()->waitForDone(4000))
+        if (red::algunaCaida())
+            std::_Exit(0);
 }
 
 QString Boveda::nombre() const
@@ -144,6 +169,8 @@ void Boveda::ponerEstado(const QString &estado, const QString &error)
     m_error = error;
     emit cambioEstado();
 }
+
+bool Boveda::sinRed() const { return red::algunaCaida(); }
 
 void Boveda::ponerBuscando(bool si)
 {
@@ -161,7 +188,7 @@ void Boveda::abrirInicial(const QString &argumento)
     if (const QString ultima = ajustes().value(QStringLiteral("boveda")).toString(); !ultima.isEmpty() && QFileInfo(ultima).isReadable())
         abrir(ultima);
 #else
-    if (QFileInfo(argumento).isFile()) {
+    if (!argumento.isEmpty() && red::esArchivo(QFileInfo(argumento).absoluteFilePath())) {
         abrirSinBoveda();
         abrirExterna(QFileInfo(argumento).absoluteFilePath());
     } else if (!argumento.isEmpty())
@@ -269,9 +296,14 @@ QString Boveda::abrirExterna(const QString &escrita)
         return *respuesta;
     }
     if (!m_sesion->documentos()->de(ruta)) {
-        if (!esDireccion(ruta) && QFileInfo(ruta).size() > 16 * 1024 * 1024)
+        const auto largo = std::make_shared<qint64>(0);
+        if (!red::hacer(ruta, [largo, ruta](const std::atomic_bool &) { *largo = QFileInfo(ruta).size(); }))
+            return red::mensaje();
+        if (*largo > 16 * 1024 * 1024)
             return tr("«%1» es demasiado grande para abrirlo aquí.").arg(nombre);
         const Contenido c = leerCualquiera(ruta);
+        if (c.sinRespuesta)
+            return red::mensaje();
         if (!c.existe)
             return tr("«%1» ya no está ahí.").arg(nombre);
         if (!c.legible)
@@ -379,6 +411,8 @@ void Boveda::cargar(const QString &raiz)
     const auto cancelar = m_cancelarCarga = std::make_shared<std::atomic_bool>(false);
     m_resumen = tr("Leyendo…");
     ponerEstado(QStringLiteral("cargando"));
+    if (red::lejos(raiz))
+        red::preguntar(raiz, this, [] {}); // si no contesta, que se diga
 
     QThreadPool::globalInstance()->start([this, raiz, cancelar] {
         auto indice = Indice::construir(raiz, *cancelar, [&](int hechas, int total) {
@@ -503,22 +537,7 @@ void Boveda::ponerResumen()
 
 void Boveda::vigilar()
 {
-    const QStringList antes = m_vigia.directories();
-    QStringList ahora;
-    if (!esEjemplo())
-        ahora = m_indice->carpetas.mid(0, 4000);
-    QStringList sobran, faltan;
-    const QSet<QString> a(antes.cbegin(), antes.cend()), b(ahora.cbegin(), ahora.cend());
-    for (const QString &c : antes)
-        if (!b.contains(c))
-            sobran += c;
-    for (const QString &c : std::as_const(ahora))
-        if (!a.contains(c))
-            faltan += c;
-    if (!sobran.isEmpty())
-        m_vigia.removePaths(sobran);
-    if (!faltan.isEmpty())
-        m_vigia.addPaths(faltan);
+    m_vigia.carpetas(esEjemplo() ? QStringList() : m_indice->carpetas.mid(0, 4000));
 }
 
 void Boveda::releer(const QStringList &rutas)
@@ -529,10 +548,19 @@ void Boveda::releer(const QStringList &rutas)
         m_otraVez = true;
         return;
     }
-    poner(Indice::releer(m_indice, rutas));
+    const auto nuevo = std::make_shared<std::shared_ptr<const Indice>>();
+    if (red::hacer(m_raiz, [nuevo, anterior = m_indice, rutas](const std::atomic_bool &) { *nuevo = Indice::releer(anterior, rutas); }, 4000))
+        poner(*nuevo);
 }
 
 void Boveda::refrescar()
+{
+    if (!m_indice || esEjemplo() || m_estado != QLatin1String("lista") || red::caida(m_raiz))
+        return;
+    red::preguntar(m_raiz, this, [this] { refrescarYa(); });
+}
+
+void Boveda::refrescarYa()
 {
     if (!m_indice || esEjemplo() || m_estado != QLatin1String("lista"))
         return;
@@ -582,7 +610,12 @@ void Boveda::ponerAlDia()
     m_calma.stop();
     for (Editor *e : m_sesion->documentos()->lista())
         e->comprobarDisco();
-    auto indice = Indice::construir(m_raiz, *m_cancelarCarga, {}, m_indice);
+    const auto nuevo = std::make_shared<std::shared_ptr<const Indice>>();
+    if (!red::hacer(m_raiz, [nuevo, raiz = m_raiz, cancelar = m_cancelarCarga, anterior = m_indice](const std::atomic_bool &) {
+            *nuevo = Indice::construir(raiz, *cancelar, {}, anterior);
+        }, 20000))
+        return; // se hará cuando vuelva
+    const auto indice = *nuevo;
     if (!indice) {
         refrescar();
         return;
@@ -620,7 +653,7 @@ bool Boveda::esCarpeta(const QString &ruta) const
     // Solo de dentro de la bóveda: ni «..», ni «.», ni rutas enteras.
     if (ruta.isEmpty() || ruta == QLatin1String(".") || ruta == QLatin1String("..") || ruta.startsWith(QLatin1String("../")) || QDir::isAbsolutePath(ruta) || QDir::cleanPath(ruta) != ruta)
         return false;
-    return m_indice->numeroDe(ruta) < 0 && QFileInfo(m_raiz + QLatin1Char('/') + ruta).isDir();
+    return m_indice->numeroDe(ruta) < 0 && red::esCarpeta(m_raiz + QLatin1Char('/') + ruta);
 }
 
 QStringList Boveda::notasEn(const QString &ruta) const
@@ -639,6 +672,8 @@ QString Boveda::destinoValido(const QString &escrita, QString *ruta) const
 {
     if (!m_escribible)
         return tr("La bóveda está abierta en solo lectura.");
+    if (!red::responde(m_raiz))
+        return red::mensaje();
     const QStringList partes = escrita.split(QLatin1Char('/'), Qt::SkipEmptyParts);
     QString hay;
     int i = 0;
@@ -793,6 +828,8 @@ QString Boveda::deshacerMudanza()
         return tr("No hay nada que deshacer.");
     if (!m_escribible)
         return tr("La bóveda está abierta en solo lectura.");
+    if (!red::responde(m_raiz))
+        return red::mensaje();
     const Hecha u = m_ultima;
     if (!QFileInfo::exists(m_raiz + QLatin1Char('/') + u.hasta))
         return tr("Ya no está donde se dejó, así que no se puede deshacer.");
@@ -840,14 +877,8 @@ QString Boveda::mudarA(const QString &ruta, const QString &destino, QStringList 
     if (!QDir().mkpath(QFileInfo(hasta).absolutePath()))
         return tr("No se puede crear la carpeta.");
     // En Windows no se puede mover una carpeta que se está vigilando.
-    if (carpeta) {
-        QStringList dentro;
-        for (const QString &c : m_vigia.directories())
-            if (c == desde || c.startsWith(desde + QLatin1Char('/')))
-                dentro += c;
-        if (!dentro.isEmpty())
-            m_vigia.removePaths(dentro);
-    }
+    if (carpeta)
+        m_vigia.soltarCarpeta(desde);
     // rename() no pisa nada que exista. Cambiar solo mayúsculas va en dos pasos.
     const auto renombrar = [&](const QString &a, const QString &b) { return carpeta ? QDir().rename(a, b) : QFile::rename(a, b); };
     bool bien = false;
@@ -956,6 +987,8 @@ QString Boveda::borrar(const QString &ruta, bool paraSiempre)
         return tr("La bóveda está abierta en solo lectura.");
     if (ruta.isEmpty())
         return tr("No hay nada que borrar.");
+    if (!red::responde(m_raiz))
+        return red::mensaje();
     const bool carpeta = esCarpeta(ruta);
     const QStringList notas = notasEn(ruta);
     if (!carpeta && m_indice->numeroDe(ruta) < 0 && !esOtro(ruta))
@@ -977,9 +1010,7 @@ QString Boveda::borrar(const QString &ruta, bool paraSiempre)
     }
     const QString archivo = m_raiz + QLatin1Char('/') + ruta;
     if (carpeta)
-        for (const QString &c : m_vigia.directories())
-            if (c == archivo || c.startsWith(archivo + QLatin1Char('/')))
-                m_vigia.removePath(c);
+        m_vigia.soltarCarpeta(archivo);
     if (QFileInfo::exists(archivo)) {
         if (paraSiempre) {
             if (!(carpeta ? QDir(archivo).removeRecursively() : QFile::remove(archivo))) {
@@ -1236,6 +1267,11 @@ void Boveda::buscar(const QString &texto)
     *m_cancelarBusqueda = true;
     m_consulta = texto;
     if (!m_indice || texto.trimmed().isEmpty()) {
+        ponerBuscando(false);
+        m_resultados.poner({});
+        return;
+    }
+    if (red::caida(m_raiz)) { // buscar lee las notas: se quedaría esperando
         ponerBuscando(false);
         m_resultados.poner({});
         return;

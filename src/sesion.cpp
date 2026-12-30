@@ -1,4 +1,5 @@
 #include "sesion.h"
+#include "red.h"
 #include "teclado.h"
 #include "externos.h"
 #include "colores.h"
@@ -305,7 +306,7 @@ void Sesion::avisarEstado(const QString &ruta)
 bool Sesion::existe(const QString &ruta) const
 {
     if (esExterna(ruta)) // de una dirección de Android no se sabe hasta que se intenta
-        return esDireccion(ruta) || QFileInfo::exists(ruta);
+        return esDireccion(ruta) || red::existe(ruta, true); // si la red no contesta, no se da por perdida
     return m_existe && m_existe(ruta);
 }
 

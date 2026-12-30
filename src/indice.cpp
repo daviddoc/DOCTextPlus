@@ -1,4 +1,5 @@
 #include "indice.h"
+#include "red.h"
 
 #include "agenda.h"
 #include "procesos.h"
@@ -435,13 +436,13 @@ QString Indice::adjunto(const QString &destino, const QString &carpeta, bool ped
         if (const QString red = QDir::fromNativeSeparators(d); red.startsWith(QLatin1String("//")) && (raiz.isEmpty() || !red.startsWith(raiz + QLatin1Char('/'), Qt::CaseInsensitive)))
             return {};
     if (QDir::isAbsolutePath(d))
-        return QFileInfo(d).isFile() ? d : QString();
+        return red::esArchivo(d) ? d : QString();
     // Junto a la nota, desde la raíz o, si no, donde haya uno que se llame así.
     QStringList sitios{carpeta};
     if (!raiz.isEmpty() && raiz != carpeta)
         sitios += raiz;
     for (const QString &s : std::as_const(sitios))
-        if (const QString a = QDir::cleanPath(s + QLatin1Char('/') + d); !s.isEmpty() && QFileInfo(a).isFile())
+        if (const QString a = QDir::cleanPath(s + QLatin1Char('/') + d); !s.isEmpty() && red::esArchivo(a))
             return a;
     const QString a = adjuntos.value(sinTildes(d.section(QLatin1Char('/'), -1)));
     return a.isEmpty() ? QString() : raiz + QLatin1Char('/') + a;

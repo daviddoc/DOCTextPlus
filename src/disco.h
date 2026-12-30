@@ -18,6 +18,7 @@ struct Contenido {
     QString texto;        // con saltos «\n»
     Formato formato;
     QByteArray huella;    // resumen de los bytes del archivo
+    bool sinRespuesta = false; // está en una unidad de red que no contesta: no se sabe nada
 };
 
 Contenido leerNota(const QString &archivo);

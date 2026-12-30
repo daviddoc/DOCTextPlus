@@ -1,4 +1,5 @@
 #include "lectura.h"
+#include "red.h"
 #include "tema.h"
 
 #include <QClipboard>
@@ -11,6 +12,7 @@
 #include <QTextDocument>
 
 #include <algorithm>
+#include <memory>
 
 Lectura::Lectura(QObject *padre) : QAbstractListModel(padre)
 {
@@ -224,8 +226,12 @@ QVariant Lectura::data(const QModelIndex &i, int papel) const
         if (b.tipo != Bloque::Imagen)
             return QSize();
         auto it = m_tamanos.constFind(b.html);
-        if (it == m_tamanos.cend())
-            it = m_tamanos.insert(b.html, QImageReader(b.html).size());
+        if (it == m_tamanos.cend()) {
+            const auto t = std::make_shared<QSize>();
+            if (!red::hacer(b.html, [t, archivo = b.html](const std::atomic_bool &) { *t = QImageReader(archivo).size(); }))
+                return QSize();
+            it = m_tamanos.insert(b.html, *t);
+        }
         return *it;
     }
     default: return {};

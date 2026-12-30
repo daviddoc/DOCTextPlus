@@ -1,10 +1,13 @@
 #include "texto.h"
+#include "red.h"
 
 #include <QHash>
 #include <QRegularExpression>
 #include <QFile>
 
 #include <array>
+
+#include <memory>
 
 namespace {
 
@@ -123,6 +126,13 @@ bool esMarkdown(const QString &ruta)
 
 QString leerTexto(const QString &archivo, bool *bien)
 {
+    if (red::lejos(archivo)) {
+        const auto r = std::make_shared<std::pair<QString, bool>>();
+        const bool si = red::hacer(archivo, [r, archivo](const std::atomic_bool &) { r->first = leerTexto(archivo, &r->second); });
+        if (bien)
+            *bien = si && r->second;
+        return si ? r->first : QString();
+    }
     QFile f(archivo);
     const bool abierto = f.open(QIODevice::ReadOnly);
     if (bien)

@@ -1,6 +1,7 @@
 #include "editor.h"
 #include "diferencias.h"
 #include "externos.h"
+#include "red.h"
 #include "teclado.h"
 #include "tema.h"
 #include "texto.h"
@@ -115,7 +116,7 @@ Editor::Editor(std::shared_ptr<Entorno> entorno, QObject *padre)
     m_mirar.setSingleShot(true);
     m_mirar.setInterval(400); // da tiempo a que el otro programa termine de escribir
     connect(&m_mirar, &QTimer::timeout, this, &Editor::comprobarDisco);
-    connect(&m_entorno->vigia, &QFileSystemWatcher::fileChanged, this, [this](const QString &cual) {
+    connect(&m_entorno->vigia, &Vigia::archivo, this, [this](const QString &cual) {
         if (cual == m_vigilado)
             m_mirar.start();
     });
@@ -126,7 +127,7 @@ Editor::~Editor()
     if (enMemoria() && abierta() && m_documento)
         m_entorno->enMemoria.insert(m_ruta, textoEntero());
     if (!m_vigilado.isEmpty())
-        m_entorno->vigia.removePath(m_vigilado);
+        m_entorno->vigia.quitar(m_vigilado);
 }
 
 void Editor::conectar(QObject *textEdit, QTextDocument *documento)
@@ -205,7 +206,8 @@ bool Editor::direccion() const
 bool Editor::hayCarpeta() const
 {
     const QString c = externa() ? QFileInfo(m_ruta).absolutePath() : m_entorno->raiz;
-    return QFileInfo(c).isDir() && (externa() || !QDir(c).isEmpty());
+    const auto hay = std::make_shared<bool>(false);
+    return red::hacer(c, [hay, c, basta = externa()](const std::atomic_bool &) { *hay = QFileInfo(c).isDir() && (basta || !QDir(c).isEmpty()); }) && *hay;
 }
 
 QString Editor::estado() const
@@ -392,7 +394,7 @@ void Editor::llegada(const Contenido &c)
     // ¿Quedó algo sin guardar la última vez?
     bool hay = false;
     const QString rescate = historial() ? historial()->recuperacion(ruta, &hay) : QString();
-    if (hay && externa() && !c.legible) {
+    if (hay && externa() && !c.legible && !c.sinRespuesta) {
         // Android ya no deja leer el original (el permiso se pierde al cerrar la app): lo escrito sí está.
         m_soloLectura = false;
         m_motivo.clear();
@@ -416,6 +418,15 @@ void Editor::llegada(const Contenido &c)
     avisar();
 }
 
+bool Editor::puedeEscribirse() const
+{
+    if (direccion())
+        return Externos::escribible(m_ruta);
+    const auto si = std::make_shared<bool>(true); // si la unidad deja de contestar justo ahora, ya se verá al guardar
+    red::hacer(archivo(), [si, a = archivo()](const std::atomic_bool &) { *si = QFileInfo(a).isWritable(); });
+    return *si;
+}
+
 void Editor::cargarDe(const Contenido &c)
 {
     m_formato = c.formato;
@@ -429,7 +440,10 @@ void Editor::cargarDe(const Contenido &c)
         i = fin < 0 ? c.texto.size() : fin + 1;
     }
     ponerTexto(c.texto);
-    if (!c.existe || !c.legible)
+    m_sinLeer = c.sinRespuesta;
+    if (c.sinRespuesta)
+        m_motivo = red::mensaje();
+    else if (!c.existe || !c.legible)
         m_motivo = tr("No se puede leer");
     else if (!c.utf8)
         m_motivo = tr("Solo lectura: no está en UTF-8");
@@ -437,7 +451,7 @@ void Editor::cargarDe(const Contenido &c)
         m_motivo = tr("Solo lectura: tiene saltos de línea mezclados"); // guardarla cambiaría líneas que no has tocado
     else if (!m_entorno->permiso && (!externa() || (!m_entorno->raiz.isEmpty() && m_ruta.startsWith(m_entorno->raiz + QLatin1Char('/')))))
         m_motivo = tr("Solo lectura");
-    else if (externa() ? !Externos::escribible(m_ruta) : !QFileInfo(archivo()).isWritable())
+    else if (!puedeEscribirse())
         m_motivo = tr("Solo lectura: el archivo está protegido");
     m_soloLectura = !m_motivo.isEmpty();
 }
@@ -448,6 +462,8 @@ void Editor::limpiar()
     m_mirar.stop();
     m_error.clear();
     m_huella.clear();
+    m_enviada.clear();
+    m_sinLeer = false;
     m_sinGuardar = m_conflicto = m_borrada = m_recuperada = m_aparcada = m_abriendo = false;
     m_soloLectura = true;
     // Lo que siga en camino acaba por su cuenta.
@@ -467,10 +483,12 @@ void Editor::renombrada(const QString &nueva)
 void Editor::vigilar()
 {
     if (!m_vigilado.isEmpty())
-        m_entorno->vigia.removePath(m_vigilado);
+        m_entorno->vigia.quitar(m_vigilado);
     m_vigilado.clear();
-    if (abierta() && !enMemoria() && !direccion() && QFile::exists(archivo()) && m_entorno->vigia.addPath(archivo()))
+    if (abierta() && !enMemoria() && !direccion()) {
         m_vigilado = archivo();
+        m_entorno->vigia.poner(m_vigilado);
+    }
 }
 
 void Editor::tocada()
@@ -493,6 +511,7 @@ void Editor::tocada()
 void Editor::marcarGuardada(const QByteArray &huella)
 {
     m_huella = huella;
+    m_enviada.clear();
     m_sinGuardar = m_conflicto = m_borrada = m_recuperada = m_aparcada = false;
     m_error.clear();
     m_espera.stop();
@@ -526,6 +545,8 @@ bool Editor::guardar()
     if (direccion())
         return subir(datos, huella);
     const Contenido ahora = leerCualquiera(archivo());
+    if (ahora.sinRespuesta)
+        return fallar(red::mensaje());
     if (!ahora.existe) {
         // La nota no está. Si falta la bóveda entera, es que se ha desconectado.
         m_borrada = hayCarpeta();
@@ -537,6 +558,8 @@ bool Editor::guardar()
         marcarGuardada(huella);
         return true;
     }
+    if (!m_enviada.isEmpty() && ahora.huella == m_enviada)
+        m_huella = m_enviada; // la otra vez no contestó a tiempo, pero sí se guardó
     if (ahora.huella != m_huella) {
         m_conflicto = true;
         return fallar(tr("La nota ha cambiado fuera del programa."));
@@ -544,11 +567,22 @@ bool Editor::guardar()
     if (historial())
         historial()->anotar(m_ruta, ahora.texto);
     QString error;
+    m_enviada = huella;
     if (!escribirCualquiera(archivo(), datos, &error))
         return fallar(error);
     marcarGuardada(huella);
     emit guardada(m_ruta);
     return true;
+}
+
+void Editor::volver()
+{
+    if (m_sinLeer) {
+        abrir(QString(m_ruta));
+        emit cambiadaFuera(m_ruta);
+    } else if (m_sinGuardar && !m_error.isEmpty() && m_entorno->automatico && !m_conflicto && !m_borrada && !m_recuperada && !m_soloLectura && !direccion() && !enMemoria()) {
+        guardar();
+    }
 }
 
 // Verdadero: guardada, o en camino. Antes queda una copia aquí, así que la pestaña se puede cerrar sin esperar.
@@ -757,6 +791,8 @@ void Editor::mirado(const Contenido &c)
     }
     if (!c.legible)
         return;
+    if (!m_enviada.isEmpty() && c.huella == m_enviada)
+        m_huella = m_enviada;
     const bool volvio = m_borrada;
     m_borrada = false;
     if (c.huella == m_huella) {
@@ -816,9 +852,10 @@ bool Editor::quedarseLaMia()
     QString error;
     const QByteArray datos = codificar(textoEntero(), m_formato);
     if (c.existe && !c.legible)
-        return fallar(tr("No se puede leer la nota en el disco."));
+        return fallar(c.sinRespuesta ? red::mensaje() : tr("No se puede leer la nota en el disco."));
     if (c.existe && historial())
         historial()->anotar(m_ruta, c.texto, true); // la otra versión no se pierde
+    m_enviada = huellaDe(datos);
     const bool bien = c.existe ? escribirCualquiera(archivo(), datos, &error) : crearArchivo(archivo(), datos, &error);
     if (!bien)
         return fallar(error);
@@ -849,7 +886,7 @@ QString Editor::guardarAparte()
     QString error;
     for (int i = 1; i < 50; ++i) {
         const QString ruta = base + tr(" (mi versión %1)").arg(marca) + (i > 1 ? QStringLiteral(" %1").arg(i) : QString()) + (externa() ? m_ruta.mid(base.size()) : QStringLiteral(".md"));
-        if (QFile::exists(carpeta + ruta))
+        if (red::existe(carpeta + ruta))
             continue;
         if (!crearArchivo(carpeta + ruta, codificar(textoEntero(), m_formato), &error))
             break;

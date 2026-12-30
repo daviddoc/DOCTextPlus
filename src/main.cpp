@@ -11,6 +11,7 @@
 #include "selector.h"
 #include "sesion.h"
 #include "teclas.h"
+#include "red.h"
 #include "tema.h"
 #include "unica.h"
 #include "vistaagenda.h"
@@ -98,7 +99,7 @@ int main(int argc, char *argv[])
             v->raise();
             v->requestActivate();
             if (!ruta.isEmpty())
-                QMetaObject::invokeMethod(v, "abrirDeFuera", Q_ARG(QVariant, ruta), Q_ARG(QVariant, QFileInfo(ruta).isDir()));
+                QMetaObject::invokeMethod(v, "abrirDeFuera", Q_ARG(QVariant, ruta), Q_ARG(QVariant, red::esCarpeta(ruta)));
         });
 #endif
     }

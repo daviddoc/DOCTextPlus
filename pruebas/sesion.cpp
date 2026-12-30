@@ -1,4 +1,5 @@
 // Pruebas de una sesión entera con un editor de verdad: guardar, cambios desde fuera, conflictos y operaciones.
+#include "red.h"
 #include "boveda.h"
 #include "externos.h"
 #include "texto.h"
@@ -882,6 +883,79 @@ int main(int argc, char *argv[])
             Caso s(b);
             VER(s.boveda.abrirExterna(f.filePath("a.txt")).isEmpty() && s.ed().lineaEnorme());
             VER(s.boveda.abrirExterna(f.filePath("b.txt")).isEmpty() && !s.ed().lineaEnorme());
+        }
+        { // Una unidad de red que se desconecta: nada se para más de un momento, y al volver se guarda solo.
+            QTemporaryDir f;
+            const QString raiz = f.filePath("red");
+            QDir().mkpath(raiz + "/Dentro");
+            poner(raiz + "/uno.md", "uno");
+            poner(raiz + "/dos.md", "dos [[uno]]");
+            poner(raiz + "/tres.md", "tres");
+            std::atomic_bool parada{false};
+            red::prueba.lejos = [&](const QString &r) { return r.startsWith(f.path()); };
+            red::prueba.atasco = [&] { while (parada) QThread::msleep(10); };
+            {
+                Caso s(raiz);
+                QObject::connect(&s.boveda, &Boveda::cambioEstado, [] {});
+                s.sesion.abrir("uno.md");
+                VER(s.ed().texto() == "uno" && !s.ed().soloLectura());
+                s.escribir(" a");
+                VER(s.ed().guardar() && ver(raiz + "/uno.md") == "uno a");
+                QTest::qWait(1200); // lo que quede de mirar la carpeta
+                parada = true;
+                s.escribir(" b");
+                QElapsedTimer t;
+                t.start();
+                VER(!s.ed().guardar() && t.elapsed() < 2000 && s.ed().sinGuardar() && !s.ed().conflicto() && !s.ed().borradaFuera() && !s.ed().error().isEmpty());
+                // Desde aquí ya se sabe que está caída: todo contesta al momento.
+                t.start();
+                VER(!s.ed().guardar());
+                VER(!s.boveda.crear("nueva").isEmpty() && !s.boveda.crearCarpeta("c").isEmpty() && !s.boveda.borrar("tres.md", true).isEmpty() && !s.boveda.mudar("tres.md", "Dentro/tres").isEmpty());
+                s.boveda.refrescar();
+                s.boveda.buscar("uno");
+                s.ed().comprobarDisco();
+                VER(!s.ed().borradaFuera());
+                VER(!s.boveda.abrirExterna(f.filePath("x.txt")).isEmpty());
+                s.sesion.abrir("dos.md", true);
+                VER(s.ed().ruta() == "dos.md" && s.ed().soloLectura() && s.ed().texto().isEmpty() && !s.ed().borradaFuera());
+                VER(t.elapsed() < 400);
+                QTest::qWait(50);
+                VER(s.boveda.aviso().contains("no responde"));
+                bool hay = false;
+                VER(s.sesion.entorno()->historial->recuperacion("uno.md", &hay) == "uno a b" && hay);
+                VER(ver(raiz + "/uno.md") == "uno a" && !QFileInfo::exists(raiz + "/nueva.md") && QFileInfo::exists(raiz + "/tres.md"));
+                parada = false; // vuelve
+                ESPERAR(s.ed().texto() == "dos [[uno]]");
+                VER(!s.ed().soloLectura());
+                ESPERAR(ver(raiz + "/uno.md") == "uno a b");
+                ESPERAR(!s.boveda.aviso().contains("no responde"));
+                s.sesion.abrir("uno.md");
+                VER(s.ed().texto() == "uno a b" && !s.ed().sinGuardar() && !s.ed().conflicto());
+                VER(QDir(raiz).entryList(QDir::Files).size() == 3); // sin restos
+                // Mientras no contestaba, otro la ha cambiado: no se pisa.
+                parada = true;
+                s.escribir(" c");
+                VER(!s.ed().guardar());
+                poner(raiz + "/uno.md", "de otro");
+                parada = false;
+                ESPERAR(s.ed().conflicto());
+                VER(ver(raiz + "/uno.md") == "de otro");
+                s.ed().quedarseLaDelDisco();
+                VER(s.ed().texto() == "de otro");
+                // Una unidad lenta, pero viva: acaba abriendo y guardando.
+                red::prueba.atasco = [] { QThread::msleep(1700); };
+                s.sesion.abrir("tres.md");
+                ESPERAR(s.ed().ruta() == "tres.md" && s.ed().texto() == "tres" && !s.ed().soloLectura());
+                s.escribir(" x");
+                for (int i = 0; i < 6 && s.ed().sinGuardar(); ++i) {
+                    s.ed().guardar();
+                    QTest::qWait(1500);
+                }
+                VER(ver(raiz + "/tres.md") == "tres x" && !s.ed().conflicto());
+                red::prueba.atasco = {};
+                ESPERAR(!red::algunaCaida());
+            }
+            red::prueba = {};
         }
         { // Escribir sin parar: se guarda igual, como mucho cada diez segundos.
             QTemporaryDir f;

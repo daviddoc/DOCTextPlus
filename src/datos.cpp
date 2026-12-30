@@ -1,4 +1,5 @@
 #include "datos.h"
+#include "red.h"
 #include "hallar.h"
 #include "disco.h"
 #include "texto.h"
@@ -401,6 +402,10 @@ void Datos::mirar(const QString &boveda, bool escribible)
 {
     m_boveda = boveda;
     m_permiso = escribible;
+    // En una unidad que no contesta, se queda lo que había.
+    for (const QString &c : {boveda, elegida()})
+        if (!c.isEmpty() && !red::responde(c) && red::caida(c))
+            return;
     struct Sitio {
         QString carpeta, donde;
         bool escribible;

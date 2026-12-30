@@ -1,4 +1,5 @@
 #include "ayudas.h"
+#include "red.h"
 #include "teclado.h"
 #include "ordenes.h"
 #include "tema.h"
@@ -629,7 +630,7 @@ static QStringList archivosDe(const QList<QUrl> &urls)
     QStringList r;
     for (const QUrl &u : urls) {
         const QString a = u.scheme() == QLatin1String("content") ? u.toString(QUrl::FullyEncoded) : u.toLocalFile();
-        if (a.isEmpty() || (u.isLocalFile() && !QFileInfo(a).isFile()))
+        if (a.isEmpty() || (u.isLocalFile() && !red::esArchivo(a)))
             return {};
         r += a;
     }
