@@ -23,6 +23,29 @@ FocusScope {
     signal enfocada()
     signal buscarPedido(string texto)
     signal textoPedido(int linea) // verlo en el .md
+    signal filtroQuitado()
+    readonly property bool filtrada: modelo.busca !== ""
+    onFiltradaChanged: marcada = -1
+    readonly property string busca: modelo.busca
+    onBuscaChanged: if (vista === "lista") Qt.callLater(situar)
+    function situar() { // con lo buscado, lo primero que viene, con lo pasado encima; sin ello, donde estaba
+        if (!filtrada) {
+            empezar()
+            if (elegido === "")
+                lista.positionViewAtBeginning()
+            return
+        }
+        const i = modelo.filaDeDia(modelo.hoy)
+        if (i >= 0 && modelo.halladosAntes() > 6)
+            lista.positionViewAtIndex(i, ListView.Beginning)
+        else
+            lista.positionViewAtBeginning()
+    }
+    function irAOtro(paso: int) {
+        const ln = modelo.otroHallado(marcada, dia, paso)
+        if (ln >= 0)
+            mirarLn(ln)
+    }
     signal aviso(string texto, bool conDeshacer, bool grave)
 
     // Un color por clase; el de los periodos y eventos es el del tema.
@@ -43,7 +66,7 @@ FocusScope {
     }
     function anadir(texto: string) { anadirEn({ dia: elegido > modelo.hoy || (elegido !== "" && vista !== "lista") ? elegido : "", clase: "dia", texto: texto }) }
     function anadirEn(c: var) { // en una columna o un día
-        const d = { dia: c.dia || "", texto: c.texto || "" }
+        const d = { dia: c.dia || "", texto: c.texto || "", proyectos: c.proyectos || [] }
         if (c.clase === "evento" || c.clase === "espera" || c.clase === "difusion")
             d.clase = c.clase
         else if (c.clase.startsWith("cat:"))
@@ -55,6 +78,8 @@ FocusScope {
         mesDe = ""
         mesAbierto = false
         empezar()
+        if (v === "lista" && filtrada)
+            Qt.callLater(situar)
         enfocar()
         limpieza.restart()
     }
@@ -336,6 +361,32 @@ FocusScope {
                 opciones: width < 300 ? raiz.nombres.map(n => ({ texto: n.texto, icono: n.icono, solo: true })) : raiz.nombres.map(n => ({ texto: n.texto }))
                 actual: raiz.vistas.indexOf(raiz.vista)
                 onElegida: n => raiz.ver(raiz.vistas[n])
+            }
+        }
+        Rectangle { // se está buscando: aquí solo se ve lo que coincide
+            id: franjaBusca
+            readonly property int todos: { raiz.modelo.version; return raiz.filtrada ? raiz.modelo.hallados().length : 0 }
+            readonly property int vistos: { raiz.modelo.version; return raiz.filtrada ? raiz.modelo.halladosEn(raiz.vista, raiz.dia) : 0 }
+            readonly property string sitio: ({ semana: " en esta semana", mes: " en este mes", ano: " en este curso", tablero: " en el tablero" })[raiz.vista] || ""
+            visible: raiz.filtrada
+            width: parent.width
+            height: visible ? (tema.tactil ? 46 : 36) : 0
+            color: tema.marcado
+            Icono { id: suLupa; x: 14; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 16; nombre: "edit-find"; color: tema.acento }
+            Text {
+                anchors { left: suLupa.right; leftMargin: 8; right: saltos.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                font.pixelSize: raiz.menor + 1
+                color: tema.texto
+                text: "«" + raiz.modelo.busca.trim() + "» · " + (franjaBusca.todos === 0 ? "nada en la agenda" : franjaBusca.todos + " en la agenda" + (raiz.vista === "lista" && raiz.modelo.halladosAntes() > 0 ? ", " + raiz.modelo.halladosAntes() + " de antes de hoy" : franjaBusca.sitio === "" || franjaBusca.vistos === franjaBusca.todos ? "" : ", " + (franjaBusca.vistos === 0 ? "ninguno" : franjaBusca.vistos) + franjaBusca.sitio))
+            }
+            Row {
+                id: saltos
+                anchors { right: parent.right; rightMargin: raiz.ancha ? 12 : 4; verticalCenter: parent.verticalCenter }
+                Boton { visible: franjaBusca.todos > 0; text: "El resultado anterior"; icono: "go-up"; soloIcono: true; onClicked: raiz.irAOtro(-1) }
+                Boton { visible: franjaBusca.todos > 0; text: "El resultado siguiente"; icono: "go-down"; soloIcono: true; onClicked: raiz.irAOtro(1) }
+                Boton { text: "Quitar el filtro"; atajo: "Esc"; icono: "window-close"; soloIcono: true; onClicked: raiz.filtroQuitado() }
             }
         }
         Loader { // la semana, o el mes entero
@@ -676,6 +727,8 @@ FocusScope {
             e.accepted = true
             if (e.key === Qt.Key_Escape && raiz.cuantas > 0) {
                 raiz.elegidas = {}
+            } else if (e.key === Qt.Key_Escape && raiz.filtrada) {
+                raiz.filtroQuitado()
             } else if (e.key === Qt.Key_Delete && raiz.cuantas > 0) {
                 raiz.enVarias("eliminar")
             } else if (e.key === Qt.Key_Space && hay) {
@@ -742,7 +795,7 @@ FocusScope {
 
     // ---------- La lista ----------
 
-    Text { visible: raiz.vista === "lista" && lista.count === 0; anchors.centerIn: lista; text: "Nada previsto."; font.pixelSize: raiz.fuente; color: tema.tenue }
+    Text { visible: raiz.vista === "lista" && lista.count === 0; anchors.centerIn: lista; text: raiz.filtrada ? "Nada coincide en la agenda." : "Nada previsto."; font.pixelSize: raiz.fuente; color: tema.tenue }
 
     ListView {
         id: lista
@@ -765,7 +818,7 @@ FocusScope {
         TapHandler { onPressedChanged: if (pressed) { raiz.enfocada(); if (!ficha.opened) raiz.enfocar() } }
         header: Loader { // las cuentas atrás; en el escritorio están bajo el árbol
             width: lista.width
-            active: !raiz.ancha && raiz.modelo.cuentas.length > 0
+            active: !raiz.ancha && raiz.modelo.cuentas.length > 0 && !raiz.filtrada
             sourceComponent: cuentas
             height: active ? 74 : 0
             onHeightChanged: if (!lista.moving && lista.contentY <= 1) Qt.callLater(lista.positionViewAtBeginning)

@@ -587,6 +587,16 @@ static void enLaAgenda(Vistas &s, bool dedo)
     modelo->setProperty("filtro", "evento");
     VER(modelo->filaDe(linea("Pedir micros")) < 0 && modelo->filaDe(linea("Ferreter")) >= 0);
     modelo->setProperty("filtro", "todo");
+    // Lo que se busca deja solo lo que coincide, y se puede ir de uno a otro.
+    modelo->setProperty("busca", "@ana micrs");
+    VER(modelo->filaDe(linea("Pedir micros")) >= 0 && modelo->filaDe(linea("Ferreter")) < 0 && modelo->hallados() == QVariantList{linea("Pedir micros")});
+    VER(modelo->otroHallado(-1, modelo->property("hoy").toString(), 1) == linea("Pedir micros") && modelo->halladosEn("lista", modelo->property("hoy").toString()) == 1);
+    espera();
+    modelo->setProperty("busca", "zzz");
+    VER(modelo->rowCount() == 0 && modelo->hallados().isEmpty() && modelo->otroHallado(-1, "2026-12-01", 1) == -1);
+    modelo->setProperty("busca", "");
+    VER(modelo->filaDe(linea("Ferreter")) >= 0);
+    espera();
     // Cualquier día elegido se ve, aunque haya pasado o esté vacío.
     for (const char *d : {"2026-11-03", "2027-02-02"}) {
         QMetaObject::invokeMethod(a, "irADia", Q_ARG(QString, QString(d)));
@@ -982,9 +992,81 @@ static void enLosProcesos(Vistas &s, bool dedo)
             linea = x.linea;
     QMetaObject::invokeMethod(p, "irA", Q_ARG(int, linea));
     QTest::qWait(100);
-    VER(modelo->hoja() == "cen" && abierto(deUnPaso) && deUnPaso->property("fila").toInt() == 7);
+    VER(modelo->hoja() == "cen" && !abierto(deUnPaso) && p->property("fila").toInt() == 7 && p->property("col").toInt() == 0 && modelo->filaDe(7) >= 0);
+    // A la casilla en la que se cruzan un centro y un paso, aunque su bloque esté plegado; o al ponente.
+    const auto lleva = [&](const QString &q, const QString &hoja, int fila, int col) {
+        const QStringList r = hallado(q);
+        int linea = -1;
+        for (const Fila &x : s.boveda.resultados()->filas())
+            if (x.tipo == "proceso" && linea < 0)
+                linea = x.linea;
+        modelo->plegarTodo(true);
+        QMetaObject::invokeMethod(p, "irA", Q_ARG(int, linea));
+        QTest::qWait(60);
+        return modelo->hoja() == hoja && p->property("fila").toInt() == fila && p->property("col").toInt() == col && modelo->filaDe(fila) >= 0;
+    };
+    VER(lleva("olmo informe final", "cen", 4, 1));
+    VER(lleva("#pino carta", "cen", 8, 2));
+    VER(lleva("#huerto importe", "act", 10, 2));
+    VER(lleva("@Oscar_Gil", "act", 8, 2));
+    VER(lleva("#olmo-", "cen", 7, 1)); // solo el centro: el paso por el que va
+    // Organizar.
+    modelo->setProperty("hoja", "cen");
+    VER(modelo->columnasOrden().size() == 4 && modelo->columnasOrden()[3].toMap()["fijo"].toBool() && modelo->filasOrden().size() == 6);
+    VER(modelo->moverColumna(2, 0).value("ok").toBool() && s.texto().contains(QString::fromUtf8("| PINO     | ROBLE    | OLMO     | ░░░ |")) && s.texto().contains(QString::fromUtf8("|     7202 |     7200 |     7201 | ░░░ |")));
+    modelo->deshacer();
+    VER(s.texto() == T);
+    QVariantMap nuevo = modelo->anadirEntidad(QString::fromUtf8("#-ENCINA-------------"), {"7203"}, -1);
+    VER(nuevo["ok"].toBool() && nuevo["col"].toInt() == 3 && s.texto().contains(QString::fromUtf8("| PINO     | ENCINA   | ░░░ |")) && s.texto().contains(QString::fromUtf8("| 'SEG_DOC | 'SEG_DOC | ░░░ |")));
+    VER(!modelo->anadirEntidad("#-ENCINA", {}, -1)["ok"].toBool() && !modelo->anadirEntidad(QString::fromUtf8("#-ENCINA·cur·X"), {}, -1)["ok"].toBool());
+    modelo->deshacer();
+    VER(s.texto() == T);
+    VER(modelo->anadirFila(6, "paso", "=NOTA", "Una nota").value("ok").toBool() && modelo->celda(7, 0)["clase"] == "texto" && modelo->celda(7, 0)["estado"] == "p");
+    modelo->deshacer();
+    VER(modelo->moverFila(5, 3).value("ok").toBool() && s.texto().indexOf("SEGUIMIENTO") < s.texto().indexOf("CIERRE") && s.texto().indexOf("carta") < s.texto().indexOf("CIERRE"));
+    modelo->deshacer();
+    VER(modelo->grupos().size() == 2 && modelo->grupos()[1].toMap()["hechas"].toInt() == 2);
+    VER(modelo->vaciar(modelo->grupos()[1].toMap()["filas"].toList()).value("ok").toBool() && s.texto() == cambia("| ████████ | SEG_COMU |", "| SEG_COMU | SEG_COMU |").replace(QString::fromUtf8("| 'SEG_DOC | ████████ |"), "| 'SEG_DOC | 'SEG_DOC |"));
+    modelo->deshacer();
+    modelo->setProperty("hoja", "act");
+    VER(modelo->anadirPonente(0, "Marta Domínguez Ruiz").value("ok").toBool() && s.texto() == cambia("| Ana      | Ponente  |", "| Ana      | Marta    |").replace(QString::fromUtf8("| Ruiz     | Ponente  |"), QString::fromUtf8("| Ruiz     | Domíngue |")));
+    modelo->deshacer();
+    VER(modelo->anadirPonente(2, "").value("ok").toBool() && modelo->columnas() == "cxcx" && modelo->quitarColumna(3).value("ok").toBool() && s.texto() == T);
+    modelo->deshacer();
+    modelo->deshacer();
+    VER(s.texto() == T);
+    // La pantalla de organizar: con Alt y las flechas, y arrastrando.
+    modelo->setProperty("hoja", "cen");
+    QMetaObject::invokeMethod(p, "organizar", Q_ARG(QString, QString("col")), Q_ARG(int, 0));
+    QTest::qWait(150);
+    s.t(Qt::Key_Down, Qt::AltModifier);
+    espera();
+    VER(s.texto().contains(QString::fromUtf8("| OLMO     | ROBLE    | PINO     | ░░░ |")));
+    s.t(Qt::Key_Z, Qt::ControlModifier);
+    espera();
+    VER(s.texto() == T);
+    {
+        QQuickItem *lista = nullptr;
+        for (QObject *o : p->findChildren<QObject *>("ordenFilas"))
+            lista = qobject_cast<QQuickItem *>(o);
+        QQuickItem *v = lista ? lista->property("lista").value<QQuickItem *>() : nullptr;
+        VER(v);
+        if (v) {
+            const QPoint a = v->mapToScene(QPointF(14, 38 * 1.5)).toPoint(), b = v->mapToScene(QPointF(14, 38 * 4 - 4)).toPoint(); // el informe final, al final del seguimiento
+            QTest::mousePress(ventana, Qt::LeftButton, {}, a);
+            for (int i = 1; i <= 8; ++i) {
+                QTest::mouseMove(ventana, a + (b - a) * i / 8);
+                QTest::qWait(10);
+            }
+            QTest::mouseRelease(ventana, Qt::LeftButton, {}, b);
+            espera();
+            VER(s.texto().indexOf("SEGUIMIENTO") < s.texto().indexOf("FIN_COMU") && s.texto().indexOf("FIN_COMU") < s.texto().indexOf(QString::fromUtf8("# ▒ ACTIV")));
+            modelo->deshacer();
+            VER(s.texto() == T);
+        }
+    }
     s.t(Qt::Key_Escape);
-    QTest::qWait(100);
+    QTest::qWait(150);
     // El texto, y volver.
     s.una()->setProperty("pideTexto", true);
     QTest::qWait(30);

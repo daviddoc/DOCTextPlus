@@ -81,6 +81,25 @@ Resultado marcar(const Documento &d, int tabla, const QList<Cambio> &cuales);
 Resultado ponerEstado(const Documento &d, int tabla, int fila, int col, Estado a);
 Resultado ponerTexto(const Documento &d, int tabla, int fila, int col, const QString &texto);
 
+// La estructura (organizar.cpp). «en» es la columna delante de la que va, la de un centro, una actividad o una
+// separación; -1, su sitio habitual. «tras» y «antes» son filas de la tabla.
+Resultado nuevoCentro(const Documento &d, const QString &etiqueta, const QStringList &valores, int en = -1);
+Resultado nuevaActividad(const Documento &d, const QString &etiqueta, const QStringList &otros, int en = -1); // «otros»: los datos que siguen al tipo y al título
+Resultado nuevoPonente(const Documento &d, int tabla, int col, int *donde = nullptr);
+Resultado quitarColumna(const Documento &d, int tabla, int col); // de un centro, de una actividad con sus ponentes, o de otro ponente
+Resultado moverEntidad(const Documento &d, int tabla, int col, int en);
+Resultado renombrarEntidad(const Documento &d, int tabla, int col, const QString &nombre);
+Resultado ponerHueco(const Documento &d, int tabla, int en);
+Resultado quitarHueco(const Documento &d, int tabla, int en);
+Resultado nuevoPaso(const Documento &d, int tabla, int tras, const QString &codigo, const QString &desc);
+Resultado nuevaRaya(const Documento &d, int tabla, int tras, bool proceso, const QString &nombre); // un proceso o un subproceso
+Resultado quitarFila(const Documento &d, int tabla, int fila);
+int finDeBloque(const Tabla &t, int fila);          // un proceso va con lo suyo, y un subproceso también; sin incluirla
+int dondeCae(const Tabla &t, int fila, int antes);  // dónde quedaría de verdad; -1 si no puede
+Resultado moverFila(const Documento &d, int tabla, int fila, int antes);
+Resultado editarFila(const Documento &d, int tabla, int fila, const QString &codigo, const QString &desc); // en un proceso, «desc» es su nombre
+Resultado vaciar(const Documento &d, int tabla, const QList<int> &filas); // lo hecho vuelve a estar pendiente
+
 struct Horas { double horas = 0; int tarifa = 0; };
 bool leerHoras(const QString &texto, Horas *h); // «8h 60€»
 QString importeDe(const Horas &h);              // «480,00»

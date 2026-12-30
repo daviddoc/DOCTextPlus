@@ -343,6 +343,21 @@ void VistaProcesos::rehacer()
     emit cambio();
 }
 
+void VistaProcesos::descubrir(int fila)
+{
+    const procesos::Tabla *t = tabla();
+    if (!t)
+        return;
+    for (const procesos::Bloque &b : t->bloques())
+        if (b.filas.contains(fila)) {
+            m_aMano[m_hoja + claveDe(b)] = true;
+            m_aManoFicha[claveDe(b)] = true;
+        }
+    ++m_version;
+    rehacer();
+    if (m_ocultar && filaDe(fila) < 0)
+        ponerOcultar(false);
+}
 int VistaProcesos::filaDe(int fila) const
 {
     for (int i = 0; i < m_filas.size(); ++i)
@@ -691,6 +706,260 @@ void VistaProcesos::deshacer()
     mirar();
 }
 
+// ---------- Organizar ----------
+
+QVariantMap VistaProcesos::cambiar(const std::function<procesos::Resultado()> &hacer, const QString &mensaje)
+{
+    if (const QString e = impedimento(); !e.isEmpty())
+        return respuesta(false, e);
+    m_solosDe.clear(); // con otras filas, otra vez lo que está a medias; lo desplegado a mano se queda
+    return aplicar(hacer(), mensaje);
+}
+QVariantList VistaProcesos::columnasOrden() const
+{
+    QVariantList r;
+    const procesos::Tabla *t = tabla();
+    if (!t)
+        return r;
+    int ultimo = -1;
+    for (int j = 0; j < t->leyenda; ++j)
+        if (t->cols[j].clase == Hueco)
+            ultimo = j;
+    for (int j = 0; j < t->leyenda; ++j) {
+        if (t->cols[j].clase == Hueco) {
+            r += QVariantMap{{QStringLiteral("clase"), QStringLiteral("hueco")}, {QStringLiteral("col"), j}, {QStringLiteral("nombre"), j == ultimo ? tr("Final de la tabla") : tr("Separación")}, {QStringLiteral("detalle"), QString()}, {QStringLiteral("ponentes"), QVariantList()}, {QStringLiteral("fijo"), j == ultimo}};
+            continue;
+        }
+        for (const procesos::Entidad &e : t->entidades)
+            if (e.col == j) {
+                QVariantList p;
+                const QList<int> cols = t->actividades ? e.columnas() : QList<int>();
+                for (const int c : cols)
+                    if (cols.size() > 1 || !t->ponente(c).isEmpty())
+                        p += QVariantMap{{QStringLiteral("col"), c}, {QStringLiteral("nombre"), t->ponente(c).isEmpty() ? tr("Ponente sin nombre") : t->ponente(c)}, {QStringLiteral("extra"), c != e.col}};
+                r += QVariantMap{{QStringLiteral("clase"), QStringLiteral("entidad")}, {QStringLiteral("col"), j}, {QStringLiteral("nombre"), t->nombre(e)}, {QStringLiteral("detalle"), detalle(*t, e)}, {QStringLiteral("ponentes"), p}, {QStringLiteral("fijo"), false}, {QStringLiteral("cabecera"), e.nombre}};
+            }
+    }
+    return r;
+}
+QVariantList VistaProcesos::filasOrden() const
+{
+    QVariantList r;
+    if (const procesos::Tabla *t = tabla())
+        for (int i = 0; i < t->filas.size(); ++i) {
+            const procesos::Renglon &x = t->filas[i];
+            if (x.clase != Proceso && x.clase != Sub && x.clase != Paso)
+                continue;
+            r += QVariantMap{{QStringLiteral("clase"), x.clase == Proceso ? QStringLiteral("proceso") : x.clase == Sub ? QStringLiteral("sub") : QStringLiteral("paso")}, {QStringLiteral("fila"), i}, {QStringLiteral("codigo"), x.codigo},
+                             {QStringLiteral("nombre"), x.clase == Paso ? x.desc : legible(x.nombre)}, {QStringLiteral("dep"), x.dep}, {QStringLiteral("conDatos"), x.clase == Paso && t->tipo(i) != Casilla}};
+        }
+    return r;
+}
+QStringList VistaProcesos::etiquetasLibres(const QString &escrito) const
+{
+    const procesos::Tabla *t = tabla();
+    if (!t || !m_boveda)
+        return {};
+    const QString q = sinTildes(QString(escrito).remove(u'#')).trimmed();
+    static const QRegularExpression deCentro(QStringLiteral("^-[^·]+?-{3,}$")), deActividad(QStringLiteral("^-[^·]+·[^·]+·.*[^·].*$"));
+    QList<std::pair<int, QString>> l;
+    for (const QString &e : m_boveda->todasLasEtiquetas()) {
+        int k = -1, c = -1;
+        if (!(t->actividades ? deActividad : deCentro).match(e).hasMatch() || hallarEtiqueta(m_doc, e, &k, &c))
+            continue;
+        if (const int n = q.isEmpty() ? 0 : parecido(q, sinTildes(e)); n >= 0)
+            l.append({n, u'#' + e});
+    }
+    std::stable_sort(l.begin(), l.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+    QStringList r;
+    for (const auto &x : std::as_const(l))
+        r += x.second;
+    return r;
+}
+QStringList VistaProcesos::personasLibres(int col, const QString &escrito) const
+{
+    QStringList ya;
+    if (const procesos::Tabla *t = tabla())
+        if (const procesos::Entidad *e = t->de(col))
+            for (const int c : e->columnas())
+                ya += t->ponente(c);
+    const QString q = sinTildes(QString(escrito).remove(u'@')).trimmed();
+    QList<std::pair<int, QString>> l;
+    if (m_boveda)
+        for (const datos::Persona &p : m_boveda->datos()->arroba())
+            if (const int n = q.isEmpty() ? 0 : parecido(q, sinTildes(p.nombre)); n >= 0 && !ya.contains(p.nombre))
+                l.append({n, p.nombre});
+    std::stable_sort(l.begin(), l.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+    QStringList r;
+    for (const auto &x : std::as_const(l))
+        if (!r.contains(x.second))
+            r += x.second;
+    return r;
+}
+QString VistaProcesos::leida(const QString &etiqueta) const
+{
+    procesos::Etiqueta e;
+    const procesos::Tabla *t = tabla();
+    if (!t || !leerEtiqueta(etiqueta, &e) || t->actividades == e.tipo.isEmpty())
+        return {};
+    return t->actividades ? QStringList{e.centro, e.tipo, e.titulo}.join(QStringLiteral(" · ")) : e.centro;
+}
+QStringList VistaProcesos::otrosDatos() const
+{
+    QStringList r;
+    int n = 0;
+    if (const procesos::Tabla *t = tabla())
+        for (const procesos::Renglon &x : t->filas)
+            if (x.clase == Dato && ++n > (t->actividades ? 2 : 0))
+                r += !x.desc.isEmpty() ? x.desc : nombresDeDatos().value(x.codigo.toUpper(), legible(x.codigo));
+    return r;
+}
+QVariantMap VistaProcesos::anadirEntidad(const QString &etiqueta, const QStringList &otros, int en)
+{
+    const procesos::Tabla *t = tabla();
+    const bool act = t && t->actividades;
+    QVariantMap r = cambiar([&] { return act ? nuevaActividad(m_doc, etiqueta, otros, en) : nuevoCentro(m_doc, etiqueta, otros, en); }, act ? tr("Actividad añadida") : tr("Centro añadido"));
+    int k = -1, c = -1;
+    r.insert(QStringLiteral("col"), r.value(QStringLiteral("ok")).toBool() && hallarEtiqueta(m_doc, etiqueta, &k, &c) ? c : -1);
+    return r;
+}
+// «Ana María Ruiz Gil» → Ana María y Ruiz, cortados a lo que cabe.
+static QStringList enDos(const QString &persona, int ancho)
+{
+    static const QRegularExpression centro(QStringLiteral("\\s*\\(.*$"));
+    const QStringList p = QString(persona).remove(u'@').remove(centro).simplified().split(u' ', Qt::SkipEmptyParts);
+    const qsizetype n = p.size() > 3 ? 2 : 1;
+    return {p.mid(0, n).join(u' ').left(ancho).trimmed(), p.value(n).left(ancho)};
+}
+QVariantMap VistaProcesos::anadirPonente(int col, const QString &persona)
+{
+    return cambiar([&]() -> procesos::Resultado {
+        procesos::Documento d = m_doc;
+        const procesos::Tabla &antes = d.tablas[m_tabla];
+        const procesos::Entidad *e = antes.de(col);
+        if (!e)
+            return {{}, tr("No encuentro esa actividad")};
+        // El primero que esté sin nombre; si todos lo tienen, una columna más.
+        int donde = -1;
+        const int b = antes.bloquePonentes();
+        QList<int> filas;
+        for (int i = b + 1; b >= 0 && i < antes.filas.size() && antes.filas[i].clase != Proceso && filas.size() < 2; ++i)
+            if (antes.filas[i].clase == Paso)
+                filas += i;
+        for (const int c : e->columnas())
+            if (donde < 0 && !persona.isEmpty() && !filas.isEmpty() && antes.estado(filas[0], c) == Pendiente)
+                donde = c;
+        if (donde < 0) {
+            const procesos::Resultado r = nuevoPonente(d, m_tabla, e->col, &donde);
+            if (!r.error.isEmpty() || persona.isEmpty())
+                return r;
+            d = leer(r.texto);
+        }
+        const QStringList dos = enDos(persona, d.tablas[m_tabla].ancho);
+        for (qsizetype i = 0; i < filas.size(); ++i)
+            if (!dos.value(i).isEmpty()) {
+                const procesos::Resultado r = ponerTexto(d, m_tabla, filas[i], donde, dos[i]);
+                if (!r.error.isEmpty())
+                    return r;
+                d = leer(r.texto);
+            }
+        return {d.lineas.join(u'\n'), {}};
+    }, tr("Ponente añadido"));
+}
+QVariantMap VistaProcesos::quitarColumna(int col)
+{
+    const procesos::Tabla *t = tabla();
+    const bool hueco = t && col >= 0 && col < t->cols.size() && t->cols[col].clase == Hueco;
+    const procesos::Entidad *e = t ? t->de(col) : nullptr;
+    const QString que = hueco ? tr("Separación quitada") : !e ? QString() : e->col == col ? tr("%1, fuera de la tabla").arg(t->nombre(*e)) : tr("Ponente quitado");
+    return cambiar([&] { return hueco ? quitarHueco(m_doc, m_tabla, col) : procesos::quitarColumna(m_doc, m_tabla, col); }, que);
+}
+QString VistaProcesos::loQueSePierde(int col, int fila) const
+{
+    const procesos::Tabla *t = tabla();
+    if (!t)
+        return {};
+    const procesos::Entidad *e = col >= 0 ? t->de(col) : nullptr;
+    const QList<int> cols = col < 0 ? suyas(*t) : e && e->col == col ? e->columnas() : QList<int>{col};
+    int hechas = 0, valores = 0;
+    for (int i = 0; i < t->filas.size(); ++i)
+        if (t->filas[i].clase == Paso && (fila < 0 || fila == i))
+            for (const int c : cols) {
+                hechas += t->estado(i, c) == Hecho;
+                valores += t->estado(i, c) == ConValor;
+            }
+    QStringList r;
+    if (hechas)
+        r += hechas == 1 ? tr("1 casilla hecha") : tr("%1 casillas hechas").arg(hechas);
+    if (valores)
+        r += valores == 1 ? tr("1 dato escrito") : tr("%1 datos escritos").arg(valores);
+    return r.join(tr(" y "));
+}
+QVariantMap VistaProcesos::moverColumna(int col, int en)
+{
+    const procesos::Tabla *t = tabla();
+    if (!t || col < 0 || col >= t->cols.size() || t->cols[col].clase != Hueco)
+        return cambiar([&] { return moverEntidad(m_doc, m_tabla, col, en); }, {});
+    if (en == col || en == col + 1)
+        return respuesta(true, {});
+    return cambiar([&]() -> procesos::Resultado { // quitarla de aquí y ponerla allí
+        const procesos::Resultado r = quitarHueco(m_doc, m_tabla, col);
+        return r.error.isEmpty() ? procesos::ponerHueco(leer(r.texto), m_tabla, en > col ? en - 1 : en) : r;
+    }, {});
+}
+QVariantMap VistaProcesos::ponerHueco(int en) { return cambiar([&] { return procesos::ponerHueco(m_doc, m_tabla, en); }, tr("Separación añadida")); }
+QVariantMap VistaProcesos::renombrar(int col, const QString &nombre) { return cambiar([&] { return renombrarEntidad(m_doc, m_tabla, col, nombre); }, tr("Nombre cambiado")); }
+QVariantMap VistaProcesos::anadirFila(int tras, const QString &clase, const QString &codigo, const QString &nombre)
+{
+    QVariantMap r = cambiar([&] { return clase == QLatin1String("paso") ? nuevoPaso(m_doc, m_tabla, tras, codigo, nombre) : nuevaRaya(m_doc, m_tabla, tras, clase == QLatin1String("proceso"), nombre); }, clase == QLatin1String("paso") ? tr("Paso añadido") : tr("Apartado añadido"));
+    r.insert(QStringLiteral("fila"), tras + 1);
+    return r;
+}
+QVariantMap VistaProcesos::cambiarFila(int fila, const QString &codigo, const QString &nombre) { return cambiar([&] { return editarFila(m_doc, m_tabla, fila, codigo, nombre); }, {}); }
+QVariantMap VistaProcesos::moverFila(int fila, int antes) { return cambiar([&] { return procesos::moverFila(m_doc, m_tabla, fila, antes); }, {}); }
+int VistaProcesos::dondeCae(int fila, int antes) const { return tabla() ? procesos::dondeCae(*tabla(), fila, antes) : -1; }
+QVariantMap VistaProcesos::quitarFila(int fila) { return cambiar([&] { return procesos::quitarFila(m_doc, m_tabla, fila); }, tr("Fila quitada")); }
+QVariantList VistaProcesos::grupos() const
+{
+    QVariantList r;
+    const procesos::Tabla *t = tabla();
+    if (!t)
+        return r;
+    for (const procesos::Bloque &b : t->bloques()) {
+        QString sub;
+        QVariantList filas;
+        int hechas = 0;
+        const auto cerrar = [&] {
+            if (!filas.isEmpty()) {
+                const procesos::Renglon &a = t->filas[filas.first().toInt()], &z = t->filas[filas.last().toInt()];
+                const auto n = [](const procesos::Renglon &x) { return x.desc.isEmpty() ? x.codigo : x.desc; };
+                r += QVariantMap{{QStringLiteral("nombre"), legible(claveDe(b)) + (sub.isEmpty() ? QString() : QStringLiteral(" › ") + legible(sub))}, {QStringLiteral("detalle"), filas.size() == 1 ? n(a) : tr("de «%1» a «%2»").arg(n(z), n(a))}, {QStringLiteral("filas"), filas}, {QStringLiteral("hechas"), hechas}};
+            }
+            filas.clear();
+            hechas = 0;
+        };
+        for (const int i : b.filas) {
+            if (t->filas[i].clase == Sub) {
+                cerrar();
+                sub = t->filas[i].nombre;
+                continue;
+            }
+            filas += i;
+            for (const int c : suyas(*t))
+                hechas += t->estado(i, c) == Hecho;
+        }
+        cerrar();
+    }
+    return r;
+}
+QVariantMap VistaProcesos::vaciar(const QVariantList &filas)
+{
+    QList<int> l;
+    for (const QVariant &f : filas)
+        l += f.toInt();
+    return cambiar([&] { return procesos::vaciar(m_doc, m_tabla, l); }, tr("Año reiniciado: casillas vacías otra vez"));
+}
+
 // ---------- Buscar ----------
 
 static bool salteado(const QString &aguja, const QString &pajar)
@@ -734,7 +1003,7 @@ QList<Fila> VistaProcesos::hallar(const QString &texto, const QString &consulta,
     };
     const procesos::Documento d = leer(texto);
     QList<Fila> r;
-    int pasos = 0;
+    int pasos = 0, cruces = 0;
     for (int k = 0; k < d.tablas.size(); ++k) {
         const procesos::Tabla &t = d.tablas[k];
         for (const procesos::Entidad &e : t.entidades) {
@@ -769,13 +1038,58 @@ QList<Fila> VistaProcesos::hallar(const QString &texto, const QString &consulta,
                 if (dudosos.isEmpty())
                     continue;
             }
-            if (!en(libres, nombre + u' ' + palabras(detalle(t, e) + u' ' + suyos.join(u' ')) + (t.actividades ? QStringLiteral(" actividad") : QStringLiteral(" centro")), false))
+            if (!en(libres, nombre + u' ' + palabras(detalle(t, e) + u' ' + suyos.join(u' ')) + (t.actividades ? QStringLiteral(" actividad") : QStringLiteral(" centro")), false)) {
+                // «roble informe final», «#roble importe»: lo que no es suyo, de un paso: la casilla en la que se cruzan.
+                QStringList resto;
+                bool alguna = !etiquetas.isEmpty() || !quienes.isEmpty();
+                for (const QString &w : std::as_const(libres))
+                    if (w.size() > 2 && nombre.contains(w))
+                        alguna = true;
+                    else
+                        resto += w;
+                for (int i = 0; alguna && !resto.isEmpty() && i < t.filas.size() && cruces < 40; ++i) {
+                    const procesos::Renglon &x = t.filas[i];
+                    if (x.clase != Paso || !en(resto, palabras(x.desc + u' ' + x.codigo), false))
+                        continue;
+                    for (const int c : e.columnas()) {
+                        const QChar l = letra(t, i, c);
+                        const QString quien = t.ponente(c);
+                        if (l == u' ' || (!quienes.isEmpty() && !dudosos.contains(quien) && !dudosos.contains(tr("%1 (posible)").arg(quien))))
+                            continue;
+                        QStringList q{t.nombre(e)};
+                        if (t.actividades && i > t.bloquePonentes() && !quien.isEmpty())
+                            q += quien;
+                        q += l == u'd' ? tr("hecho") : l == u'n' ? tr("no aplica") : l == u'p' ? tr("pendiente") : valorDe(t, i, c);
+                        ++cruces;
+                        r.append({x.desc.isEmpty() ? x.codigo : x.desc, q.join(QStringLiteral(" · ")), QStringLiteral("proceso"), nota, Celda + k * 1000000 + i * 1000 + c, 0});
+                    }
+                }
                 continue;
+            }
             const QVariantMap m = resumen(t, e);
             QStringList p{m.value(QStringLiteral("etapa")).toString()};
             if (const QStringList &l = quienes.isEmpty() ? suyos : dudosos; !l.isEmpty())
                 p += l.join(QStringLiteral(", "));
-            r.append({t.nombre(e), p.join(QStringLiteral(" · ")), QStringLiteral("proceso"), nota, Entidad + k * 1000 + e.col, 0});
+            // Lleva al ponente buscado o, si no, al paso por el que va.
+            int fila = -1, col = e.col;
+            const QList<procesos::Bloque> bs = t.bloques();
+            const auto delBloque = [&](int b, bool pendiente) { // de abajo arriba, que es el orden en que se hacen
+                for (qsizetype i = bs[b].filas.size() - 1; i >= 0 && fila < 0; --i)
+                    if (const int f = bs[b].filas[i]; t.filas[f].clase == Paso && (letra(t, f, col) == u'p' || letra(t, f, col) == u'h' || (!pendiente && letra(t, f, col) != u' ')))
+                        fila = f;
+            };
+            if (!quienes.isEmpty() && !dudosos.isEmpty()) {
+                const QString quien = QString(dudosos.first()).remove(tr("%1 (posible)").arg(QString()));
+                for (const int c : e.columnas())
+                    if (t.ponente(c) == quien)
+                        col = c;
+                for (fila = t.bloquePonentes() + 1; fila < t.filas.size() && t.filas[fila].clase != Paso; ++fila) { }
+            } else if (const int b = porDonde(t, bs, {e.col}); b >= 0) {
+                delBloque(b, true);
+            } else if (!bs.isEmpty()) {
+                delBloque(0, false);
+            }
+            r.append({t.nombre(e), p.join(QStringLiteral(" · ")), QStringLiteral("proceso"), nota, Celda + k * 1000000 + qBound(0, fila, 999) * 1000 + col, 0});
         }
         if (!etiquetas.isEmpty() || !quienes.isEmpty())
             continue;
@@ -797,15 +1111,21 @@ QList<Fila> VistaProcesos::hallar(const QString &texto, const QString &consulta,
 QVariantMap VistaProcesos::hallado(int linea) const
 {
     int tabla = -1, col = -1, fila = -1;
-    if (linea >= Entidad) {
-        tabla = (linea - Entidad) / 1000;
-        col = (linea - Entidad) % 1000;
+    if (linea >= Celda) {
+        tabla = (linea - Celda) / 1000000;
+        fila = (linea - Celda) / 1000 % 1000;
+        col = (linea - Celda) % 1000;
     } else {
         for (int k = 0; k < m_doc.tablas.size(); ++k)
             for (int i = 0; i < m_doc.tablas[k].filas.size(); ++i)
                 if (m_doc.tablas[k].filas[i].linea == linea) {
                     tabla = k;
                     fila = i;
+                    // La primera que falte o, si no falta ninguna, la primera.
+                    for (const QString &cuales : {QStringLiteral("ph"), QStringLiteral("dnv")})
+                        for (const int c : suyas(m_doc.tablas[k]))
+                            if (col < 0 && cuales.contains(letra(m_doc.tablas[k], i, c)))
+                                col = c;
                 }
     }
     return {{QStringLiteral("hoja"), tabla >= 0 && tabla < m_doc.tablas.size() ? hojaDe(m_doc.tablas[tabla]) : QString()}, {QStringLiteral("col"), col}, {QStringLiteral("fila"), fila}};

@@ -40,6 +40,8 @@ Item {
     readonly property var procesosVista: cargaProcesos.item
     readonly property bool enPropia: enAgenda || enProcesos // no se ve el texto
     signal buscarPedido(string texto)
+    signal filtroQuitado()
+    signal aAgenda(string etiqueta, string texto) // una tarea nueva
     signal aviso(string texto, bool conDeshacer, bool grave)
     // Buscar en la nota: lo que se busca es común a todas; dónde se está buscando, no.
     property var busqueda: null
@@ -260,6 +262,7 @@ Item {
             Component.onCompleted: { elegido = raiz.diaDeAgenda; empezar() }
             onElegidoChanged: raiz.diaDeAgenda = elegido
             modelo: agenda
+            onFiltroQuitado: raiz.filtroQuitado()
             boveda: raiz.boveda
             onEnfocada: raiz.enfocada()
             onBuscarPedido: texto => raiz.buscarPedido(texto)
@@ -285,6 +288,7 @@ Item {
             entidad: raiz.deProcesos
             onEntidadChanged: raiz.deProcesos = entidad
             modelo: procesos
+            onAAgenda: (etiqueta, texto) => raiz.aAgenda(etiqueta, texto)
             boveda: raiz.boveda
             onEnfocada: raiz.enfocada()
             onBuscarPedido: texto => raiz.buscarPedido(texto)

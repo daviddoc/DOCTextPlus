@@ -28,6 +28,8 @@ Item {
     signal renombrar(string ruta, string nombre)
     signal enlaceLeido(string enlace, bool nueva)
     signal buscarPedido(string texto)
+    signal filtroQuitado()
+    signal aAgenda(string etiqueta, string texto)
     signal aviso(string texto, bool conDeshacer, bool grave)
 
     // En una ventana estrecha no caben las dos cosas a la vez.
@@ -134,6 +136,8 @@ Item {
             onRenombrar: nombre => paneles.renombrar(documento.ruta, nombre)
             onEnfocada: if (vista.grupo) paneles.sesion.enfocar(vista.grupo)
             onBuscarPedido: texto => paneles.buscarPedido(texto)
+            onFiltroQuitado: paneles.filtroQuitado()
+            onAAgenda: (etiqueta, texto) => paneles.aAgenda(etiqueta, texto)
             onAviso: (texto, conDeshacer, grave) => paneles.aviso(texto, conDeshacer, grave)
             Connections {
                 target: una.vista

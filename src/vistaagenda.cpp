@@ -101,6 +101,15 @@ void VistaAgenda::ponerFiltro(const QString &f)
     emit cambioFiltro();
     rehacer();
 }
+void VistaAgenda::ponerBusca(const QString &b)
+{
+    if (b == m_busca)
+        return;
+    m_busca = b;
+    ++m_version;
+    rehacer();
+    emit cambioFiltro();
+}
 void VistaAgenda::ponerDesde(const QString &d)
 {
     if (d == m_desde)
@@ -304,7 +313,7 @@ VistaAgenda::Renglon VistaAgenda::filaPeriodo(const Elemento &e) const
 
 bool VistaAgenda::pasa(const Elemento &e) const
 {
-    return m_filtro == QLatin1String("tarea") ? e.clase != Evento : m_filtro != QLatin1String("evento") || e.clase == Evento;
+    return (m_filtro == QLatin1String("tarea") ? e.clase != Evento : m_filtro != QLatin1String("evento") || e.clase == Evento) && (m_busca.isEmpty() || coincide(e, m_busca));
 }
 
 static bool enElDia(const Elemento &a, const Elemento &b)
@@ -343,7 +352,9 @@ void VistaAgenda::rehacer()
     const auto porDia = [](const Elemento &a, const Elemento &b) { return a.dia != b.dia ? a.dia < b.dia : a.hora < b.hora; };
 
     // Lo de cada día, de hoy en adelante o desde el elegido, si es de antes.
-    const QString desde = m_desde.isEmpty() ? m_hoy : qMin(m_desde, m_hoy);
+    // Buscando algo, todo lo que coincida, también lo pasado, y sin días vacíos.
+    const bool busca = !m_busca.isEmpty();
+    const QString desde = busca ? QStringLiteral("0000") : m_desde.isEmpty() ? m_hoy : qMin(m_desde, m_hoy);
     QList<Elemento> tarde;
     for (const Elemento &e : std::as_const(vivas))
         if ((e.clase == Tarea || e.clase == Difusion) && !e.dia.isEmpty() && e.dia < desde)
@@ -414,6 +425,8 @@ void VistaAgenda::rehacer()
             }
             f += filaDe(e, false);
         }
+        if (busca && f.isEmpty())
+            continue;
         if (l.isEmpty()) {
             Renglon n;
             n.tipo = QStringLiteral("nada");
@@ -691,6 +704,80 @@ int VistaAgenda::filaDeDia(const QString &dia) const
         if (m_filas[i].tipo == QLatin1String("grupo") && m_filas[i].clase == QLatin1String("dia") && m_filas[i].dia >= dia)
             return i;
     return -1;
+}
+static bool toca(const Elemento &e, const QString &a, const QString &b) { return !e.dia.isEmpty() && e.dia <= b && (e.fin.isEmpty() ? e.dia : e.fin) >= a; }
+QList<const Elemento *> VistaAgenda::losHallados() const
+{
+    QList<const Elemento *> r;
+    QHash<QString, qsizetype> periodos; // cada uno, una vez: por el que empieza antes
+    for (const Elemento &e : m_doc.elementos) {
+        if (e.hecha || !pasa(e))
+            continue;
+        if (e.periodo()) {
+            const QString k = clavePeriodo(e);
+            if (const auto it = periodos.constFind(k); it != periodos.cend()) {
+                if (e.dia < r[*it]->dia)
+                    r[*it] = &e;
+                continue;
+            }
+            periodos.insert(k, r.size());
+        }
+        r += &e;
+    }
+    std::stable_sort(r.begin(), r.end(), [](const Elemento *a, const Elemento *b) { // sin fecha, al final
+        return a->dia.isEmpty() || b->dia.isEmpty() ? !a->dia.isEmpty() && b->dia.isEmpty() : a->dia != b->dia ? a->dia < b->dia : enElDia(*a, *b);
+    });
+    return r;
+}
+QVariantList VistaAgenda::hallados() const
+{
+    QVariantList r;
+    for (const Elemento *e : losHallados())
+        r += e->ln;
+    return r;
+}
+int VistaAgenda::halladosEn(const QString &vista, const QString &dia) const
+{
+    const QList<const Elemento *> l = losHallados();
+    if (vista == QLatin1String("lista"))
+        return int(l.size());
+    QString a, b;
+    if (vista == QLatin1String("semana")) {
+        a = agenda::lunes(dia);
+        b = agenda::mas(a, 6);
+    } else if (vista == QLatin1String("mes")) {
+        a = dia.left(8) + QStringLiteral("01");
+        b = dia.left(8) + QStringLiteral("31");
+    } else {
+        a = principioDeCurso(m_doc, dia);
+        b = agenda::mas(QDate::fromString(a, Qt::ISODate).addYears(1).toString(Qt::ISODate), -1);
+    }
+    return int(std::count_if(l.cbegin(), l.cend(), [&](const Elemento *e) {
+        if (vista == QLatin1String("tablero"))
+            return !e->periodo() && (e->clase != Evento || (e->fin.isEmpty() ? e->dia : e->fin) >= m_hoy);
+        if (e->clase == Espera)
+            return false;
+        // Las atrasadas salen también hoy.
+        return toca(*e, a, b) || (vista == QLatin1String("semana") && e->clase != Evento && !e->dia.isEmpty() && e->dia < a && m_hoy >= a && m_hoy <= b);
+    }));
+}
+int VistaAgenda::halladosAntes() const
+{
+    const QList<const Elemento *> l = losHallados();
+    return int(std::count_if(l.cbegin(), l.cend(), [&](const Elemento *e) { return !e->dia.isEmpty() && (e->fin.isEmpty() ? e->dia : e->fin) < m_hoy; }));
+}
+int VistaAgenda::otroHallado(int ln, const QString &dia, int paso) const
+{
+    const QList<const Elemento *> l = losHallados();
+    if (l.isEmpty())
+        return -1;
+    const auto en = std::find_if(l.cbegin(), l.cend(), [&](const Elemento *e) { return e->ln == ln; });
+    if (en != l.cend())
+        return l[(en - l.cbegin() + paso + l.size()) % l.size()]->ln;
+    // El primero desde ese día, o el último antes de él.
+    const auto desde = std::find_if(l.cbegin(), l.cend(), [&](const Elemento *e) { return e->dia.isEmpty() || e->dia >= dia; });
+    const qsizetype k = desde - l.cbegin() - (paso < 0);
+    return l[(k + l.size()) % l.size()]->ln;
 }
 bool VistaAgenda::seVe(int ln) const
 {

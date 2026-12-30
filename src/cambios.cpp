@@ -106,6 +106,17 @@ QString Boveda::buscarEtiqueta(const QString &vieja, const QString &escrita)
     return {};
 }
 
+QStringList Boveda::todasLasEtiquetas() const
+{
+    QStringList r = m_datos.etiquetas();
+    QSet<QString> ya;
+    for (const QString &t : std::as_const(r))
+        ya += t.toLower();
+    for (const Etiqueta &e : m_todasEtiquetas)
+        if (!ya.contains(e.clave))
+            r += e.texto;
+    return r;
+}
 bool Boveda::hayEtiqueta(const QString &nombre) const
 {
     const QString clave = etiquetaLimpia(nombre).toLower();

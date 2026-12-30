@@ -67,6 +67,35 @@ static int comparar(const QString &archivo)
                 for (const QJsonValue &y : o["lista"].toArray())
                     l.append({y["r"].toInt(), y["c"].toInt(), estado(y["state"].toString())});
                 r = marcar(d, t, l);
+            } else if (const QString q = o["que"].toString(); q == "centro" || q == "actividad") {
+                r = (q == "centro" ? nuevoCentro : nuevaActividad)(d, o["et"].toString(), {o["vs"][0].toString()}, o["at"].toInt());
+            } else if (q == "ponente") {
+                r = nuevoPonente(d, t, o["c"].toInt());
+            } else if (q == "quitarCol") {
+                r = quitarColumna(d, t, o["c"].toInt());
+            } else if (q == "moverCol") {
+                r = moverEntidad(d, t, o["c"].toInt(), o["at"].toInt());
+            } else if (q == "nombrar") {
+                r = renombrarEntidad(d, t, o["c"].toInt(), o["n"].toString());
+            } else if (q == "hueco") {
+                r = ponerHueco(d, t, o["at"].toInt());
+            } else if (q == "sinHueco") {
+                r = quitarHueco(d, t, o["at"].toInt());
+            } else if (q == "paso") {
+                r = nuevoPaso(d, t, o["r"].toInt(), o["cod"].toString(), o["de"].toString());
+            } else if (q == "raya") {
+                r = nuevaRaya(d, t, o["r"].toInt(), o["p"].toBool(), o["n"].toString());
+            } else if (q == "sinFila") {
+                r = quitarFila(d, t, o["r"].toInt());
+            } else if (q == "moverFila") {
+                r = moverFila(d, t, o["r"].toInt(), o["b"].toInt());
+            } else if (q == "editar") {
+                r = editarFila(d, t, o["r"].toInt(), o["cod"].toString(), o["de"].toString());
+            } else if (q == "vaciar") {
+                QList<int> l;
+                for (const QJsonValue &y : o["l"].toArray())
+                    l += y.toInt();
+                r = vaciar(d, t, l);
             } else if (o["que"] == "estado") {
                 r = ponerEstado(d, t, o["r"].toInt(), o["c"].toInt(), estado(o["v"].toString()));
             } else {

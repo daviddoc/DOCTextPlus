@@ -9,7 +9,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 1. **Guardar sin riesgo** (hecha).
 2. **Uso diario en escritorio** (hecha): pestañas, árbol de carpetas, paleta de comandos, atajos, panel derecho, paneles divididos, vista de lectura, buscar y reemplazar, tamaño de letra y varias bóvedas.
 3. **Escribir** (hecha): tablas, listas, títulos, llamadas, plegado, snippets, personas, etiquetas (también renombrarlas en todas las notas) y autocompletado.
-4. **Agenda y Procesos** (en marcha): la agenda y los procesos están hechos, con el buscador único; falta cambiar la estructura de las tablas de procesos.
+4. **Agenda y Procesos** (en marcha): la agenda y los procesos están hechos, con el buscador único.
 5. **Android** (primera versión hecha): archivos sueltos de otras apps y bóveda en una carpeta del dispositivo. También la barra de botones sobre el teclado.
 6. **El resto**: PDF, audio, exportar, tarjetas, temas y actualizaciones.
 
@@ -96,7 +96,7 @@ Una nota es una agenda si tiene dos de estas tres cosas: `proyectos:` en sus pro
 - **Intro** edita con el mismo panel; Intro guarda y Esc lo deja como estaba.
 - Las etiquetas y las personas son las de la bóveda (`.doctext`).
 - Varias a la vez: **Ctrl+clic** o **Espacio** las elige (en el móvil, «Elegir varias» del menú), y abajo se cambian de día o se borran.
-- **/** o **Ctrl+Mayús+F** busca a la vez en la agenda, en los procesos y en las notas, con `#etiqueta` y `@persona`; al elegir un resultado, la agenda va a él.
+- **/** o **Ctrl+Mayús+F** busca a la vez en la agenda, en los procesos y en las notas, con `#etiqueta` y `@persona`. En la agenda queda solo lo que coincide, en la vista que sea: una franja lo avisa, con el recuento, flechas para ir de uno a otro y una × (o **Esc**) para quitarlo.
 - **Ctrl+E**, o el lápiz y el calendario de arriba, cambian entre el texto y la agenda (o los procesos). Se recuerda lo último.
 - En la lista, al tocar un día del calendario se ve ese día, aunque haya pasado o no tenga nada.
 
@@ -107,6 +107,10 @@ Una nota de procesos lleva tablas con un paso en cada fila y un centro o una act
 - En el escritorio se ve la tabla entera; el nombre de una columna abre su ficha al lado. En el móvil, la lista y la ficha de cada uno; la tabla también se puede ver.
 - Cada clic, **Espacio** o **Intro** pasa al siguiente estado: vacío, hecho (verde), no aplica (naranja) y otra vez vacío. **D**, **N** y **P** van directos a hecho, no aplica y vacío. A trazos, lo que depende de otros.
 - Por tandas: se arrastra sobre las casillas, o **Mayús+flechas**, **Ctrl+clic** o **Ctrl+A**; en el móvil, se mantiene pulsada una y se tocan las demás.
+- Al elegir un resultado del buscador se va a su casilla. `roble informe final` lleva a la de ese centro y ese paso; un centro solo, al paso por el que va; `@persona`, a su nombre.
+- **O**, o el botón derecho sobre un nombre: **organizar**. Dos listas, columnas y pasos, que se ordenan arrastrando o con **Alt+↑** y **Alt+↓**; **Intro** cambia el nombre, **Supr** quita y **N** añade. También se ponen y quitan las separaciones `░░░` y los ponentes. **A** añade un centro o una actividad con su etiqueta.
+- Los pasos nuevos que llevan un texto tienen un `=` delante del código.
+- «Reiniciar el año» vacía lo hecho en los bloques que se elijan. «Llevar a la agenda» hace una tarea con el paso y su etiqueta.
 - El nombre de un paso, o **M**, lo enseña en todos, para marcarlo de seguido.
 - Las filas con un lápiz llevan un valor (nombre, horas, importe): al pulsar una celda se escribe, sin riesgo de borrarlo dando la vuelta a los estados.
 - Los bloques a medias salen desplegados. En los ajustes, cada bloque puede estar siempre plegado o desplegado, por separado en centros y actividades. **H** oculta lo hecho.

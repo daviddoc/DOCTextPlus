@@ -156,6 +156,7 @@ public:
     Q_INVOKABLE QString aplicarCambios();
     Q_INVOKABLE QString buscarEtiqueta(const QString &vieja, const QString &nueva); // sin «#»
     Q_INVOKABLE QString renombrarEtiqueta(const QString &vieja, const QString &nueva);
+    QStringList todasLasEtiquetas() const; // las de la lista base y las escritas en las notas, sin «#»
     Q_INVOKABLE bool hayEtiqueta(const QString &nombre) const;
     Q_INVOKABLE bool etiquetaEnBase(const QString &nombre) const; // ella o las de dentro
     Q_INVOKABLE QString deshacerCambios(); // los últimos, en todas las notas que nadie haya tocado desde entonces

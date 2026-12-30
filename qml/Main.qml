@@ -344,6 +344,13 @@ ApplicationWindow {
         }
     }
 
+    Binding { // lo que se busca en el panel deja en la agenda solo lo que coincide; ella lo avisa y deja quitarlo
+        target: ventana.vista ? ventana.vista.agenda : null
+        property: "busca"
+        value: panel.pestana === 1 && !panel.reemplazando ? panel.buscado.trim() : ""
+        when: ventana.vista !== null
+        restoreMode: Binding.RestoreNone
+    }
     function buscar() {
         verIzquierda()
         if (panel.reemplazando)
@@ -706,6 +713,9 @@ ApplicationWindow {
                 { id: "agenda-tablero", nombre: "Agenda: tablero", cuando: hay, hacer: () => ventana.enAgenda(a => a.ver("tablero")) },
                 { id: "agenda-categorias", nombre: "Agenda: categorías", cuando: hay, hacer: () => ventana.enAgenda(a => a.abrirCategorias("")) },
                 { id: "procesos", nombre: "Procesos: abrirlos, o cambiar entre procesos y texto", atajo: "Ctrl+Alt+P", cuando: hay, hacer: () => ventana.verProcesos() },
+                { id: "procesos-anadir", nombre: "Procesos: añadir un centro o una actividad", cuando: hay, hacer: () => ventana.enProcesos(p => p.anadir()) },
+                { id: "procesos-organizar", nombre: "Procesos: organizar las columnas y los pasos", cuando: hay, hacer: () => ventana.enProcesos(p => p.organizar("col", -1)) },
+                { id: "procesos-reiniciar", nombre: "Procesos: reiniciar el año", cuando: hay, hacer: () => ventana.enProcesos(p => p.reiniciar()) },
                 { id: "procesos-ajustes", nombre: "Procesos: ajustes, bloques plegados y desplegados", cuando: hay, hacer: () => ventana.enProcesos(p => p.ajustes()) },
                 { id: "agenda-anadir", nombre: "Agenda: añadir una tarea o un evento", atajo: "Ctrl+Alt+Q", cuando: hay, hacer: () => ventana.enAgenda(a => a.anadir("")) },
                 { id: "adjuntar", nombre: "Adjuntar archivos a la nota", atajo: "Ctrl+Alt+F", cuando: () => prosa() && !ventana.nota.externa, hacer: () => ventana.pedirAdjuntos() },
@@ -1157,6 +1167,8 @@ ApplicationWindow {
     }
     Paneles {
         id: paneles
+        onAAgenda: (etiqueta, texto) => ventana.enAgenda(a => a.anadirEn({ clase: "dia", dia: "", texto: texto, proyectos: [etiqueta] }))
+        onFiltroQuitado: { panel.olvidar(); ventana.enfocar() }
         onBuscarPedido: texto => { ventana.verIzquierda(); if (panel.reemplazando) panel.ponerReemplazar(false); panel.irABuscar(texto) }
         onAviso: (texto, conDeshacer, grave) => ventana.mostrarAviso(texto, conDeshacer ? () => { if (ventana.vista && ventana.vista.enPropia) (ventana.vista.enAgenda ? ventana.vista.agenda : ventana.vista.procesos).deshacer() } : null, grave, "")
         anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; top: cabecera.bottom; bottom: barraMovil.top }

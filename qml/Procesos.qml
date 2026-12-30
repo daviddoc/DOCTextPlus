@@ -22,6 +22,7 @@ FocusScope {
     signal enfocada()
     signal buscarPedido(string texto)
     signal textoPedido(int linea)
+    signal aAgenda(string etiqueta, string texto)
     signal aviso(string texto, bool conDeshacer, bool grave)
 
     function enfocar() { foco.forceActiveFocus() }
@@ -50,13 +51,32 @@ FocusScope {
         if (h.hoja === "")
             return
         ponerHoja(h.hoja)
-        if (h.col >= 0) {
-            abrir(h.col)
-            if (enTabla)
-                aLaVista(-1, h.col)
-        } else if (h.fila >= 0) {
-            deUnPaso.abrir(h.fila)
+        soltar()
+        if (!enTabla || entidad >= 0) {
+            entidad = modelo.duena(h.col)
+            modelo.ficha(entidad)
         }
+        modelo.descubrir(h.fila)
+        senalar(h.fila, h.col)
+    }
+    property bool senal: false // la casilla a la que se acaba de llegar, aunque no se use el teclado
+    Timer { id: apagar; interval: 4000; onTriggered: raiz.senal = false }
+    function senalar(f: int, c: int) {
+        fila = f
+        col = c
+        enfocar()
+        senal = true
+        apagar.restart()
+        Qt.callLater(() => { if (enTabla) aLaVista(f, c); else if (fichaSola.item) fichaSola.item.verPaso() })
+    }
+    function mostrarColumna(c: int) { if (enTabla) aLaVista(-1, c); else entidad = modelo.duena(c) }
+    function conOrden(hacer: var) { soltarOrden.stop(); cargaOrden.active = true; hacer(cargaOrden.item) }
+    function organizar(que: string, n: int) { conOrden(o => o.orden.abrir(que, n)) }
+    function anadir() { conOrden(o => o.poner.entidad(-1)) }
+    function reiniciar() { conOrden(o => o.poner.reiniciar()) }
+    function llevarAAgenda(f: int, c: int) {
+        const d = modelo.ficha(modelo.duena(c)), p = modelo.celda(f, c)
+        aAgenda(d.etiqueta, p.nombre)
     }
 
     // ---------- Casillas: la señalada y las elegidas ----------
@@ -184,7 +204,7 @@ FocusScope {
         objectName: "tecladoProcesos"
         focus: true
         onActiveFocusChanged: if (activeFocus) raiz.enfocada()
-        Keys.onShortcutOverride: e => e.accepted = (!e.modifiers && e.text !== "" && "dpnh/12m ".includes(e.text)) || (e.modifiers === Qt.ControlModifier && (e.key === Qt.Key_Z || e.key === Qt.Key_A))
+        Keys.onShortcutOverride: e => e.accepted = (!e.modifiers && e.text !== "" && "dpnh/12mao ".includes(e.text)) || (e.modifiers === Qt.ControlModifier && (e.key === Qt.Key_Z || e.key === Qt.Key_A))
         Keys.onPressed: e => {
             const mayus = !!(e.modifiers & Qt.ShiftModifier), enFicha = !raiz.enTabla && raiz.entidad >= 0, enLista = !raiz.enTabla && raiz.entidad < 0
             e.accepted = true
@@ -204,6 +224,10 @@ FocusScope {
                     e.accepted = false
             } else if (e.text === "/") {
                 raiz.buscarPedido("")
+            } else if (e.text === "a") {
+                raiz.anadir()
+            } else if (e.text === "o") {
+                raiz.organizar(raiz.fila >= 0 && raiz.conTeclas ? "fila" : "col", raiz.fila)
             } else if (e.text === "h") {
                 raiz.modelo.ocultar = !raiz.modelo.ocultar
             } else if ((e.text === "1" || e.text === "2") && raiz.modelo.dosHojas) {
@@ -283,12 +307,15 @@ FocusScope {
             Row {
                 id: botones
                 anchors { right: parent.right; rightMargin: raiz.ancha ? 12 : 4; verticalCenter: parent.verticalCenter }
+                Boton { text: raiz.modelo.hoja === "act" ? "Añadir una actividad" : "Añadir un centro"; atajo: "A"; icono: "list-add"; soloIcono: true; onClicked: raiz.anadir() }
+                Boton { visible: raiz.ancha; text: "Organizar: columnas y pasos"; atajo: "O"; icono: "exchange-positions"; soloIcono: true; onClicked: raiz.organizar("col", -1) }
                 Boton { visible: raiz.enTabla && raiz.ancha; text: "Desplegar todo"; icono: "expand-all"; soloIcono: true; onClicked: raiz.modelo.plegarTodo(false) }
                 Boton { visible: raiz.enTabla && raiz.ancha; text: "Plegar todo"; icono: "collapse-all"; soloIcono: true; onClicked: raiz.modelo.plegarTodo(true) }
-                Boton { text: raiz.modelo.ocultar ? "Enseñar los pasos hechos" : "Ocultar los pasos hechos"; atajo: "H"; icono: "view-hidden"; soloIcono: true; activo: raiz.modelo.ocultar; onClicked: raiz.modelo.ocultar = !raiz.modelo.ocultar }
+                Boton { visible: raiz.ancha; text: raiz.modelo.ocultar ? "Enseñar los pasos hechos" : "Ocultar los pasos hechos"; atajo: "H"; icono: "view-hidden"; soloIcono: true; activo: raiz.modelo.ocultar; onClicked: raiz.modelo.ocultar = !raiz.modelo.ocultar }
                 Boton { text: raiz.enTabla ? "Ver como lista" : "Ver la tabla entera"; icono: raiz.enTabla ? "view-list-text" : "table"; soloIcono: true; onClicked: raiz.verVista(raiz.enTabla ? "lista" : "tabla") }
-                Boton { text: "Ajustes de Procesos"; icono: "configure"; soloIcono: true; onClicked: raiz.ajustes() }
+                Boton { visible: raiz.ancha; text: "Ajustes de Procesos"; icono: "configure"; soloIcono: true; onClicked: raiz.ajustes() }
                 Boton { text: "Buscar en todo"; atajo: "/"; icono: "edit-find"; soloIcono: true; onClicked: raiz.buscarPedido("") }
+                Boton { id: botonMas; visible: !raiz.ancha; text: "Más"; icono: "view-more-horizontal"; soloIcono: true; onClicked: menuMas.popup(botonMas, 0, botonMas.height) }
             }
         }
         Rectangle { width: parent.width; height: 1; color: tema.borde; opacity: 0.5 }
@@ -348,6 +375,7 @@ FocusScope {
                             Text { width: parent.width; visible: text !== ""; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WrapAnywhere; maximumLineCount: 2; lineHeight: 0.9; text: (raiz.modelo.subtitulos[letrero.index] || "").replace("·", "\n"); textFormat: Text.PlainText; font.pixelSize: 11; color: raiz.deProyecto }
                         }
                         onClicked: if (raiz.entidad === raiz.modelo.duena(index)) raiz.entidad = -1; else raiz.abrir(index)
+                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: raiz.organizar("col", raiz.modelo.duena(letrero.index)) }
                     }
                 }
             }
@@ -407,7 +435,7 @@ FocusScope {
                         dep: renglon.dep
                         oscuro: !tema.claro
                         elegidas: raiz.marcasDe(renglon.fila)
-                        foco: raiz.conTeclas && !tema.tactil && raiz.fila === renglon.fila ? raiz.col : -1
+                        foco: ((raiz.conTeclas && !tema.tactil) || raiz.senal) && raiz.fila === renglon.fila ? raiz.col : -1
                         sobre: dedo.containsMouse ? dedo.cual : -1
                         MouseArea {
                             id: dedo
@@ -502,6 +530,7 @@ FocusScope {
                         ToolTip.delay: 800
                         ToolTip.text: renglon.nombre + (renglon.dep ? " · depende de otros" : "") + (renglon.conDatos ? " · con valor: al pulsar una celda se escribe" : "") + "\nPulsa para verlo en todos"
                         onClicked: { raiz.enfocar(); if (renglon.esProceso) raiz.modelo.plegar(renglon.clave); else deUnPaso.abrir(renglon.fila) }
+                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: raiz.organizar("fila", renglon.fila) }
                     }
                     Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: tema.borde; opacity: 0.6 }
                 }
@@ -611,6 +640,8 @@ FocusScope {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
+            signal verElPaso()
+            function verPaso() { Qt.callLater(verElPaso) }
             function mover(paso: int) { // con las flechas, de paso en paso
                 const l = []
                 for (const b of d.bloques)
@@ -693,10 +724,12 @@ FocusScope {
                                             required property int index
                                             readonly property var que: parte.p.pasos[index] || ({ tipo: "sub", nombre: "", fila: -1, col: -1, estado: "", valor: "", dep: false, casilla: false })
                                             readonly property bool esSub: que.tipo === "sub"
-                                            readonly property bool senalado: raiz.fila === que.fila && raiz.col === que.col && raiz.conTeclas && !tema.tactil && que.fila >= 0
+                                            readonly property bool senalado: raiz.fila === que.fila && raiz.col === que.col && ((raiz.conTeclas && !tema.tactil) || raiz.senal) && que.fila >= 0
                                             width: parte.width
                                             height: esSub ? (que.nombre === "" ? 9 : 28) : Math.max(tema.tactil ? 48 : 34, texto.height + 14)
-                                            onSenaladoChanged: if (senalado) ficha.enseñar(mapToItem(ficha.contentItem, 0, 0).y, height)
+                                            onSenaladoChanged: if (senalado) enseñar()
+                                            function enseñar() { ficha.enseñar(mapToItem(ficha.contentItem, 0, 0).y, height) }
+                                            Connections { target: ficha; function onVerElPaso() { if (paso.senalado) paso.enseñar() } }
                                             Rectangle { visible: paso.esSub && paso.que.nombre === ""; x: 16; y: 4; width: parent.width - 32; height: 1; color: tema.borde }
                                             Text { visible: paso.esSub && paso.que.nombre !== ""; x: 16; anchors.verticalCenter: parent.verticalCenter; text: paso.que.nombre; font.pixelSize: 12; color: tema.tenue }
                                             Rectangle { visible: !paso.esSub; anchors { fill: parent; leftMargin: 6; rightMargin: 6 } radius: 8; color: toque.containsMouse ? tema.sobre : "transparent"; border.width: paso.senalado ? 2 : 0; border.color: tema.acento }
@@ -760,8 +793,29 @@ FocusScope {
         Opcion { text: "Escribir un valor…"; onTriggered: Qt.callLater(valor.abrir, menu.fila, menu.col) }
         Opcion { text: "Este paso en todos…"; atajo: "M"; visible: menu.c.clase !== "dato"; onTriggered: Qt.callLater(deUnPaso.abrir, menu.fila) }
         Opcion { text: "Elegir varias"; visible: raiz.enTabla && menu.c.clase === "casilla"; onTriggered: { const f = menu.fila, c = menu.col; Qt.callLater(() => raiz.alternarElegida(f, c)) } }
+        Opcion { text: "Llevar a la agenda…"; visible: menu.c.clase !== "dato"; onTriggered: Qt.callLater(raiz.llevarAAgenda, menu.fila, menu.col) }
         Opcion { text: "Ver en el texto"; onTriggered: Qt.callLater(raiz.textoPedido, raiz.modelo.lineaDe(menu.fila)) }
     }
+    Menus {
+        id: menuMas
+        Opcion { text: "Organizar…"; onTriggered: Qt.callLater(raiz.organizar, "col", -1) }
+        Opcion { text: "Reiniciar el año…"; onTriggered: Qt.callLater(raiz.reiniciar) }
+        Opcion { text: raiz.modelo.ocultar ? "Enseñar lo hecho" : "Ocultar lo hecho"; onTriggered: raiz.modelo.ocultar = !raiz.modelo.ocultar }
+        Opcion { text: "Ajustes de Procesos…"; onTriggered: Qt.callLater(raiz.ajustes) }
+    }
+    Loader { // organizar: solo ocupa memoria mientras se usa
+        id: cargaOrden
+        active: false
+        sourceComponent: Item {
+            property alias orden: orden
+            property alias poner: poner
+            readonly property bool enUso: orden.visible || poner.abierto
+            onEnUsoChanged: if (!enUso) soltarOrden.restart()
+            ProcesosOrden { id: orden; raiz: raizDe.p; poner: poner }
+            ProcesosPoner { id: poner; raiz: raizDe.p; orden: orden }
+        }
+    }
+    Timer { id: soltarOrden; interval: 1500; onTriggered: if (cargaOrden.item && !cargaOrden.item.enUso) { cargaOrden.active = false; gc() } }
     ProcesosValor { id: valor; raiz: raizDe.p }
     ProcesosPaso { id: deUnPaso; raiz: raizDe.p; valor: valor }
     QtObject { id: raizDe; readonly property var p: raiz }

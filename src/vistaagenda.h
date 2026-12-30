@@ -21,6 +21,7 @@ class VistaAgenda : public QAbstractListModel
     Q_PROPERTY(bool es READ es NOTIFY cambioEs)                    // esta nota es una agenda
     Q_PROPERTY(bool activa READ activa WRITE ponerActiva NOTIFY cambioActiva) // se está viendo
     Q_PROPERTY(QString filtro READ filtro WRITE ponerFiltro NOTIFY cambioFiltro) // todo, tarea o evento
+    Q_PROPERTY(QString busca READ busca WRITE ponerBusca NOTIFY cambioFiltro) // solo lo que coincida, en todas las vistas
     Q_PROPERTY(QString desde READ desde WRITE ponerDesde NOTIFY cambioDesde) // el día elegido en la lista, que se ve aunque ya haya pasado o no tenga nada; vacío: hoy
     Q_PROPERTY(QString vista READ vista WRITE ponerVista NOTIFY cambioVista) // lista, semana, mes, ano o tablero; se recuerda
     Q_PROPERTY(QStringList categorias READ categorias NOTIFY cambio)
@@ -46,6 +47,8 @@ public:
     void ponerActiva(bool si);
     QString filtro() const { return m_filtro; }
     void ponerFiltro(const QString &f);
+    QString busca() const { return m_busca; }
+    void ponerBusca(const QString &b);
     QString desde() const { return m_desde; }
     void ponerDesde(const QString &d);
     QString vista() const { return m_vista; }
@@ -78,6 +81,10 @@ public:
     Q_INVOKABLE QString nombreDia(const QString &dia) const; // «Hoy», «Mañana», «jue 31 dic»
     Q_INVOKABLE int filaDeDia(const QString &dia) const;     // la de su grupo, o la del siguiente; -1 si no hay
     Q_INVOKABLE int filaDe(int ln) const;
+    Q_INVOKABLE QVariantList hallados() const;                          // las líneas de lo que pasa el filtro, por fechas
+    Q_INVOKABLE int halladosEn(const QString &vista, const QString &dia) const; // cuántos de ellos se ven ahí
+    Q_INVOKABLE int halladosAntes() const;                                      // los de antes de hoy
+    Q_INVOKABLE int otroHallado(int ln, const QString &dia, int paso) const;    // el siguiente o el anterior al de esa línea, o a ese día; -1 si no hay
     Q_INVOKABLE bool seVe(int ln) const; // es una tarea o un evento sin hacer: se puede enseñar aquí
 
     // Lo que hay en una línea, para editarlo; con -1, uno nuevo.
@@ -138,6 +145,7 @@ private:
     QList<agenda::Elemento> periodosDe(const QString &desde, const QString &hasta) const;
     Renglon filaPeriodo(const agenda::Elemento &e) const;
     bool pasa(const agenda::Elemento &e) const;
+    QList<const agenda::Elemento *> losHallados() const;
     QStringList nombresDePersonas() const;
     QStringList tipos() const;
     QVariantMap aplicar(const agenda::Resultado &r, const QString &mensaje);
@@ -148,7 +156,7 @@ private:
     Editor *m_documento = nullptr;
     Boveda *m_boveda = nullptr;
     bool m_es = false, m_activa = false, m_sucio = true;
-    QString m_vista, m_filtro = QStringLiteral("todo"), m_desde, m_hoy, m_leido;
+    QString m_vista, m_filtro = QStringLiteral("todo"), m_desde, m_busca, m_hoy, m_leido;
     agenda::Documento m_doc;
     QList<Renglon> m_filas;
     QTimer m_espera, m_minuto;

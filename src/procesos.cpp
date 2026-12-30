@@ -209,6 +209,8 @@ Tipo Tabla::tipo(int fila) const
         return Desplazamiento;
     if (r.codigo.startsWith(u'€'))
         return Importe;
+    if (r.codigo.startsWith(u'=')) // así se marcan las que llevan un texto, aunque aún estén vacías
+        return Texto;
     for (int j = 0; j < cols.size(); ++j)
         if (cols[j].clase == Suya && estado(fila, j) == ConValor)
             return Texto;

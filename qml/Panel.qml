@@ -59,6 +59,7 @@ Rectangle {
         lanzar()
     }
     readonly property string buscado: escrito.displayText
+    function olvidar() { escrito.limpiar() }
     readonly property bool sinPoner: pone.displayText === ""
     function irABuscar(texto: string) {
         if (reemplazando && texto !== "")

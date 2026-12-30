@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DOCTextPlus VERSION 0.3.3 LANGUAGES C CXX)
+project(DOCTextPlus VERSION 0.3.4 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,6 +17,7 @@ qt_add_executable(doctextplus
     src/colores.cpp
     src/agenda.cpp
     src/agenda.h
+    src/organizar.cpp
     src/procesos.cpp
     src/procesos.h
     src/arbol.cpp
@@ -141,7 +142,9 @@ qt_add_resources(doctextplus recursos
         qml/ListaBuscada.qml
         qml/Procesos.qml
         qml/ProcesosAjustes.qml
+        qml/ProcesosOrden.qml
         qml/ProcesosPaso.qml
+        qml/ProcesosPoner.qml
         qml/ProcesosValor.qml
         qml/Leer.qml
         qml/Main.qml
@@ -183,7 +186,7 @@ endif()
 option(PRUEBAS "Compilar las pruebas" OFF)
 if(PRUEBAS)
     enable_testing()
-    set(NUCLEO src/agenda.cpp src/procesos.cpp src/disco.cpp src/enlaces.cpp src/historial.cpp src/indice.cpp src/nombres.cpp src/texto.cpp)
+    set(NUCLEO src/agenda.cpp src/organizar.cpp src/procesos.cpp src/disco.cpp src/enlaces.cpp src/historial.cpp src/indice.cpp src/nombres.cpp src/texto.cpp)
     foreach(p volcar etapa1)
         qt_add_executable(${p} pruebas/${p}.cpp ${NUCLEO})
         target_include_directories(${p} PRIVATE src)
@@ -193,12 +196,12 @@ if(PRUEBAS)
     target_include_directories(agenda PRIVATE src)
     target_link_libraries(agenda PRIVATE Qt6::Core)
     add_test(NAME agenda COMMAND agenda)
-    qt_add_executable(procesos pruebas/procesos.cpp src/procesos.cpp)
+    qt_add_executable(procesos pruebas/procesos.cpp src/organizar.cpp src/procesos.cpp)
     target_include_directories(procesos PRIVATE src)
     target_link_libraries(procesos PRIVATE Qt6::Core)
     add_test(NAME procesos COMMAND procesos)
     # Se pasa a mano: paridad <casos.json>
-    qt_add_executable(paridad pruebas/paridad.cpp src/datos.cpp src/datos.h src/hallar.cpp src/enlaces.cpp src/disco.cpp src/listas.cpp src/tablas.cpp src/texto.cpp src/sugerir.cpp src/indice.cpp src/nombres.cpp src/agenda.cpp src/procesos.cpp)
+    qt_add_executable(paridad pruebas/paridad.cpp src/datos.cpp src/datos.h src/hallar.cpp src/enlaces.cpp src/disco.cpp src/listas.cpp src/tablas.cpp src/texto.cpp src/sugerir.cpp src/indice.cpp src/nombres.cpp src/agenda.cpp src/organizar.cpp src/procesos.cpp)
     target_include_directories(paridad PRIVATE src)
     target_link_libraries(paridad PRIVATE Qt6::Gui)
     add_test(NAME etapa1 COMMAND etapa1)
@@ -227,7 +230,7 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "es.doc.doctextplus"
         QT_ANDROID_APP_NAME "DOCText Plus"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
-        QT_ANDROID_VERSION_CODE 19
+        QT_ANDROID_VERSION_CODE 20
         # 34, como DOCText: la barra de estado no tapa la app.
         QT_ANDROID_TARGET_SDK_VERSION 34
         QT_ANDROID_COMPILE_SDK_VERSION 36

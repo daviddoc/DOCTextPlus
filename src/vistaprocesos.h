@@ -9,6 +9,8 @@
 #include <QQuickPaintedItem>
 #include <QTimer>
 
+#include <functional>
+
 // Las tablas de procesos de una nota abierta. Como la agenda, no tiene copia propia: lee el texto del editor
 // y cada cambio es una edición suya. Sus filas son las de la tabla que se ve (centros o actividades).
 class VistaProcesos : public QAbstractListModel
@@ -82,8 +84,35 @@ public:
     Q_INVOKABLE QVariantMap ponerValor(int fila, int col, const QString &texto);
     Q_INVOKABLE void deshacer();
 
-    // Para el buscador de todo. «linea»: la de su paso, o Entidad + tabla * 1000 + columna.
-    static constexpr int Entidad = 10000000;
+    // ---------- Organizar ----------
+    // [{ clase: entidad o hueco, col, nombre, detalle, ponentes: [{ col, nombre }], fijo }]
+    Q_INVOKABLE QVariantList columnasOrden() const;
+    // [{ clase: proceso, sub o paso, fila, nombre, codigo, dep, conDatos }]
+    Q_INVOKABLE QVariantList filasOrden() const;
+    Q_INVOKABLE QStringList etiquetasLibres(const QString &escrito) const; // las que aún no están en la tabla que se ve
+    Q_INVOKABLE QStringList personasLibres(int col, const QString &escrito) const;
+    Q_INVOKABLE QString leida(const QString &etiqueta) const; // «ROBLE · cur · RADIO», o vacío si en esta tabla no vale
+    Q_INVOKABLE QStringList otrosDatos() const;               // los que se pueden rellenar al añadir
+    Q_INVOKABLE QVariantMap anadirEntidad(const QString &etiqueta, const QStringList &otros, int en);
+    Q_INVOKABLE QVariantMap anadirPonente(int col, const QString &persona);
+    Q_INVOKABLE QVariantMap quitarColumna(int col); // con sus ponentes; o uno de ellos, o una separación
+    Q_INVOKABLE QString loQueSePierde(int col, int fila) const; // al quitar una columna o una fila; vacío si nada
+    Q_INVOKABLE QVariantMap moverColumna(int col, int en); // un centro, una actividad o una separación
+    Q_INVOKABLE QVariantMap ponerHueco(int en);
+    Q_INVOKABLE QVariantMap renombrar(int col, const QString &nombre);
+    Q_INVOKABLE QVariantMap anadirFila(int tras, const QString &clase, const QString &codigo, const QString &nombre);
+    Q_INVOKABLE QVariantMap cambiarFila(int fila, const QString &codigo, const QString &nombre);
+    Q_INVOKABLE QVariantMap moverFila(int fila, int antes);
+    Q_INVOKABLE int dondeCae(int fila, int antes) const;
+    Q_INVOKABLE QVariantMap quitarFila(int fila);
+    Q_INVOKABLE QVariantList grupos() const; // para reiniciar el año: [{ nombre, detalle, filas, hechas }]
+    Q_INVOKABLE QVariantMap vaciar(const QVariantList &filas);
+
+    // Que se vea: despliega su bloque, en la tabla y en la ficha, y enseña los hechos si estaban ocultos.
+    Q_INVOKABLE void descubrir(int fila);
+
+    // Para el buscador de todo. «linea»: la de su paso, o Celda + tabla * 1000000 + fila * 1000 + columna.
+    static constexpr int Celda = 1000000000;
     static QList<Fila> hallar(const QString &texto, const QString &consulta, int nota, const QStringList &personas);
     // Adónde lleva: { hoja, col, fila }; lo que no toque, -1.
     Q_INVOKABLE QVariantMap hallado(int linea) const;
@@ -116,6 +145,7 @@ private:
     static QSet<QString> aMedias(const procesos::Tabla &t, const QList<int> &cols);
     static QVariantMap resumen(const procesos::Tabla &t, const procesos::Entidad &e);
     QVariantMap aplicar(const procesos::Resultado &r, const QString &mensaje);
+    QVariantMap cambiar(const std::function<procesos::Resultado()> &hacer, const QString &mensaje); // si se puede escribir
     QString impedimento();
 
     QPointer<QObject> m_editor;
