@@ -9,6 +9,7 @@ AbstractButton {
     implicitWidth: Math.max(que.implicitWidth, cuando.implicitWidth) + dias.width + 34
     implicitHeight: 46
     focusPolicy: Qt.NoFocus
+    Accessible.name: (c.queda === 0 ? "Hoy" : c.queda === 1 ? "Queda 1 día" : "Quedan " + c.queda + " días") + ", " + [c.texto, c.cuando, c.proyecto].filter(x => x).join(", ")
     background: Rectangle {
         radius: 10
         color: cuenta.hovered ? tema.sobre : tema.cabecera

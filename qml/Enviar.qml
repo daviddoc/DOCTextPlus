@@ -125,6 +125,10 @@ Dialogo {
             required property int nota
             readonly property bool nueva: tipo === "nueva"
             readonly property bool puesta: dlg.elegidas.includes(nueva ? "+" + titulo : dlg.boveda.rutaDe(nota))
+            Accessible.role: Accessible.CheckBox
+            Accessible.name: titulo + (detalle !== "" ? ", " + detalle : "")
+            Accessible.checked: puesta
+            Accessible.onPressAction: { lista.marcada = index; dlg.alternar(index) }
             width: lista.width
             height: tema.tactil ? 50 : 40
             radius: 6

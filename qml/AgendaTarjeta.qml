@@ -16,6 +16,9 @@ Item {
     readonly property bool sinCabeza: compacta && !!f && f.hora === "" && f.proyecto === "" // el dibujo, junto al texto
     readonly property real alto: lleno.item ? lleno.item.alto : 0
     property real corrida: 0
+    Accessible.role: Accessible.ListItem
+    Accessible.name: !f ? "" : [{ tarea: "Tarea", evento: "Evento", difusion: "Difusión", espera: "En espera" }[clase] || "", f.plano, f.hora, f.fecha, f.proyecto, f.personas].filter(x => x).join(", ")
+    Accessible.onPressAction: if (f) raiz.editar(f.ln)
     implicitHeight: (compacta ? alto + 14 : Math.max(tema.tactil ? 58 : 46, alto + 16)) + (compacta ? 6 : 4)
     opacity: llevada ? 0.35 : 1
 

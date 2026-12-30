@@ -6,6 +6,9 @@ Item {
     property var raiz
     property var f: null
     implicitHeight: 46
+    Accessible.role: Accessible.ListItem
+    Accessible.name: f ? "Periodo, " + [f.proyecto, f.texto, f.detalle].filter(x => x).join(", ") : ""
+    Accessible.onPressAction: if (f) raiz.editar(f.ln)
     Rectangle { anchors { fill: parent; bottomMargin: 4 } radius: 10; color: periodo.f && periodo.raiz.marcada === periodo.f.ln && periodo.raiz.conTeclas ? tema.marcado : dedo.containsMouse ? tema.sobre : "transparent" }
     Text {
         id: rotulo

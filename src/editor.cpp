@@ -422,6 +422,12 @@ void Editor::cargarDe(const Contenido &c)
     m_huella = c.huella;
     m_borrada = !c.existe;
     m_motivo.clear();
+    m_lineaEnorme = false;
+    for (qsizetype i = 0; !m_lineaEnorme && c.texto.size() - i > 500000;) {
+        const qsizetype fin = c.texto.indexOf(QLatin1Char('\n'), i);
+        m_lineaEnorme = (fin < 0 ? c.texto.size() : fin) - i > 500000;
+        i = fin < 0 ? c.texto.size() : fin + 1;
+    }
     ponerTexto(c.texto);
     if (!c.existe || !c.legible)
         m_motivo = tr("No se puede leer");

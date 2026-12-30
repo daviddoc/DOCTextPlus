@@ -43,6 +43,7 @@ class Editor : public QObject
     Q_PROPERTY(QString nombre READ nombre NOTIFY cambioNota)   // con su extensión
     Q_PROPERTY(bool externa READ externa NOTIFY cambioNota)    // de fuera de la bóveda
     Q_PROPERTY(bool direccion READ direccion NOTIFY cambioNota) // de otra app de Android
+    Q_PROPERTY(bool lineaEnorme READ lineaEnorme NOTIFY cambioNota)
     Q_PROPERTY(bool soloLectura READ soloLectura NOTIFY cambioNota)
     Q_PROPERTY(bool sinGuardar READ sinGuardar NOTIFY cambioEstado)
     Q_PROPERTY(bool conflicto READ conflicto NOTIFY cambioEstado)
@@ -80,6 +81,7 @@ public:
     bool externa() const;
     bool direccion() const;
     bool soloLectura() const { return m_soloLectura; }
+    bool lineaEnorme() const { return m_lineaEnorme; } // más de medio millón de letras seguidas
     bool sinGuardar() const { return m_sinGuardar; }
     bool conflicto() const { return m_conflicto; }
     bool borradaFuera() const { return m_borrada; }
@@ -173,7 +175,7 @@ private:
     std::shared_ptr<Encargo> m_subida, m_bajada;
     QByteArray m_subiendo;           // la huella de lo que se está escribiendo
     int m_vez = 0, m_numero = 0, m_llegado = 0;
-    bool m_abriendo = false;
+    bool m_abriendo = false, m_lineaEnorme = false;
     std::optional<Contenido> m_delDisco; // en un conflicto con otra app, lo que hay en su archivo
     int m_palabras = 0, m_caracteres = 0;
     QString m_vigilado;

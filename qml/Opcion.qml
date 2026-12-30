@@ -9,6 +9,7 @@ MenuItem {
     implicitWidth: letra.implicitWidth + (atajo !== "" ? teclas.implicitWidth + 28 : 0) + 28
     implicitHeight: visible ? (tema.tactil ? 44 : 32) : 0
     padding: 0
+    Accessible.name: text
     contentItem: Item {
         Text {
             id: letra

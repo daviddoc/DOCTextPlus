@@ -14,6 +14,7 @@ ApplicationWindow {
     property bool eligiendo: false
     property bool saliendo: false
     property bool avisoLectura: true
+    property var avisadas: [] // notas con una línea enorme: se dice una vez
     property var pendiente: null // lo que se iba a hacer cuando hubo que preguntar
     readonly property bool ancha: width >= 720
     // Un móvil tumbado es ancho pero muy bajo: los paneles de los lados se abren encima, como de pie.
@@ -533,7 +534,14 @@ ApplicationWindow {
     Connections {
         target: ventana.sesion
         function onAparte(titulo) { ventana.fallo("«" + titulo + "» no se ha podido guardar: sigue abierta en su pestaña.") }
-        function onCambioActual() { if (!panel.arbol.activeFocus) ventana.enfocar() }
+        function onCambioActual() {
+            if (!panel.arbol.activeFocus)
+                ventana.enfocar()
+            if (ventana.nota.lineaEnorme && !ventana.avisadas.includes(ventana.nota.ruta)) {
+                ventana.avisadas.push(ventana.nota.ruta)
+                ventana.avisar("Tiene una línea larguísima: escribir dentro de ella irá lento.")
+            }
+        }
     }
     // ---------- Archivos de fuera de la bóveda ----------
 
@@ -1277,6 +1285,8 @@ ApplicationWindow {
             anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
             width: Math.min(implicitWidth, pie.width * 0.5)
             text: ventana.nota.estado
+            Accessible.name: text
+            Accessible.role: Accessible.StaticText
             textFormat: Text.PlainText
             elide: Text.ElideRight
             font.pixelSize: 12
@@ -1829,7 +1839,6 @@ ApplicationWindow {
             }
             Interruptor {
                 visible: Qt.platform.os === "linux"
-                height: visible ? implicitHeight : 0
                 text: "Dibujar con la tarjeta gráfica (gasta más memoria; al volver a abrir)"
                 checked: prefs.valor("con-grafica", false)
                 onToggled: prefs.poner("con-grafica", checked)
@@ -1981,6 +1990,9 @@ ApplicationWindow {
                     required property int index
                     required property var modelData
                     readonly property bool esta: modelData.ruta === ventana.boveda.ruta
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: ventana.nombreDeCarpeta(modelData.ruta) + (esta ? ", abierta" : "")
+                    Accessible.onPressAction: dlgBovedas.ir(modelData.ruta)
                     width: listaBovedas.width
                     height: tema.tactil ? 56 : 46
                     radius: 6

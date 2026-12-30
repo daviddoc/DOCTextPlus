@@ -5,6 +5,7 @@ Switch {
     id: interruptor
     width: parent ? parent.width : implicitWidth
     padding: 0
+    Accessible.name: text
     contentItem: Text {
         leftPadding: interruptor.indicator.width + 12
         text: interruptor.text

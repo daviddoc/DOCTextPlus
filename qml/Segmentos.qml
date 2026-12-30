@@ -23,6 +23,10 @@ Rectangle {
                 required property int index
                 required property var modelData
                 readonly property bool esta: barra.actual === index
+                Accessible.role: Accessible.PageTab
+                Accessible.name: modelData.texto
+                Accessible.selected: esta
+                Accessible.onPressAction: barra.elegida(index)
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.preferredWidth: 1 // todas iguales

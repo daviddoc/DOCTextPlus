@@ -364,6 +364,7 @@ FocusScope {
                         readonly property string clase: raiz.modelo.columnas[index] || "g"
                         readonly property bool suya: raiz.entidad >= 0 && raiz.modelo.duena(index) === raiz.entidad
                         visible: clase !== "g"
+                        Accessible.name: [raiz.modelo.titulos[index], raiz.modelo.subtitulos[index]].filter(x => x).join(", ")
                         x: medida.xDe(index)
                         width: medida.ancho
                         height: letreros.height
@@ -507,6 +508,7 @@ FocusScope {
                     color: renglon.esProceso ? tema.ventana : tema.vista
                     AbstractButton {
                         id: suNombre
+                        Accessible.name: renglon.nombre
                         anchors.fill: parent
                         focusPolicy: Qt.NoFocus
                         enabled: renglon.tipo === "proceso" || renglon.tipo === "paso"
@@ -591,6 +593,7 @@ FocusScope {
                 height: tema.tactil ? 78 : 66
                 AbstractButton {
                     id: tarjeta
+                    Accessible.name: [uno.modelData.nombre, uno.modelData.etapa].filter(x => x).join(", ")
                     x: deTodos.margen
                     width: parent.width - x * 2
                     height: parent.height - 6
@@ -697,6 +700,7 @@ FocusScope {
                             width: parent.width
                             AbstractButton {
                                 id: cabeza
+                                Accessible.name: bloque.b.nombre + ", " + cuanto.text + (bloque.b.abierto ? ", abierto" : ", cerrado")
                                 width: parent.width
                                 height: tema.tactil ? 48 : 38
                                 focusPolicy: Qt.NoFocus
@@ -727,6 +731,10 @@ FocusScope {
                                             readonly property bool senalado: raiz.fila === que.fila && raiz.col === que.col && ((raiz.conTeclas && !tema.tactil) || raiz.senal) && que.fila >= 0
                                             width: parte.width
                                             height: esSub ? (que.nombre === "" ? 9 : 28) : Math.max(tema.tactil ? 48 : 34, texto.height + 14)
+                                            Accessible.role: esSub ? Accessible.StaticText : Accessible.CheckBox
+                                            Accessible.name: que.nombre + (esSub ? "" : ", " + ({ p: "pendiente", d: "hecho", n: "no aplica", h: "falta el valor", v: "con valor" }[que.estado] || "vacío") + (que.valor !== "" ? ", " + que.valor : ""))
+                                            Accessible.checked: que.estado === "d"
+                                            Accessible.onPressAction: if (!esSub) raiz.tocar(que.fila, que.col)
                                             onSenaladoChanged: if (senalado) enseñar()
                                             function enseñar() { ficha.enseñar(mapToItem(ficha.contentItem, 0, 0).y, height) }
                                             Connections { target: ficha; function onVerElPaso() { if (paso.senalado) paso.enseñar() } }

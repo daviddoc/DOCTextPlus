@@ -64,6 +64,9 @@ Popup {
                 id: fila
                 required property int index
                 required property var modelData
+                Accessible.role: Accessible.ListItem
+                Accessible.name: modelData.nombre
+                Accessible.onPressAction: paleta.hacer(modelData)
                 width: ListView.view.width
                 height: tema.tactil ? 44 : 34
                 radius: 6

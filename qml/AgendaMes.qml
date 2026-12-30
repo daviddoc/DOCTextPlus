@@ -29,6 +29,10 @@ Item {
                 readonly property var d: mes.dias[index] || ({ dia: "", numero: 0, filas: [] })
                 readonly property bool fuera: d.mes !== Number(mes.primero.slice(5, 7))
                 readonly property int vistas: d.filas.length > mes.caben ? mes.caben - 1 : d.filas.length
+                Accessible.role: Accessible.Cell
+                Accessible.name: d.numero + (d.hoy ? ", hoy" : "") + (d.festivo ? ", festivo" : "") + (d.filas.length > 0 ? ", " + d.filas.length + (d.filas.length === 1 ? " cosa" : " cosas") : "")
+                Accessible.selected: d.dia === mes.raiz.dia
+                Accessible.onPressAction: { mes.raiz.enfocar(); mes.raiz.elegido = d.dia }
                 width: rejilla.ancho
                 height: rejilla.alto
                 color: suelta.containsDrag ? tema.marcado : d.dia === mes.raiz.dia ? tema.sobre : d.finde || d.festivo ? Qt.tint(tema.vista, Qt.rgba(tema.ventana.r, tema.ventana.g, tema.ventana.b, 0.6)) : "transparent"
@@ -60,6 +64,9 @@ Item {
                             id: ficha
                             required property var modelData
                             readonly property color tinte: mes.raiz.colores[modelData.clase] || tema.acento
+                            Accessible.role: Accessible.ListItem
+                            Accessible.name: [modelData.plano, modelData.hora].filter(x => x).join(", ")
+                            Accessible.onPressAction: mes.raiz.editar(modelData.ln)
                             width: parent.width
                             height: 19
                             radius: 5

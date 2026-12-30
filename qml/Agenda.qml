@@ -454,6 +454,10 @@ FocusScope {
         property bool apagado: false
         property bool conLetra: true
         readonly property bool esta: dato.dia === raiz.dia
+        Accessible.role: Accessible.Button
+        Accessible.name: dato.letra + " " + dato.numero + (dato.hoy ? ", hoy" : "") + (dato.festivo ? ", festivo" : "") + (dato.clases.length > 0 ? ", con cosas" : "")
+        Accessible.checked: esta
+        Accessible.onPressAction: { raiz.enfocada(); raiz.irADia(dato.dia) }
         DropArea { id: caeAqui; readonly property string destino: "dia:" + casilla.dato.dia; anchors.fill: parent; keys: ["agenda"] }
         Rectangle { anchors { fill: parent; margins: 1 } radius: 12; border.width: caeAqui.containsDrag ? 2 : 0; border.color: tema.acento; color: casilla.esta || caeAqui.containsDrag ? tema.marcado : sobre.containsMouse ? tema.sobre : "transparent" }
         Column {
@@ -922,6 +926,7 @@ FocusScope {
     AbstractButton { // añadir, al alcance del pulgar
         id: mas
         objectName: "masAgenda"
+        Accessible.name: "Añadir"
         visible: !raiz.ancha && raiz.cuantas === 0
         anchors { right: parent.right; rightMargin: 18; bottom: abajo.top; bottomMargin: 18 }
         width: 58
@@ -949,6 +954,8 @@ FocusScope {
                     required property var modelData
                     readonly property bool esta: raiz.vistas[index] === raiz.vista
                     objectName: "vista-" + raiz.vistas[index]
+                    Accessible.name: modelData.texto
+                    Accessible.checked: esta
                     width: abajo.width / 5
                     height: abajo.height
                     focusPolicy: Qt.NoFocus

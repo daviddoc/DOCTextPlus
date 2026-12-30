@@ -75,6 +75,7 @@ Popup {
                 id: uno
                 required property int index
                 readonly property var c: panel.cuales[index] || ({ nombre: "", estado: " ", valor: "", col: -1 })
+                Accessible.name: c.nombre + ", " + ({ p: "pendiente", d: "hecho", n: "no aplica", h: "falta el valor", v: "con valor" }[c.estado] || "vacío") + (c.valor !== "" ? ", " + c.valor : "")
                 width: lista.width
                 height: tema.tactil ? 46 : 34
                 focusPolicy: Qt.NoFocus

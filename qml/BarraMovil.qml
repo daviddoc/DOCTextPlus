@@ -45,6 +45,9 @@ Rectangle {
                     readonly property var orden: barra.comandos.buscar(modelData)
                     readonly property var pinta: barra.dibujo(modelData)
                     visible: orden !== null && pinta !== null
+                    Accessible.role: Accessible.Button
+                    Accessible.name: orden ? orden.nombre : ""
+                    Accessible.onPressAction: toque.hacer()
                     width: 46
                     height: fila.height
                     Rectangle { anchors { fill: parent; margins: 3 } radius: 6; color: tema.pulsado; visible: toque.pressed }

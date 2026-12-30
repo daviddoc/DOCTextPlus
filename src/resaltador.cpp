@@ -85,6 +85,8 @@ void Resaltador::highlightBlock(const QString &texto)
         return;
     }
     setCurrentBlockState(Normal);
+    if (texto.size() > 100000)
+        return; // una línea así no la ha escrito nadie: sin colores, para no tardar más
 
     const auto titulo = m_reTitulo.match(texto);
     if (titulo.hasMatch()) {

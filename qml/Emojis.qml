@@ -121,6 +121,9 @@ Popup {
             delegate: Rectangle {
                 required property int index
                 required property string signo
+                Accessible.role: Accessible.Button
+                Accessible.name: signo
+                Accessible.onPressAction: cuadro.poner(index, false)
                 width: reja.cellWidth
                 height: reja.cellHeight
                 radius: 6

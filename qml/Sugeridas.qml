@@ -27,6 +27,10 @@ Rectangle {
             required property string titulo
             required property string detalle
             required property string tipo
+            Accessible.role: Accessible.ListItem
+            Accessible.name: titulo + (detalle !== "" ? ", " + detalle : "")
+            Accessible.selected: cuadro.ayudas.marcada === index
+            Accessible.onPressAction: cuadro.ayudas.elegirSugerencia(index)
             width: ListView.view.width
             height: cuadro.alto
             radius: 5

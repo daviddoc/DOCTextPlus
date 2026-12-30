@@ -875,6 +875,14 @@ int main(int argc, char *argv[])
             VER(terminarEncargos(5000));
             Externos::puente = antes;
         }
+        { // Una línea enorme se sabe; muchas normales, no.
+            QTemporaryDir f;
+            poner(f.filePath("a.txt"), "corta\n" + QByteArray(600000, 'x'));
+            poner(f.filePath("b.txt"), QByteArray("doce letras\n").repeated(60000));
+            Caso s(b);
+            VER(s.boveda.abrirExterna(f.filePath("a.txt")).isEmpty() && s.ed().lineaEnorme());
+            VER(s.boveda.abrirExterna(f.filePath("b.txt")).isEmpty() && !s.ed().lineaEnorme());
+        }
         { // Escribir sin parar: se guarda igual, como mucho cada diez segundos.
             QTemporaryDir f;
             poner(f.filePath("x.txt"), "");

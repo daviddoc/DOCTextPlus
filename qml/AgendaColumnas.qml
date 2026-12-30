@@ -159,6 +159,7 @@ Flickable {
             ToolTip.visible: hovered
             ToolTip.delay: 500
             ToolTip.text: "Categorías"
+            Accessible.name: "Categorías"
             onClicked: tabla.raiz.abrirCategorias("")
         }
     }

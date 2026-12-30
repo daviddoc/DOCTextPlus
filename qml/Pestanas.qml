@@ -82,6 +82,10 @@ ListView {
 
         width: Math.max(96, Math.min(210, nombre.implicitWidth + 48))
         height: barra.height
+        Accessible.role: Accessible.PageTab
+        Accessible.name: titulo + (problema ? ", con un problema al guardar" : sinGuardar ? ", sin guardar" : "")
+        Accessible.selected: activa
+        Accessible.onPressAction: barra.elegida(index)
         opacity: barra.cogida === index ? 0.45 : 1
 
         Rectangle {
@@ -172,6 +176,9 @@ ListView {
                 color: tema.texto
                 visible: !cierre.punto && (pestana.activa || raton.containsMouse || sobre.containsMouse)
             }
+            Accessible.role: Accessible.Button
+            Accessible.name: "Cerrar " + pestana.titulo
+            Accessible.onPressAction: barra.cerrarPedido(pestana.index)
             MouseArea { id: sobre; anchors.fill: parent; hoverEnabled: true; onClicked: barra.cerrarPedido(pestana.index) }
         }
     }

@@ -13,6 +13,8 @@ AbstractButton {
     implicitHeight: tema.tactil ? 46 : 32
     implicitWidth: soloIcono ? (tema.tactil ? 44 : 32) : etiqueta.implicitWidth + 24 + (icono !== "" ? 26 : 0)
     focusPolicy: Qt.NoFocus
+    Accessible.name: text
+    Accessible.checked: elegido
     opacity: enabled ? 1 : 0.35
     ToolTip.visible: soloIcono && hovered && !mudo && !down && text !== ""
     ToolTip.delay: 700

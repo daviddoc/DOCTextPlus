@@ -18,6 +18,7 @@ TextField {
     onAccepted: if (resultados && conIntro) resultados.elegirMarcada(false)
     Keys.onDownPressed: e => { e.accepted = resultados !== null; if (resultados) resultados.entrar() }
 
+    Accessible.name: placeholderText
     implicitHeight: tema.tactil ? 44 : 34
     font.pixelSize: tema.tactil ? 16 : 14
     color: tema.texto

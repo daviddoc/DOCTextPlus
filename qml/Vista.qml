@@ -403,6 +403,7 @@ Item {
             // El nombre del archivo, como título. No forma parte del texto: al cambiarlo se renombra.
             TextEdit {
                 id: titulo
+                Accessible.name: "Título"
                 x: 0
                 width: carril.width
                 height: visible ? implicitHeight : 0
@@ -487,6 +488,7 @@ Item {
             // seleccionada al levantar el dedo (QTBUG-111504).
             TextEdit {
                 id: editor
+                Accessible.name: "Texto de la nota"
                 y: titulo.height
                 property real largo: 0 // la línea más larga
                 function medirLargo() { largo = contentWidth }

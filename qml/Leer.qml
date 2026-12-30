@@ -247,6 +247,10 @@ FocusScope {
                 Rectangle {
                     id: caja
                     visible: fila.casilla >= 0
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.name: "Tarea"
+                    Accessible.checked: fila.casilla === 1
+                    Accessible.onPressAction: if (!fila.otra) modelo.marcar(fila.index)
                     width: 16
                     height: 16
                     x: fila.capas.ancho - width - 6

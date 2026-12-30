@@ -275,6 +275,13 @@ ListView {
         readonly property bool destino: arbol.sobreCarpeta !== "" && esCarpeta && arbol.sobreCarpeta === ruta
         readonly property bool actual: ruta === arbol.rutaActual
 
+        // Lo que dice un lector de pantalla.
+        Accessible.role: Accessible.TreeItem
+        Accessible.name: nombre
+        Accessible.description: esCarpeta ? (abierta ? "Carpeta abierta" : "Carpeta cerrada") : ""
+        Accessible.selected: actual
+        Accessible.onPressAction: if (esCarpeta) arbol.modelo.alternar(ruta); else arbol.abrir(ruta, false, false)
+
         width: arbol.width
         height: arbol.alto
         opacity: arbol.llevando !== "" && (arbol.llevando === ruta || ruta.startsWith(arbol.llevando + "/")) ? 0.45 : 1

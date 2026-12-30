@@ -95,6 +95,9 @@ Rectangle {
             Layout.leftMargin: 8
             spacing: 0
             Rectangle { // la bóveda
+                Accessible.role: Accessible.ButtonMenu
+                Accessible.name: "Bóveda " + panel.boveda.nombre
+                Accessible.onPressAction: panel.menuBoveda()
                 Layout.fillWidth: true
                 implicitHeight: tema.tactil ? 44 : 32
                 radius: 6
@@ -330,6 +333,7 @@ Rectangle {
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: tema.borde; opacity: 0.6 }
             AbstractButton {
                 id: abreCuentas
+                Accessible.name: "Cuentas atrás, " + cuentas.cuales.length
                 Layout.fillWidth: true
                 implicitHeight: tema.tactil ? 40 : 30
                 focusPolicy: Qt.NoFocus

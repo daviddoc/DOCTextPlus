@@ -53,6 +53,9 @@ ListaBuscada {
                 lista.elegida(tipo, titulo, nota, linea, otra)
         }
 
+        Accessible.role: tipo === "seccion" ? Accessible.Heading : pulsable ? Accessible.ListItem : Accessible.StaticText
+        Accessible.name: titulo.replace(/<[^>]*>/g, "") + (detalle !== "" ? ", " + detalle : "")
+        Accessible.onPressAction: elegir(false)
         width: lista.width
         height: (tipo === "linea" ? 26 : tipo === "seccion" ? 36 : dosLineas ? 44 : 30) + (tema.tactil ? 10 : 0)
         radius: 6

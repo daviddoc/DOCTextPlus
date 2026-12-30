@@ -63,6 +63,9 @@ Item {
         delegate: Rectangle {
             required property int index
             required property string modelData
+            Accessible.role: Accessible.ListItem
+            Accessible.name: modelData
+            Accessible.onPressAction: elegir.elegidaFila(index, false)
             width: ListView.view.width
             height: tema.tactil ? 42 : 30
             radius: 5
