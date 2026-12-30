@@ -152,7 +152,7 @@ QVariantMap Boveda::adjuntarImagen(const QString &nota)
 
 // ---------- Notas sueltas ----------
 
-QVariantMap Boveda::nuevaSuelta()
+QVariantMap Boveda::nuevaSuelta(const QString &texto)
 {
     const QString base = tr("Sin título");
     QString error;
@@ -162,12 +162,12 @@ QVariantMap Boveda::nuevaSuelta()
             const QString ruta = tr("Borradores/") + nombre;
             if (QFileInfo::exists(m_raiz + QLatin1Char('/') + ruta + QStringLiteral(".md")))
                 continue;
-            return {{QStringLiteral("error"), crear(ruta)}};
+            return {{QStringLiteral("error"), crear(ruta, texto)}};
         }
         const QString archivo = carpetaDeSueltas() + QLatin1Char('/') + nombre + QStringLiteral(".md");
         if (QFileInfo::exists(archivo))
             continue;
-        if (!crearArchivo(archivo, {}, &error))
+        if (!crearArchivo(archivo, texto.toUtf8(), &error))
             return {{QStringLiteral("error"), error}};
         return {{QStringLiteral("ruta"), archivo}};
     }

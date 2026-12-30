@@ -10,6 +10,7 @@
 #include "sesion.h"
 #include "sugerir.h"
 
+#include <QElapsedTimer>
 #include <QFileSystemWatcher>
 #include <QObject>
 #include <QTimer>
@@ -99,6 +100,7 @@ public:
     Q_INVOKABLE void abrirSinBoveda();
     // Un archivo de fuera de la bóveda (o de dentro: entonces se abre como nota suya). Devuelve por qué no se puede, o vacío.
     Q_INVOKABLE QString abrirExterna(const QString &ruta);
+    Q_INVOKABLE bool trayendo() const { return m_trayendo; } // la última que se ha pedido abrir aún no ha llegado: avisará «externaTraida»
     Q_INVOKABLE QString guardarEnBoveda(const QString &nombre, const QString &texto); // una copia, en la raíz
     Q_INVOKABLE void permitirEscribir(bool si);
 
@@ -142,7 +144,7 @@ public:
     Q_INVOKABLE int puntos(const QString &consulta, const QString &texto) const;
 
     // Operaciones. Las rutas de notas llevan extensión; las de carpetas, no. Devuelven el error, o vacío si ha ido bien.
-    Q_INVOKABLE QString crear(const QString &escrita);
+    Q_INVOKABLE QString crear(const QString &escrita, const QString &texto = {});
     Q_INVOKABLE QString crearCarpeta(const QString &escrita);
     Q_INVOKABLE QString prepararMudanza(const QString &ruta, const QString &escrita); // rellena «afectadas»
     Q_INVOKABLE QString mudar(const QString &ruta, const QString &escrita);
@@ -173,7 +175,7 @@ public:
     Q_INVOKABLE QVariantMap adjuntarImagen(const QString &nota); // la del portapapeles
     Q_INVOKABLE QString enlaceA(const QString &ruta) const;       // de un archivo de la bóveda, para copiarlo
     // Notas sueltas: con bóveda, van a su carpeta «Borradores»; sin ella, las guarda el programa. Devuelve { ruta, error }; con bóveda, sin ruta: se abre sola.
-    Q_INVOKABLE QVariantMap nuevaSuelta();
+    Q_INVOKABLE QVariantMap nuevaSuelta(const QString &texto = {});
     Q_INVOKABLE QVariantList sueltas(); // [{ ruta, titulo, fecha }], y de paso borra las vacías
     Q_INVOKABLE bool esSuelta(const QString &ruta) const;
     Q_INVOKABLE void quitarSuelta(const QString &ruta); // ya está guardada en otro sitio
@@ -191,6 +193,7 @@ signals:
     void cambioIndice();
     void abierta();
     void notaCreada(const QString &ruta);
+    void externaTraida(const QString &ruta, const QString &error);
     void mudada(const QString &desde, const QString &hasta, const QString &fallos); // «fallos»: enlaces que no se han podido cambiar
     void deshecha(const QString &ruta);
     void aparecida(const QString &ruta); // lo creado, movido o recuperado ya está en el árbol
@@ -229,6 +232,7 @@ private:
     const Nota *notaDeRuta(const QString &ruta) const; // también de los externos abiertos; nulo si no hay
     void analizarExterna(const QString &ruta);
     void abrirAparte(const QString &ruta);
+    void podar(bool ahora);
 
     // Lo necesario para deshacer la última mudanza.
     struct Hecha {
@@ -293,6 +297,8 @@ private:
     std::shared_ptr<std::atomic_bool> m_cancelarCarga, m_cancelarBusqueda;
     QFileSystemWatcher m_vigia;
     QTimer m_calma, m_recoger;
+    QElapsedTimer m_podado;
+    bool m_trayendo = false;
     Lista m_rapida, m_resultados, m_ficha, m_afectadas, m_borradas, m_destinos, m_comparacion;
     Arbol m_arbol;
     Datos m_datos;

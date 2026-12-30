@@ -1,9 +1,11 @@
 #pragma once
 
 #include "disco.h"
+#include "externos.h"
 #include "historial.h"
 #include "lista.h"
 
+#include <QElapsedTimer>
 #include <QFileSystemWatcher>
 #include <QObject>
 #include <QPointer>
@@ -12,6 +14,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 // Lo que comparten todas las notas abiertas de una bóveda.
 struct Entorno {
@@ -22,6 +25,8 @@ struct Entorno {
     std::shared_ptr<Historial> historial;
     std::shared_ptr<Historial> historialExternas; // el de los archivos de fuera de la bóveda
     QHash<QString, QString> enMemoria;
+    QHash<QString, Contenido> traidas; // de otra app: ya leídas, para abrirlas sin volver a pedirlas
+    std::function<void(const QString &)> quedo; // no se ha podido guardar y su pestaña ya no está
     QFileSystemWatcher vigia; // uno para todas: el sistema limita cuántos puede haber
 };
 
@@ -132,6 +137,18 @@ private:
     void ponerTexto(const QString &texto);        // sin poder deshacer: nota nueva
     void reemplazar(const QString &texto);        // solo lo que cambia, y se puede deshacer
     void cargarDe(const Contenido &c);
+    void llegada(const Contenido &c); // lo leído al abrir
+    void mirado(const Contenido &c);  // lo que hay ahora en el disco
+    // Los de otra app se leen y se escriben en un hilo aparte: puede ser una nube lenta.
+    struct Subida {
+        enum { Bien, Mal, SinLeer, Cambiada } que = Bien;
+        QByteArray datos, huella;
+        QString texto, error;
+        Contenido disco;
+        int numero = 0;
+    };
+    bool subir(const QByteArray &datos, const QByteArray &huella);
+    void subida(const Subida &s);
     void marcarGuardada(const QByteArray &huella);
     void vigilar();
     bool fallar(const QString &error);
@@ -152,6 +169,12 @@ private:
     Formato m_formato;
     QByteArray m_huella; // la del disco la última vez que lo leímos o escribimos
     QTimer m_espera, m_mirar, m_contar;
+    QElapsedTimer m_desde; // cuánto lleva escribiendo sin guardar
+    std::shared_ptr<Encargo> m_subida, m_bajada;
+    QByteArray m_subiendo;           // la huella de lo que se está escribiendo
+    int m_vez = 0, m_numero = 0, m_llegado = 0;
+    bool m_abriendo = false;
+    std::optional<Contenido> m_delDisco; // en un conflicto con otra app, lo que hay en su archivo
     int m_palabras = 0, m_caracteres = 0;
     QString m_vigilado;
     Lista m_diferencias, m_versiones;

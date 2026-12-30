@@ -7,6 +7,9 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QMap>
+#include <QElapsedTimer>
+#include <QMutex>
+#include <QThread>
 #include <QFile>
 #include <QGuiApplication>
 #include <QImage>
@@ -21,6 +24,7 @@
 #include <QTextCursor>
 #include <QTextDocument>
 
+#include <atomic>
 #include <chrono>
 #include <csignal>
 #include <cstdio>
@@ -783,6 +787,108 @@ int main(int argc, char *argv[])
             VER(s.sesion.cerrar(0));
         }
         lee = true;
+        { // Una nube lenta: ni abrir ni guardar paran el programa, y cerrar la pestaña no pierde nada.
+            const QString lenta = "content://otra.app/lenta", quieta = "content://otra.app/quieta";
+            QMutex m;
+            QHash<QString, QByteArray> lejos{{lenta, "uno"}, {quieta, "q"}};
+            std::atomic_int espera{600}, subidas{0};
+            std::atomic_bool falla{false};
+            const auto antes = Externos::puente;
+            Externos::puente = {[&](const QString &r, QByteArray *d) { QThread::msleep(espera); QMutexLocker l(&m); if (!lejos.contains(r)) return false; *d = lejos.value(r); return true; },
+                                [&](const QString &r, const QByteArray &d, QString *e) { QThread::msleep(espera); if (falla) { *e = "no"; return false; } QMutexLocker l(&m); lejos[r] = d; ++subidas; return true; },
+                                [&](const QString &r) { return r == lenta; }};
+            const auto hay = [&](const QString &r) { QMutexLocker l(&m); return lejos.value(r); };
+            const auto pon = [&](const QString &r, const QByteArray &d) { QMutexLocker l(&m); lejos[r] = d; };
+            Caso s(b);
+            QString llegada, mal = "?";
+            QObject::connect(&s.boveda, &Boveda::externaTraida, &s.boveda, [&](const QString &r, const QString &e) { llegada = r; mal = e; });
+            QElapsedTimer t;
+            t.start();
+            VER(s.boveda.abrirExterna(lenta).isEmpty() && s.boveda.trayendo() && t.elapsed() < 500 && s.sesion.cuantas() == 0);
+            ESPERAR(llegada == lenta);
+            VER(mal.isEmpty() && s.sesion.cuantas() == 1 && s.ed().texto() == "uno");
+            VER(!s.ed().soloLectura()); // nadie ha dicho que se pueda escribir: se le ha preguntado a Android
+            s.escribir(" dos");
+            t.start();
+            VER(s.ed().guardar() && t.elapsed() < 500 && s.ed().estado() == "Guardando…" && s.ed().sinGuardar());
+            s.escribir(" tres"); // sigue escribiendo mientras sube
+            ESPERAR(subidas == 1 && s.ed().estado() == "Se guardará al salir");
+            VER(hay(lenta) == "uno dos" && s.ed().texto() == "uno dos tres" && s.ed().sinGuardar() && !s.ed().conflicto());
+            VER(s.ed().guardar()); // y dos seguidas: la segunda no toma a la primera por un cambio de fuera
+            s.escribir(" cuatro");
+            VER(s.ed().guardar());
+            ESPERAR(!s.ed().sinGuardar());
+            VER(hay(lenta) == "uno dos tres cuatro" && !s.ed().conflicto() && s.ed().estado() == "Guardado" && !s.sesion.entorno()->historialExternas->pendientes().contains(lenta));
+            // Cambió por otro lado mientras tanto.
+            s.escribir(" mio");
+            pon(lenta, "de otro");
+            VER(s.ed().guardar());
+            ESPERAR(s.ed().conflicto());
+            s.ed().prepararConflicto();
+            VER(s.ed().diferencias()->rowCount() > 0 && hay(lenta) == "de otro");
+            VER(s.ed().quedarseLaMia());
+            ESPERAR(!s.ed().sinGuardar());
+            VER(hay(lenta).endsWith("cuatro mio") && !s.ed().conflicto());
+            s.escribir("!");
+            pon(lenta, "otra vez");
+            VER(s.ed().guardar());
+            ESPERAR(s.ed().conflicto());
+            s.ed().quedarseLaDelDisco();
+            ESPERAR(s.ed().texto() == "otra vez" && s.ed().estado() == "Guardado");
+            // Se cierra la pestaña con la subida en camino.
+            s.escribir(" y fin");
+            VER(s.sesion.cerrar(0) && s.sesion.cuantas() == 0 && s.sesion.entorno()->historialExternas->pendientes().contains(lenta));
+            ESPERAR(hay(lenta) == "otra vez y fin" && !s.sesion.entorno()->historialExternas->pendientes().contains(lenta));
+            VER(!s.boveda.pendientes().contains(lenta));
+            // Lo mismo, y esta vez falla: queda apuntado y al abrirla sale lo escrito.
+            llegada.clear();
+            VER(s.boveda.abrirExterna(lenta).isEmpty());
+            ESPERAR(llegada == lenta);
+            s.escribir(" MAS");
+            falla = true;
+            VER(s.sesion.cerrar(0));
+            ESPERAR(s.boveda.pendientes().contains(lenta));
+            falla = false;
+            s.sesion.abrir(lenta);
+            VER(s.ed().estado() == "Abriendo…" && s.ed().soloLectura());
+            ESPERAR(s.ed().conflicto());
+            VER(s.ed().texto() == "otra vez y fin MAS" && s.ed().quedarseLaMia());
+            ESPERAR(hay(lenta) == "otra vez y fin MAS" && !s.ed().sinGuardar());
+            // Sin permiso para escribir y con algo pendiente, que se vea.
+            VER(s.sesion.entorno()->historialExternas->ponerRecuperacion(quieta, "q mia"));
+            s.sesion.abrir(quieta);
+            ESPERAR(s.ed().texto() == "q mia" && s.ed().conflicto());
+            s.ed().quedarseLaDelDisco();
+            ESPERAR(s.ed().texto() == "q" && s.ed().soloLectura());
+            // Los adjuntos de una nube se traen antes, sin parar.
+            Externos::apuntar(quieta, "foto.png", false);
+            QStringList traidos;
+            QObject::connect(&externos, &Externos::adjuntos, &s.boveda, [&](const QStringList &r) { traidos = r; });
+            t.start();
+            externos.traerAdjuntos({quieta});
+            VER(t.elapsed() < 500 && traidos.isEmpty());
+            ESPERAR(traidos == QStringList(quieta));
+            t.start();
+            QString error;
+            QTemporaryDir f;
+            VER(Externos::copiar(quieta, f.filePath("a/foto.png"), &error) && t.elapsed() < 300 && ver(f.filePath("a/foto.png")) == "q");
+            VER(terminarEncargos(5000));
+            Externos::puente = antes;
+        }
+        { // Escribir sin parar: se guarda igual, como mucho cada diez segundos.
+            QTemporaryDir f;
+            poner(f.filePath("x.txt"), "");
+            Caso s(b);
+            VER(s.boveda.abrirExterna(f.filePath("x.txt")).isEmpty());
+            QElapsedTimer t;
+            t.start();
+            while (t.elapsed() < 12500 && ver(f.filePath("x.txt")).isEmpty()) {
+                s.escribir("a");
+                QTest::qWait(300);
+            }
+            VER(t.elapsed() > 8000 && t.elapsed() < 12500);
+            s.ed().guardar();
+        }
         {
             // Un archivo del disco: se guarda solo, y si es de la bóveda se abre como nota suya.
             QTemporaryDir f;
@@ -806,11 +912,11 @@ int main(int argc, char *argv[])
     }
     { // Teclado en el árbol: vecina al borrar y búsqueda por palabras.
         Arbol a;
-        a.poner({"│█│ 01 INBOX/n.md", "#-ABIERT---cur---ALFOMBRA.md", "z.md"}, {"│█│ 01 INBOX", "│█│ 02 ÁREAS"});
+        a.poner({"│█│ 01 INBOX/n.md", "#-ABIERT---cur---PARAGUAS.md", "z.md"}, {"│█│ 01 INBOX", "│█│ 02 ÁREAS"});
         a.alternar("│█│ 01 INBOX");
         VER(a.rowCount() == 5 && a.vecina("│█│ 01 INBOX") == "│█│ 02 ÁREAS" && a.vecina("│█│ 01 INBOX/n.md") == "│█│ 02 ÁREAS");
         VER(a.vecina(a.rutaEn(4)) == a.rutaEn(3) && a.vecina("no").isEmpty());
-        VER(a.rutaEn(a.buscar("alf", 0)).endsWith("ALFOMBRA.md") && a.buscar("are", 0) == 2 && a.buscar("ombra", 0) == -1 && a.buscar("inb", 3) == 0);
+        VER(a.rutaEn(a.buscar("par", 0)).endsWith("PARAGUAS.md") && a.buscar("are", 0) == 2 && a.buscar("raguas", 0) == -1 && a.buscar("inb", 3) == 0);
     }
     { // Lo que enseñan el panel derecho y la ruta de arriba.
         QTemporaryDir t;
@@ -1041,6 +1147,22 @@ int main(int argc, char *argv[])
         a->ponerVerAdjuntos(true);
         VER(s.boveda.claseDe("x/a.CSV") == "texto" && s.boveda.claseDe("a.svg") == "imagen" && s.boveda.claseDe("a.md") == "nota" && s.boveda.claseDe("a.docx") == "otro");
         VER(s.boveda.enlaceA("fotos/foto.png") == "![[foto.png]]" && s.boveda.enlaceA("Uno/n.md") == "[[n]]" && s.boveda.enlaceA("Uno/datos.csv") == "[[Uno/datos.csv]]");
+        { // Otro equipo de la red («//equipo/…»): solo si se toca el enlace, no al dibujar la nota.
+            const QString red = "/" + t.filePath("Uno/datos.csv");
+            VER(s.boveda.leyente().adjunto(red, "raiz.md").isEmpty() && s.boveda.leyente().adjunto(t.filePath("Uno/datos.csv"), "raiz.md") == t.filePath("Uno/datos.csv"));
+            VER(!s.boveda.destinoDe(red, "raiz.md").isEmpty());
+        }
+        { // Las versiones viejas de los archivos de fuera también se quitan.
+            Historial h(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation), "externas");
+            const QDateTime hoy = QDateTime::currentDateTime();
+            for (int i = 0; i < 40; ++i)
+                h.anotar("content://otra.app/vieja", QString::number(i), true, hoy.addDays(-10).addSecs(i));
+            VER(h.versiones("content://otra.app/vieja").size() == 40);
+            Sesion sesion;
+            Boveda boveda(&sesion);
+            boveda.abrirSinBoveda();
+            ESPERAR(h.versiones("content://otra.app/vieja").size() <= 2);
+        }
         VER(s.boveda.destinoDe("Uno/datos.csv", "raiz.md")["archivo"].toString() == t.filePath("Uno/datos.csv") && s.boveda.destinoDe("nada.csv", "raiz.md").isEmpty());
         // Renombrar: con o sin escribir la extensión.
         VER(s.boveda.resumenDe("fotos/foto.png")["enlazan"].toInt() == 2);

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DOCTextPlus VERSION 0.3.4 LANGUAGES C CXX)
+project(DOCTextPlus VERSION 0.3.5 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -91,6 +91,8 @@ qt_add_executable(doctextplus
     src/tema.h
     src/vistaagenda.cpp
     src/vistaagenda.h
+    src/unica.cpp
+    src/unica.h
     src/vistaprocesos.cpp
     src/vistaprocesos.h
 )
@@ -205,6 +207,16 @@ if(PRUEBAS)
     target_include_directories(paridad PRIVATE src)
     target_link_libraries(paridad PRIVATE Qt6::Gui)
     add_test(NAME etapa1 COMMAND etapa1)
+    if(NOT ANDROID)
+        qt_add_executable(unica pruebas/unica.cpp src/unica.cpp src/unica.h)
+        target_include_directories(unica PRIVATE src)
+        target_link_libraries(unica PRIVATE Qt6::Core)
+        if(UNIX AND NOT APPLE)
+            target_link_libraries(unica PRIVATE Qt6::DBus)
+            target_compile_definitions(unica PRIVATE CON_PORTAL)
+        endif()
+        add_test(NAME unica COMMAND unica)
+    endif()
     find_package(Qt6 REQUIRED COMPONENTS Test)
     qt_add_executable(sesion pruebas/sesion.cpp ${NUCLEO}
         externo/md4c/md4c.c src/bloques.cpp src/cambios.cpp src/cursores.cpp src/ordenes.cpp src/hallar.cpp src/hallador.cpp src/hallador.h src/reemplazos.cpp src/reemplazos.h src/lectura.cpp src/lectura.h src/archivos.cpp src/colores.cpp src/arbol.cpp src/arbol.h src/boveda.cpp src/boveda.h src/diferencias.cpp src/editor.cpp src/editor.h src/externos.cpp src/externos.h
@@ -230,7 +242,7 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "es.doc.doctextplus"
         QT_ANDROID_APP_NAME "DOCText Plus"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
-        QT_ANDROID_VERSION_CODE 20
+        QT_ANDROID_VERSION_CODE 21
         # 34, como DOCText: la barra de estado no tapa la app.
         QT_ANDROID_TARGET_SDK_VERSION 34
         QT_ANDROID_COMPILE_SDK_VERSION 36

@@ -16,6 +16,9 @@ ApplicationWindow {
     property bool avisoLectura: true
     property var pendiente: null // lo que se iba a hacer cuando hubo que preguntar
     readonly property bool ancha: width >= 720
+    // Un móvil tumbado es ancho pero muy bajo: los paneles de los lados se abren encima, como de pie.
+    readonly property bool deMovil: tema.tactil && Math.min(Screen.width, Screen.height) < 520
+    readonly property bool conPanel: ancha && !deMovil
     readonly property bool hayBoveda: boveda.estado === "lista" || boveda.suelta // o sin ella, pero listo para archivos sueltos
     readonly property bool abierta: nota.ruta !== ""
 
@@ -358,7 +361,7 @@ ApplicationWindow {
         panel.irABuscar("")
     }
     function verIzquierda() {
-        if (!ancha)
+        if (!conPanel)
             cajon.open()
         else if (!panelVisto)
             alternarIzquierda()
@@ -512,6 +515,7 @@ ApplicationWindow {
             ventana.avisoLectura = true
         }
         function onNotaCreada(ruta) { ventana.abrirRuta(ruta, ventana.sesion.cuantas > 0, true) }
+        function onExternaTraida(ruta, error) { ventana.externaAbierta(error) }
         function onAparecida(ruta) { panel.arbol.senalar(ruta) }
         function onMudada(desde, hasta, fallos) {
             ventana.cerrar(cMover)
@@ -539,12 +543,30 @@ ApplicationWindow {
         eligiendo = false
         cajon.close()
         const e = boveda.abrirExterna(ruta)
-        fallo(e)
-        if (e === "") {
+        if (boveda.trayendo())
+            avisar("Abriendo «" + externos.titulo(ruta) + "»…")
+        else
+            externaAbierta(e)
+    }
+    function externaAbierta(error: string) {
+        fallo(error)
+        if (error === "") {
             enfocar()
             if (nota.conflicto)
                 decidir()
         }
+    }
+    // Lo pide otra copia del programa, que no llega a abrirse.
+    function abrirDeFuera(ruta, esCarpeta) {
+        if (esCarpeta)
+            irABoveda(ruta)
+        else
+            abrirExterna(ruta)
+    }
+    // Compartido desde otra app. Una dirección sola con su título es un enlace.
+    function textoRecibido(titulo: string, texto: string) {
+        const t = texto.trim()
+        notaSuelta(titulo !== "" && /^https?:\/\/\S+$/.test(t) ? "[" + titulo.replace(/[\[\]\n]/g, " ").trim() + "](" + t.replace(/\(/g, "%28").replace(/\)/g, "%29") + ")\n" : texto)
     }
     function pedirArchivo() {
         cajon.close()
@@ -625,8 +647,11 @@ ApplicationWindow {
         else if (!nota.guardar())
             decidir()
     }
-    function notaSuelta() {
-        const r = boveda.nuevaSuelta()
+    function notaSuelta(texto) {
+        if (!hayBoveda)
+            boveda.abrirSinBoveda()
+        eligiendo = false
+        const r = boveda.nuevaSuelta(texto || "")
         fallo(r.error || "")
         if (r.error)
             return
@@ -636,7 +661,7 @@ ApplicationWindow {
             if (!vista)
                 return
             vista.enfocar()
-            if (tema.tactil)
+            if (tema.tactil && !texto)
                 Qt.inputMethod.show()
         })
     }
@@ -648,6 +673,8 @@ ApplicationWindow {
         function onPermiso(vale) { if (vale) ventana.externos.elegirCarpeta(); else ventana.fallo("Sin ese permiso no se puede tener la bóveda en una carpeta. Los archivos sueltos sí se pueden abrir.") }
         function onCarpeta(ruta) { ventana.carpetaElegida(ruta) }
         function onGuardada(ruta) { ventana.guardadaEn(ruta) }
+        function onTexto(titulo, texto) { ventana.textoRecibido(titulo, texto) }
+        function onEsperando(aviso) { ventana.avisar(aviso) }
         function onAdjuntos(rutas) { ventana.adjuntarElegidos(rutas) }
     }
     Connections {
@@ -692,7 +719,7 @@ ApplicationWindow {
                 { id: "letra-menor", nombre: "Letra más pequeña", atajo: "Ctrl+-", hacer: () => ventana.cambiarLetra(-1) },
                 { id: "letra-normal", nombre: "Letra de tamaño normal", atajo: "Ctrl+0", hacer: () => ventana.cambiarLetra(0) },
                 { id: "buscar-global", nombre: "Buscar en todo: notas, agenda y procesos", atajo: "Ctrl+Shift+F", cuando: hay, hacer: () => ventana.buscar() },
-                { id: "mostrar-archivos", nombre: "Ir al árbol de notas", atajo: "Ctrl+Shift+E", cuando: hay, hacer: () => { ventana.panelVisto = true; if (!ventana.ancha) cajon.open(); panel.irANotas() } },
+                { id: "mostrar-archivos", nombre: "Ir al árbol de notas", atajo: "Ctrl+Shift+E", cuando: hay, hacer: () => { ventana.panelVisto = true; if (!ventana.conPanel) cajon.open(); panel.irANotas() } },
                 { id: "explorador", nombre: "Mostrar u ocultar el panel izquierdo", atajo: "Ctrl+Alt+B", cuando: hay, hacer: () => ventana.alternarIzquierda() },
                 { id: "panel-derecho", nombre: "Mostrar u ocultar el panel derecho", atajo: "Ctrl+Alt+R", cuando: hay, hacer: () => ventana.alternarDerecha() },
                 { id: "ver-enlaces", nombre: "Ver los enlaces de la nota", cuando: abierta, hacer: () => ventana.verDerecha(0) },
@@ -880,14 +907,14 @@ ApplicationWindow {
     property bool derechaVista: prefs.valor("derecha-vista", true)
     property bool ajustar: prefs.valor("ajustar", true)
     property bool numerar: prefs.valor("numerar", true)
-    readonly property bool cabeDerecha: width >= 980
+    readonly property bool cabeDerecha: width >= 980 && !deMovil
     function ponerAjuste(si: bool) { ajustar = si; prefs.poner("ajustar", si) }
     function ponerAdjuntos(si: bool) { boveda.arbol.verAdjuntos = si; prefs.poner("ver-adjuntos", si) }
     Component.onCompleted: boveda.arbol.verAdjuntos = prefs.valor("ver-adjuntos", true)
     function ponerNumeros(si: bool) { numerar = si; prefs.poner("numerar", si) }
 
     function alternarIzquierda() {
-        if (!ancha) {
+        if (!conPanel) {
             cajon.open()
             return
         }
@@ -932,7 +959,7 @@ ApplicationWindow {
         const fuera = archivo => abrirArchivo(archivo)
         if (clase === "etiqueta") {
             panelVisto = true
-            if (!ancha)
+            if (!conPanel)
                 cajon.open()
             panel.irABuscar(resto)
         } else if (clase === "archivo") {
@@ -1002,7 +1029,7 @@ ApplicationWindow {
 
     Item {
         id: hueco
-        width: ventana.ancha && ventana.hayBoveda && ventana.panelVisto ? Math.min(tiradorIzquierdo.medida, ventana.width * 0.5) : 0
+        width: ventana.conPanel && ventana.hayBoveda && ventana.panelVisto ? Math.min(tiradorIzquierdo.medida, ventana.width * 0.5) : 0
         height: parent.height
         clip: true
     }
@@ -1019,7 +1046,7 @@ ApplicationWindow {
         id: cajon
         width: Math.min(ventana.width * 0.88, 400)
         height: ventana.height
-        interactive: !ventana.ancha && ventana.hayBoveda
+        interactive: !ventana.conPanel && ventana.hayBoveda
         padding: 0
         background: Rectangle { color: tema.ventana }
         contentItem: Item { id: huecoCajon }
@@ -1036,7 +1063,7 @@ ApplicationWindow {
     }
     Panel {
         id: panel
-        parent: ventana.ancha ? hueco : huecoCajon
+        parent: ventana.conPanel ? hueco : huecoCajon
         anchors.fill: parent
         visible: ventana.hayBoveda
         boveda: ventana.boveda
@@ -1085,10 +1112,10 @@ ApplicationWindow {
         onAbrirArchivo: nombre => { cajonDerecho.close(); ventana.fallo(ventana.boveda.abrirDatos(nombre)) }
         onSalir: { cajonDerecho.close(); ventana.enfocar() }
         onIrALinea: linea => { cajonDerecho.close(); if (ventana.vista) ventana.vista.irALinea(linea); ventana.enfocar() }
-        onBuscarEtiqueta: etiqueta => { cajonDerecho.close(); ventana.panelVisto = true; if (!ventana.ancha) cajon.open(); panel.irABuscar(etiqueta) }
+        onBuscarEtiqueta: etiqueta => { cajonDerecho.close(); ventana.panelVisto = true; if (!ventana.conPanel) cajon.open(); panel.irABuscar(etiqueta) }
     }
     onCabeDerechaChanged: if (cabeDerecha) cajonDerecho.close()
-    onAnchaChanged: if (ancha) cajon.close()
+    onConPanelChanged: if (conPanel) cajon.close()
 
     Component {
         id: cRapida
@@ -1097,7 +1124,7 @@ ApplicationWindow {
             boveda: ventana.boveda
             onAbrirNota: (n, linea, nueva) => ventana.abrirNota(n, linea, nueva)
             onAbrirCarpeta: ruta => {
-                if (!ventana.ancha)
+                if (!ventana.conPanel)
                     cajon.open()
                 else if (!ventana.panelVisto)
                     ventana.alternarIzquierda()
@@ -1181,7 +1208,7 @@ ApplicationWindow {
         opciones: escritura
         comandos: ventana.ordenes
         busqueda: loBuscado
-        izquierdaVista: ventana.ancha && ventana.panelVisto
+        izquierdaVista: ventana.conPanel && ventana.panelVisto
         derechaVista: ventana.cabeDerecha && ventana.derechaVista
         menuAbierto: ventana.menuVisto === "nota"
         onAlternarIzquierda: ventana.alternarIzquierda()
@@ -1192,7 +1219,7 @@ ApplicationWindow {
         onCerrarPedido: i => ventana.cerrarPestanas([i])
         onCarpetaPulsada: ruta => {
             ventana.panelVisto = true
-            if (!ventana.ancha)
+            if (!ventana.conPanel)
                 cajon.open()
             panel.pestana = 0
             panel.arbol.senalar(ruta)

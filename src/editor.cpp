@@ -6,6 +6,7 @@
 #include "texto.h"
 
 #include <QDateTime>
+#include <QPointer>
 #include <QDir>
 #include <QFileInfo>
 #include <QLocale>
@@ -171,7 +172,7 @@ void Editor::contar()
 
 void Editor::recargarPermiso()
 {
-    if (abierta() && !m_sinGuardar)
+    if (abierta() && !m_sinGuardar && !direccion()) // lo de otra app no depende de la bóveda
         abrir(QString(m_ruta));
 }
 
@@ -217,6 +218,8 @@ QString Editor::estado() const
         return tr("Borrada fuera");
     if (m_conflicto)
         return tr("Sin guardar: cambió fuera");
+    if (m_subida)
+        return tr("Guardando…");
     if (!m_error.isEmpty() && m_sinGuardar)
         return tr("No se ha podido guardar");
     if (m_soloLectura)
@@ -358,7 +361,31 @@ void Editor::abrir(const QString &ruta)
         avisar();
         return;
     }
-    const Contenido c = leerCualquiera(archivo());
+    if (!direccion() || m_entorno->traidas.contains(ruta)) {
+        llegada(direccion() ? m_entorno->traidas.take(ruta) : leerCualquiera(archivo()));
+        return;
+    }
+    m_abriendo = true;
+    m_motivo = tr("Abriendo…");
+    ponerTexto({});
+    const auto e = m_bajada = encargar([ruta, vez = m_vez, quien = QPointer<Editor>(this)] {
+        return [c = leerCualquiera(ruta), vez, quien] {
+            if (quien && quien->m_vez == vez) {
+                quien->m_bajada.reset();
+                quien->m_abriendo = false;
+                quien->llegada(c);
+            }
+        };
+    });
+    if (!e->esperar(250)) {
+        emit cambioNota();
+        avisar();
+    }
+}
+
+void Editor::llegada(const Contenido &c)
+{
+    const QString ruta = m_ruta;
     cargarDe(c);
     vigilar();
 
@@ -371,7 +398,9 @@ void Editor::abrir(const QString &ruta)
         m_motivo.clear();
         ponerTexto(rescate);
         m_sinGuardar = m_borrada = m_recuperada = true;
-    } else if (hay && !m_soloLectura) {
+    } else if (hay && (!m_soloLectura || (direccion() && c.utf8 && rescate != c.texto))) { // aunque ya no deje escribir, que se vea lo suyo
+        m_soloLectura = false;
+        m_motivo.clear();
         if (rescate == c.texto) {
             historial()->quitarRecuperacion(ruta);
         } else {
@@ -379,6 +408,8 @@ void Editor::abrir(const QString &ruta)
             m_sinGuardar = true;
             m_conflicto = true; // que decida él, viendo las diferencias
             m_recuperada = true;
+            if (direccion())
+                m_delDisco = c;
         }
     }
     emit cambioNota();
@@ -411,8 +442,13 @@ void Editor::limpiar()
     m_mirar.stop();
     m_error.clear();
     m_huella.clear();
-    m_sinGuardar = m_conflicto = m_borrada = m_recuperada = m_aparcada = false;
+    m_sinGuardar = m_conflicto = m_borrada = m_recuperada = m_aparcada = m_abriendo = false;
     m_soloLectura = true;
+    // Lo que siga en camino acaba por su cuenta.
+    ++m_vez;
+    m_subida.reset();
+    m_bajada.reset();
+    m_delDisco.reset();
 }
 
 void Editor::renombrada(const QString &nueva)
@@ -435,7 +471,12 @@ void Editor::tocada()
 {
     if (!abierta() || enMemoria() || m_soloLectura)
         return;
-    m_espera.start();
+    // Espera a que pare de escribir, pero no más de diez segundos.
+    if (!m_espera.isActive() || m_desde.elapsed() < 10000) {
+        if (!m_espera.isActive())
+            m_desde.start();
+        m_espera.start();
+    }
     m_aparcada = false;
     if (!m_sinGuardar) {
         m_sinGuardar = true;
@@ -476,6 +517,8 @@ bool Editor::guardar()
         return false; // hay que elegir antes
     const QByteArray datos = codificar(textoEntero(), m_formato);
     const QByteArray huella = huellaDe(datos);
+    if (direccion())
+        return subir(datos, huella);
     const Contenido ahora = leerCualquiera(archivo());
     if (!ahora.existe) {
         // La nota no está. Si falta la bóveda entera, es que se ha desconectado.
@@ -483,7 +526,7 @@ bool Editor::guardar()
         return fallar(m_borrada ? tr("La nota ya no está en la bóveda.") : tr("No se encuentra la bóveda. ¿Se ha desconectado?"));
     }
     if (!ahora.legible)
-        return fallar(direccion() ? tr("La otra app ya no deja usar el archivo original.") : tr("No se puede leer la nota en el disco."));
+        return fallar(tr("No se puede leer la nota en el disco."));
     if (ahora.huella == huella) { // ya está así
         marcarGuardada(huella);
         return true;
@@ -493,18 +536,116 @@ bool Editor::guardar()
         return fallar(tr("La nota ha cambiado fuera del programa."));
     }
     if (historial())
-        historial()->anotar(m_ruta, ahora.texto, direccion()); // sin copia temporal, la versión de antes siempre se apunta
+        historial()->anotar(m_ruta, ahora.texto);
     QString error;
-    if (!escribirCualquiera(archivo(), datos, &error)) {
-        // En una dirección de Android puede haber quedado a medias, y eso lo hemos hecho nosotros: no es un cambio de fuera.
-        if (direccion())
-            if (const Contenido c = leerCualquiera(archivo()); c.legible)
-                m_huella = c.huella;
+    if (!escribirCualquiera(archivo(), datos, &error))
         return fallar(error);
-    }
     marcarGuardada(huella);
     emit guardada(m_ruta);
     return true;
+}
+
+// Verdadero: guardada, o en camino. Antes queda una copia aquí, así que la pestaña se puede cerrar sin esperar.
+bool Editor::subir(const QByteArray &datos, const QByteArray &huella)
+{
+    if (m_subida && m_subiendo == huella)
+        return true;
+    Subida s;
+    s.datos = datos;
+    s.huella = huella;
+    s.texto = textoEntero();
+    s.numero = ++m_numero;
+    const auto h = m_entorno->historialExternas;
+    if (h)
+        h->ponerRecuperacion(m_ruta, s.texto);
+    QList<QByteArray> valen{m_huella};
+    if (m_subida)
+        valen += m_subiendo;
+    m_subiendo = huella;
+    const auto e = m_subida = encargar([s, h, valen, ruta = m_ruta, vez = m_vez, quien = QPointer<Editor>(this), entorno = std::weak_ptr<Entorno>(m_entorno)]() mutable {
+        // Lo que dejamos a medias la última vez no es un cambio de fuera. Solo se toca en este hilo.
+        static QHash<QString, QByteArray> aMedias;
+        s.disco = leerCualquiera(ruta);
+        if (!s.disco.legible) {
+            s.que = Subida::SinLeer;
+        } else if (s.disco.huella != s.huella) {
+            if (!valen.contains(s.disco.huella) && aMedias.value(ruta) != s.disco.huella) {
+                s.que = Subida::Cambiada;
+            } else {
+                if (h)
+                    h->anotar(ruta, s.disco.texto, true); // no hay copia temporal: la versión de antes siempre se apunta
+                if (escribirCualquiera(ruta, s.datos, &s.error)) {
+                    aMedias.remove(ruta);
+                } else {
+                    s.que = Subida::Mal;
+                    if (const Contenido c = leerCualquiera(ruta); c.legible) {
+                        s.disco = c;
+                        aMedias.insert(ruta, c.huella);
+                    }
+                }
+            }
+        }
+        return [s, h, ruta, vez, quien, entorno] {
+            if (quien && quien->m_vez == vez) {
+                quien->subida(s);
+                return;
+            }
+            // Su pestaña ya no está. La copia se quita solo si es la de esto.
+            bool hay = false;
+            if (s.que != Subida::Bien) {
+                if (const auto x = entorno.lock(); x && x->quedo)
+                    x->quedo(ruta);
+            } else if (h && h->recuperacion(ruta, &hay) == s.texto && hay) {
+                h->quitarRecuperacion(ruta);
+            }
+        };
+    });
+    if (e->esperar(250))
+        return !m_sinGuardar || m_subida != nullptr;
+    avisar();
+    return true;
+}
+
+void Editor::subida(const Subida &s)
+{
+    if (s.numero <= m_llegado)
+        return; // ya se sabe de una posterior
+    m_llegado = s.numero;
+    if (s.numero < m_numero) { // hay otra detrás: decide esa
+        if (s.que == Subida::Bien)
+            m_huella = s.huella;
+        return;
+    }
+    m_subida.reset();
+    switch (s.que) {
+    case Subida::Bien:
+        m_delDisco.reset();
+        if (codificar(textoEntero(), m_formato) == s.datos) {
+            marcarGuardada(s.huella);
+        } else { // ha seguido escribiendo
+            m_huella = s.huella;
+            m_conflicto = m_borrada = m_recuperada = false;
+            m_error.clear();
+            if (historial())
+                historial()->ponerRecuperacion(m_ruta, textoEntero());
+            avisar();
+        }
+        emit guardada(m_ruta);
+        break;
+    case Subida::SinLeer:
+        fallar(tr("La otra app ya no deja usar el archivo original."));
+        break;
+    case Subida::Cambiada:
+        m_conflicto = true;
+        m_delDisco = s.disco;
+        fallar(tr("La nota ha cambiado fuera del programa."));
+        break;
+    case Subida::Mal:
+        if (s.disco.legible)
+            m_huella = s.disco.huella;
+        fallar(s.error);
+        break;
+    }
 }
 
 bool Editor::dejar()
@@ -534,11 +675,19 @@ void Editor::descartar()
     m_error.clear();
     m_espera.stop();
     // Si la nota sigue abierta, que enseñe lo que hay en el disco y no lo descartado.
-    if (const Contenido c = leerCualquiera(archivo()); c.legible && c.utf8) {
+    if (direccion() && !m_delDisco) {
+        m_huella.clear();
+        m_documento->setModified(false);
+        comprobarDisco();
+        avisar();
+        return;
+    }
+    if (const Contenido c = direccion() ? *m_delDisco : leerCualquiera(archivo()); c.legible && c.utf8) {
         m_huella = c.huella;
         m_formato = c.formato;
         reemplazar(c.texto);
     }
+    m_delDisco.reset();
     m_documento->setModified(false);
     avisar();
 }
@@ -558,8 +707,11 @@ void Editor::alSalir()
 {
     if (!m_sinGuardar || enMemoria() || m_soloLectura)
         return;
-    if (m_entorno->automatico && !m_conflicto && !m_borrada && !m_recuperada && guardar())
+    if (m_entorno->automatico && !m_conflicto && !m_borrada && !m_recuperada && guardar()) {
+        if (const auto e = m_subida) // Android puede parar la app en cuanto no se ve
+            e->esperar(1500);
         return;
+    }
     if (historial())
         historial()->ponerRecuperacion(m_ruta, textoEntero());
 }
@@ -568,9 +720,25 @@ void Editor::comprobarDisco()
 {
     if (!abierta() || enMemoria() || m_recuperada)
         return;
-    if (direccion() && m_sinGuardar)
+    if (!direccion()) {
+        mirado(leerCualquiera(archivo()));
+        return;
+    }
+    if (m_sinGuardar || m_subida || m_bajada)
         return; // se mira al ir a escribir
-    const Contenido c = leerCualquiera(archivo());
+    m_bajada = encargar([ruta = m_ruta, vez = m_vez, quien = QPointer<Editor>(this)] {
+        return [c = leerCualquiera(ruta), vez, quien] {
+            if (!quien || quien->m_vez != vez)
+                return;
+            quien->m_bajada.reset();
+            if (!quien->m_sinGuardar && !quien->m_subida)
+                quien->mirado(c);
+        };
+    });
+}
+
+void Editor::mirado(const Contenido &c)
+{
     if (!c.existe) {
         const bool falta = hayCarpeta();
         if (falta && !m_borrada) {
@@ -626,13 +794,18 @@ void Editor::comprobarDisco()
 
 void Editor::prepararConflicto()
 {
-    QList<Fila> f = ::diferencias(textoEntero(), leerCualquiera(archivo()).texto);
+    QList<Fila> f = ::diferencias(textoEntero(), direccion() ? m_delDisco.value_or(Contenido()).texto : leerCualquiera(archivo()).texto);
     marcarPalabras(f);
     m_diferencias.poner(std::move(f));
 }
 
 bool Editor::quedarseLaMia()
 {
+    if (direccion()) {
+        if (m_delDisco)
+            m_huella = m_delDisco->huella;
+        return subir(codificar(textoEntero(), m_formato), huellaDe(codificar(textoEntero(), m_formato)));
+    }
     const Contenido c = leerCualquiera(archivo());
     QString error;
     const QByteArray datos = codificar(textoEntero(), m_formato);

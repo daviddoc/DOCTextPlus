@@ -12,9 +12,11 @@
 #include "sesion.h"
 #include "teclas.h"
 #include "tema.h"
+#include "unica.h"
 #include "vistaagenda.h"
 #include "vistaprocesos.h"
 
+#include <QFileInfo>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QIcon>
@@ -23,6 +25,8 @@
 #include <QQuickWindow>
 #include <QUrl>
 #include <QVariantMap>
+
+#include <cstdlib>
 
 int main(int argc, char *argv[])
 {
@@ -36,6 +40,14 @@ int main(int argc, char *argv[])
     QGuiApplication::setApplicationName(QStringLiteral("DOCTextPlus"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("DOCText Plus"));
     QGuiApplication::setDesktopFileName(QStringLiteral("es.doc.doctextplus"));
+
+    // DOCText Plus [--otra] [archivo o carpeta]. Con «--otra», en una ventana aparte aunque ya haya una.
+    QString argumento = QGuiApplication::arguments().value(1);
+    Unica unica;
+    if (argumento == QLatin1String("--otra"))
+        argumento = QGuiApplication::arguments().value(2);
+    else if (!unica.primera(argumento.isEmpty() ? QString() : QFileInfo(argumento).absoluteFilePath()))
+        return 0;
 
 #if defined(Q_OS_UNIX) && !defined(Q_OS_ANDROID)
     QIcon icono(QStringLiteral(":/recursos/app/icono-48.png"));
@@ -81,11 +93,17 @@ int main(int argc, char *argv[])
         new Rueda(v);
 #ifndef Q_OS_ANDROID
         new Descanso(&motor, v);
+        QObject::connect(&unica, &Unica::pedido, v, [v](const QString &ruta) {
+            v->setWindowStates(v->windowStates() & ~Qt::WindowMinimized);
+            v->raise();
+            v->requestActivate();
+            if (!ruta.isEmpty())
+                QMetaObject::invokeMethod(v, "abrirDeFuera", Q_ARG(QVariant, ruta), Q_ARG(QVariant, QFileInfo(ruta).isDir()));
+        });
 #endif
     }
 
-    // DOCText Plus [carpeta]
-    boveda.abrirInicial(QGuiApplication::arguments().value(1));
+    boveda.abrirInicial(argumento);
 
     externos.recoger(); // lo que otra app haya pedido abrir mientras arrancaba
 #ifdef Q_OS_ANDROID
@@ -98,5 +116,8 @@ int main(int argc, char *argv[])
     });
 #endif
 
-    return QGuiApplication::exec();
+    const int fin = QGuiApplication::exec();
+    if (!terminarEncargos(8000)) // una nube que no contesta: lo escrito ya está a salvo aquí
+        std::_Exit(fin);
+    return fin;
 }

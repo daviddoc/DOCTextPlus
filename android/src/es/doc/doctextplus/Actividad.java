@@ -37,7 +37,6 @@ public class Actividad extends QtActivity {
     private static Actividad yo;
     private static final ArrayDeque<String> cola = new ArrayDeque<>();
     private static volatile String fallo = "";
-    private static byte[] porGuardar;
     private boolean esperandoPermiso = false;
 
     public static native void avisar(); // hay algo en la cola
@@ -79,7 +78,14 @@ public class Actividad extends QtActivity {
         String a = i.getAction();
         Uri u = null;
         if (Intent.ACTION_VIEW.equals(a) || Intent.ACTION_EDIT.equals(a)) u = i.getData();
-        else if (Intent.ACTION_SEND.equals(a)) u = i.getParcelableExtra(Intent.EXTRA_STREAM);
+        else if (Intent.ACTION_SEND.equals(a)) {
+            u = i.getParcelableExtra(Intent.EXTRA_STREAM);
+            CharSequence t = i.getCharSequenceExtra(Intent.EXTRA_TEXT), titulo = i.getCharSequenceExtra(Intent.EXTRA_SUBJECT);
+            if (u == null && t != null && t.length() > 0) { // texto suelto o la dirección de una página
+                try { apuntar(new JSONObject().put("tipo", "texto").put("titulo", titulo == null ? "" : titulo.toString()).put("texto", t.toString())); } catch (Exception e) { /* JSON: no pasa */ }
+                return;
+            }
+        }
         else return;
         abierto(u, i.getFlags());
     }
@@ -87,7 +93,7 @@ public class Actividad extends QtActivity {
     private void abierto(Uri u, int permisos) {
         try {
             JSONObject o = new JSONObject().put("tipo", "abrir");
-            if (u == null) { apuntar(o.put("error", "De momento solo se pueden recibir archivos.")); return; }
+            if (u == null) { apuntar(o.put("error", "Lo que se ha compartido no trae ni un archivo ni texto.")); return; }
             if ("file".equals(u.getScheme())) { apuntar(o.put("ruta", u.getPath())); return; }
             boolean escribe = conservar(u) || (permisos & Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0
                     || checkCallingOrSelfUriPermission(u, Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == PackageManager.PERMISSION_GRANTED;
@@ -140,15 +146,35 @@ public class Actividad extends QtActivity {
                 else if (u != null) rutas.put(new JSONObject().put("ruta", u.toString()).put("nombre", nombreDe(u)));
                 apuntar(new JSONObject().put("tipo", "adjuntos").put("rutas", rutas));
             } else if (pedido == GUARDAR) {
-                byte[] d = porGuardar;
-                porGuardar = null;
-                if (u == null || d == null) return;
-                JSONObject o = new JSONObject().put("tipo", "guardada");
-                boolean escribe = conservar(u);
-                if (escribir(u.toString(), d)) o.put("ruta", u.toString()).put("nombre", nombreDe(u)).put("escribe", escribe);
-                else o.put("error", fallo);
-                apuntar(o);
+                if (u == null) { copiaPorGuardar().delete(); return; }
+                final boolean escribe = conservar(u);
+                new Thread(() -> terminarGuardado(u, escribe)).start(); // una nube puede tardar
             }
+        } catch (Exception e) { /* JSON: no pasa */ }
+    }
+
+    // Lo que se va a guardar espera en un archivo: Android puede cerrar la app mientras se elige dónde.
+    private File copiaPorGuardar() { return new File(getFilesDir(), "guardar-como.tmp"); }
+
+    private void terminarGuardado(Uri u, boolean escribe) {
+        try {
+            JSONObject o = new JSONObject().put("tipo", "guardada");
+            File f = copiaPorGuardar();
+            byte[] d = null;
+            if (f.exists()) {
+                d = new byte[(int) f.length()];
+                try (java.io.DataInputStream i = new java.io.DataInputStream(new java.io.FileInputStream(f))) { i.readFully(d); }
+                catch (IOException e) { d = null; }
+            }
+            if (d == null) {
+                // Mejor sin archivo que con uno vacío.
+                try { DocumentsContract.deleteDocument(getContentResolver(), u); } catch (Exception e) { /* no se deja */ }
+                o.put("error", "No se ha podido guardar. Vuelve a intentarlo.");
+            } else if (escribirEn(u, d)) {
+                o.put("ruta", u.toString()).put("nombre", nombreDe(u)).put("escribe", escribe);
+                f.delete();
+            } else o.put("error", "No se ha podido guardar en ese sitio.");
+            apuntar(o);
         } catch (Exception e) { /* JSON: no pasa */ }
     }
 
@@ -184,12 +210,21 @@ public class Actividad extends QtActivity {
         }
     }
 
+    // Si queda permiso para escribir, aunque la app se haya cerrado desde que se abrió el archivo.
+    public static boolean deja(String uri) {
+        Activity a = yo;
+        return a != null && a.checkCallingOrSelfUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == PackageManager.PERMISSION_GRANTED;
+    }
+
     public static boolean escribir(String uri, byte[] datos) {
         fallo = "";
-        Activity a = yo;
+        Actividad a = yo;
         if (a == null) { fallo = "la app se está cerrando"; return false; }
-        ContentResolver cr = a.getContentResolver();
-        Uri u = Uri.parse(uri);
+        return a.escribirEn(Uri.parse(uri), datos);
+    }
+
+    private boolean escribirEn(Uri u, byte[] datos) {
+        ContentResolver cr = getContentResolver();
         OutputStream o = null;
         try {
             // «wt» vacía antes el archivo. Quien no lo admita, con «rwt»; con «w» a secas podría quedar el final de lo viejo.
@@ -337,12 +372,13 @@ public class Actividad extends QtActivity {
     public static void guardarComo(String nombre, byte[] datos) {
         final Actividad a = yo;
         if (a == null) return;
+        try (OutputStream o = new FileOutputStream(a.copiaPorGuardar())) { o.write(datos); }
+        catch (IOException e) { a.contar("No hay sitio para preparar el archivo."); return; }
         a.runOnUiThread(() -> {
-            porGuardar = datos;
             Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, nombre);
             try { a.startActivityForResult(i, GUARDAR); }
-            catch (Exception e) { porGuardar = null; a.contar("No se ha podido abrir el selector de archivos."); }
+            catch (Exception e) { a.contar("No se ha podido abrir el selector de archivos."); }
         });
     }
 

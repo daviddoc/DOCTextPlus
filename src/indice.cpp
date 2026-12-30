@@ -425,11 +425,15 @@ Indice::Lugar Indice::lugarDe(const QString &destino, const QString &desde) cons
     return {r.nota, r.nota < 0 ? QString() : d.mid(r.largo).section(QLatin1Char('#'), 1)};
 }
 
-QString Indice::adjunto(const QString &destino, const QString &carpeta) const
+QString Indice::adjunto(const QString &destino, const QString &carpeta, bool pedido) const
 {
     const QString d = destino.trimmed().section(QLatin1Char('#'), 0, 0);
     if (d.isEmpty())
         return {};
+    // Al dibujar una nota, Windows preguntaría a ese servidor sin que nadie lo haya pedido.
+    if (!pedido)
+        if (const QString red = QDir::fromNativeSeparators(d); red.startsWith(QLatin1String("//")) && (raiz.isEmpty() || !red.startsWith(raiz + QLatin1Char('/'), Qt::CaseInsensitive)))
+            return {};
     if (QDir::isAbsolutePath(d))
         return QFileInfo(d).isFile() ? d : QString();
     // Junto a la nota, desde la raíz o, si no, donde haya uno que se llame así.

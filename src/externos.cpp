@@ -5,12 +5,15 @@
 #include <QDesktopServices>
 #include <QMimeDatabase>
 #include <QDir>
+#include <QPointer>
 #include <QFileInfo>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSettings>
+#include <QStandardPaths>
+#include <QThreadPool>
 #include <QUrl>
 
 #ifdef Q_OS_ANDROID
@@ -25,6 +28,7 @@ namespace {
 Externos *elUnico = nullptr;
 QHash<QString, bool> escribibles;
 QHash<QString, QString> vistos; // dirección → nombre
+QHash<QString, QString> traidos; // dirección → copia que espera a que se adjunte
 
 QSettings ajustes()
 {
@@ -65,6 +69,11 @@ bool leerJava(const QString &uri, QByteArray *datos)
     return true;
 }
 
+bool dejaJava(const QString &uri)
+{
+    return QJniObject::callStaticMethod<jboolean>(Clase, "deja", "(Ljava/lang/String;)Z", QJniObject::fromString(uri).object<jstring>());
+}
+
 bool escribirJava(const QString &uri, const QByteArray &datos, QString *error)
 {
     const bool bien = QJniObject::callStaticMethod<jboolean>(Clase, "escribir", "(Ljava/lang/String;[B)Z",
@@ -76,6 +85,55 @@ bool escribirJava(const QString &uri, const QByteArray &datos, QString *error)
 #endif
 
 } // namespace
+
+// Nunca se destruye: si una nube no contesta, cerrar el programa no puede quedarse esperándola.
+static QThreadPool *hilo()
+{
+    static QThreadPool *p = [] {
+        auto *q = new QThreadPool;
+        q->setMaxThreadCount(1);
+        return q;
+    }();
+    return p;
+}
+
+std::shared_ptr<Encargo> encargar(std::function<std::function<void()>()> trabajo)
+{
+    auto e = std::make_shared<Encargo>();
+    hilo()->start([e, trabajo = std::move(trabajo)] {
+        e->m_fin = trabajo();
+        e->m_hecho.release();
+        QMetaObject::invokeMethod(qApp, [e] { e->entregar(); }, Qt::QueuedConnection);
+    });
+    return e;
+}
+
+void Encargo::entregar()
+{
+    if (m_entregado)
+        return;
+    m_entregado = true;
+    const auto fin = std::move(m_fin);
+    m_fin = nullptr;
+    if (fin)
+        fin();
+}
+
+bool Encargo::esperar(int ms)
+{
+    if (!m_entregado) {
+        if (!m_hecho.tryAcquire(1, ms))
+            return false;
+        m_hecho.release();
+        entregar();
+    }
+    return true;
+}
+
+bool terminarEncargos(int ms)
+{
+    return hilo()->waitForDone(ms);
+}
 
 bool esDireccion(const QString &ruta)
 {
@@ -120,7 +178,7 @@ Externos::Externos(QObject *padre)
 {
     elUnico = this;
 #ifdef Q_OS_ANDROID
-    puente = {leerJava, escribirJava};
+    puente = {leerJava, escribirJava, dejaJava};
     QJniEnvironment env;
     env.registerNativeMethods(Clase, {{"avisar", "()V", reinterpret_cast<void *>(avisar)}});
 #endif
@@ -172,7 +230,12 @@ QString Externos::nombre(const QString &ruta)
 
 bool Externos::escribible(const QString &ruta)
 {
-    return esDireccion(ruta) ? escribibles.value(ruta, false) : QFileInfo(ruta).isWritable();
+    if (!esDireccion(ruta))
+        return QFileInfo(ruta).isWritable();
+    // Si la app se cerró y ha vuelto, se le pregunta a Android: el permiso puede seguir.
+    if (const auto it = escribibles.constFind(ruta); it != escribibles.cend() && *it)
+        return true;
+    return puente.deja && *escribibles.insert(ruta, puente.deja(ruta));
 }
 
 QString Externos::rutaReal(const QString &direccion)
@@ -216,7 +279,9 @@ void Externos::recoger()
                 vistos.insert(r, a.value(QStringLiteral("nombre")).toString());
                 rutas += r;
             }
-            emit adjuntos(rutas);
+            traerAdjuntos(rutas);
+        } else if (tipo == QLatin1String("texto")) {
+            emit texto(o.value(QStringLiteral("titulo")).toString(), o.value(QStringLiteral("texto")).toString());
         } else if (tipo == QLatin1String("carpeta")) {
             emit carpeta(ruta);
         } else {
@@ -282,6 +347,57 @@ void Externos::guardarComo(const QString &nombre, const QString &texto)
 #endif
 }
 
+static bool copiarDireccion(const QString &de, const QString &hasta, QString *error)
+{
+    QString mal;
+    QDir().mkpath(QFileInfo(hasta).absolutePath());
+#ifdef Q_OS_ANDROID
+    if (QJniObject::callStaticMethod<jboolean>(Clase, "copiar", "(Ljava/lang/String;Ljava/lang/String;)Z",
+                                               QJniObject::fromString(de).object<jstring>(), QJniObject::fromString(hasta).object<jstring>()))
+        return true;
+    mal = falloJava();
+#else
+    QByteArray datos;
+    QFile f(hasta);
+    if (Externos::puente.leer && Externos::puente.leer(de, &datos) && f.open(QIODevice::WriteOnly | QIODevice::NewOnly) && f.write(datos) == datos.size())
+        return true;
+    mal = Externos::tr("No se puede leer.");
+#endif
+    if (error)
+        *error = mal;
+    return false;
+}
+
+void Externos::traerAdjuntos(const QStringList &rutas)
+{
+    QStringList lejos;
+    for (const QString &r : rutas)
+        if (esDireccion(r) && !QFileInfo(rutaReal(r)).isFile())
+            lejos += r;
+    if (lejos.isEmpty()) {
+        emit adjuntos(rutas);
+        return;
+    }
+    const QString carpeta = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/adjuntos");
+    QDir(carpeta).removeRecursively(); // lo de otras veces
+    traidos.clear();
+    const auto e = encargar([rutas, lejos, carpeta, quien = QPointer<Externos>(this)] {
+        QHash<QString, QString> copias;
+        for (qsizetype i = 0; i < lejos.size(); ++i) {
+            const QString a = carpeta + QLatin1Char('/') + QString::number(i);
+            if (copiarDireccion(lejos[i], a, nullptr))
+                copias.insert(lejos[i], a);
+        }
+        return [rutas, copias, quien] {
+            traidos = copias;
+            if (quien)
+                emit quien->adjuntos(rutas);
+        };
+    });
+    if (!e->esperar(250))
+        emit esperando(tr("Trayendo los archivos…"));
+}
+
 bool Externos::copiar(const QString &de, const QString &hasta, QString *error)
 {
     const auto fallo = [&](const QString &m) {
@@ -293,18 +409,10 @@ bool Externos::copiar(const QString &de, const QString &hasta, QString *error)
         return fallo(tr("Ya existe un archivo con ese nombre."));
     if (!QDir().mkpath(QFileInfo(hasta).absolutePath()))
         return fallo(tr("No se puede crear la carpeta."));
-    if (esDireccion(de)) {
-#ifdef Q_OS_ANDROID
-        if (QJniObject::callStaticMethod<jboolean>(Clase, "copiar", "(Ljava/lang/String;Ljava/lang/String;)Z",
-                                                   QJniObject::fromString(de).object<jstring>(), QJniObject::fromString(hasta).object<jstring>()))
-            return true;
-        return fallo(falloJava());
-#else
-        QByteArray datos;
-        QFile f(hasta);
-        return puente.leer && puente.leer(de, &datos) && f.open(QIODevice::WriteOnly | QIODevice::NewOnly) && f.write(datos) == datos.size() ? true : fallo(tr("No se puede leer."));
-#endif
-    }
+    if (const QString copia = traidos.take(de); !copia.isEmpty() && QFile::rename(copia, hasta))
+        return true;
+    if (esDireccion(de))
+        return copiarDireccion(de, hasta, error);
     if (!QFileInfo(de).isFile())
         return fallo(tr("No es un archivo."));
     QFile f(de);

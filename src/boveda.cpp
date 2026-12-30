@@ -12,6 +12,7 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QLocale>
+#include <QPointer>
 #include <QFile>
 #include <QFileInfo>
 #include <QSettings>
@@ -78,6 +79,13 @@ Boveda::Boveda(Sesion *sesion, QObject *padre)
     connect(m_sesion, &Sesion::creada, this, [this] { refrescar(); });
     m_sesion->entorno()->historialExternas = std::make_shared<Historial>(
         QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation), QStringLiteral("externas"));
+    m_sesion->entorno()->quedo = [yo = QPointer<Boveda>(this)](const QString &r) {
+        if (yo && !yo->m_pendientes.contains(r)) {
+            yo->m_pendientes += r;
+            emit yo->cambioEstado();
+        }
+    };
+    connect(m_sesion, &Sesion::guardada, this, [this] { podar(false); });
     connect(m_sesion, &Sesion::textoCambiado, this, [this](const QString &r) {
         analizarExterna(r);
         emit cambioIndice();
@@ -214,6 +222,7 @@ void Boveda::abrirSinBoveda()
     m_arbol.ponerAbiertas({});
     m_sesion->ponerBoveda({}, false, false, nullptr, {});
     m_pendientes = m_sesion->entorno()->historialExternas->pendientes();
+    podar(true);
     mirarDatos();
     poner(std::make_shared<Indice>());
     emit cambioMudanza();
@@ -231,6 +240,34 @@ QString Boveda::abrirExterna(const QString &escrita)
         return {};
     }
     const QString nombre = Externos::nombre(ruta);
+    m_trayendo = false;
+    if (esDireccion(ruta) && !m_sesion->documentos()->de(ruta)) {
+        // Puede estar en una nube lenta: se espera un poco y, si no llega, se abre cuando llegue.
+        const auto respuesta = std::make_shared<QString>();
+        const auto ya = std::make_shared<bool>(true);
+        const auto e = encargar([ruta, nombre, respuesta, ya, yo = QPointer<Boveda>(this)] {
+            return [c = leerCualquiera(ruta), ruta, nombre, respuesta, ya, yo] {
+                if (!yo)
+                    return;
+                if (!c.legible)
+                    *respuesta = tr("No se puede leer «%1».").arg(nombre);
+                else if (QStringView(c.texto).left(8000).contains(QChar(0)))
+                    *respuesta = tr("«%1» no es un archivo de texto.").arg(nombre);
+                else {
+                    auto &traidas = yo->m_sesion->entorno()->traidas;
+                    if (!yo->m_sesion->documentos()->de(ruta))
+                        traidas.insert(ruta, c);
+                    yo->abrirAparte(ruta);
+                    traidas.remove(ruta);
+                }
+                if (!*ya)
+                    emit yo->externaTraida(ruta, *respuesta);
+            };
+        });
+        m_trayendo = !e->esperar(250);
+        *ya = !m_trayendo;
+        return *respuesta;
+    }
     if (!m_sesion->documentos()->de(ruta)) {
         if (!esDireccion(ruta) && QFileInfo(ruta).size() > 16 * 1024 * 1024)
             return tr("«%1» es demasiado grande para abrirlo aquí.").arg(nombre);
@@ -244,6 +281,17 @@ QString Boveda::abrirExterna(const QString &escrita)
     }
     abrirAparte(ruta);
     return {};
+}
+
+// Quita versiones viejas de los dos historiales; con la app abierta, como mucho cada seis horas.
+void Boveda::podar(bool ahora)
+{
+    if (!ahora && m_podado.isValid() && m_podado.elapsed() < 6 * 3600 * 1000)
+        return;
+    m_podado.start();
+    for (const auto &h : {m_historial, m_sesion->entorno()->historialExternas})
+        if (h)
+            QThreadPool::globalInstance()->start([h] { h->podar(); });
 }
 
 // En su propia pestaña; si ya la tiene, se va a ella.
@@ -372,8 +420,8 @@ void Boveda::cargar(const QString &raiz)
                 a.setValue(QStringLiteral("bovedas"), lista);
                 a.setValue(QStringLiteral("boveda"), raiz);
                 m_escribible = a.value(QStringLiteral("escribir")).toStringList().contains(raiz);
-                QThreadPool::globalInstance()->start([h = m_historial] { h->podar(); });
             }
+            podar(true);
             m_sesion->ponerBoveda(raiz, m_escribible, esEjemplo(), m_historial,
                                   [this](const QString &r) { return m_indice && m_indice->numeroDe(r) >= 0; });
             mirarDatos();
@@ -656,13 +704,13 @@ QString Boveda::choque(const QString &ruta, const QString &destino) const
     return {};
 }
 
-QString Boveda::crear(const QString &escrita)
+QString Boveda::crear(const QString &escrita, const QString &texto)
 {
     QString ruta;
     if (const QString e = darDestino({}, escrita, &ruta); !e.isEmpty())
         return e;
     QString error;
-    if (!crearArchivo(m_raiz + QLatin1Char('/') + ruta, {}, &error))
+    if (!crearArchivo(m_raiz + QLatin1Char('/') + ruta, texto.toUtf8(), &error))
         return error;
     m_porMostrar = ruta;
     ponerAlDia();
@@ -1491,7 +1539,7 @@ QVariantMap Boveda::destinoDe(const QString &enlace, const QString &desde) const
     if (!m_indice)
         return {};
     if (!tipoDeAdjunto(enlace.section(QLatin1Char('#'), 0, 0)).isEmpty()) {
-        const QString a = m_indice->adjunto(enlace, carpetaDe(esExterna(desde) ? desde : m_raiz + QLatin1Char('/') + desde));
+        const QString a = m_indice->adjunto(enlace, carpetaDe(esExterna(desde) ? desde : m_raiz + QLatin1Char('/') + desde), true);
         return a.isEmpty() ? QVariantMap{} : QVariantMap{{QStringLiteral("archivo"), a}};
     }
     // «#Encabezado» de un archivo de fuera: está en él mismo.
@@ -1499,7 +1547,7 @@ QVariantMap Boveda::destinoDe(const QString &enlace, const QString &desde) const
     const Indice::Lugar l = aqui ? Indice::Lugar{-1, enlace.mid(1)} : m_indice->lugarDe(enlace, desde);
     if (l.nota < 0 && !aqui) {
         // Otro archivo cualquiera: un .csv, un .docx…
-        const QString a = m_indice->adjunto(enlace, carpetaDe(esExterna(desde) ? desde : m_raiz + QLatin1Char('/') + desde));
+        const QString a = m_indice->adjunto(enlace, carpetaDe(esExterna(desde) ? desde : m_raiz + QLatin1Char('/') + desde), true);
         return a.isEmpty() ? QVariantMap{} : QVariantMap{{QStringLiteral("archivo"), a}};
     }
     int linea = -1;
