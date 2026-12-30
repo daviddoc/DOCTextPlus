@@ -97,6 +97,29 @@ Item {
                 n = l->data(l->index(i), Lista::Detalle).toInt();
         return n;
     }
+    QStringList deLaNota() // «#etiqueta veces» de la primera sección, y su cuenta delante
+    {
+        boveda.verFicha(Boveda::Etiquetas, {});
+        const Lista *l = boveda.ficha();
+        QStringList r;
+        for (int i = 0, secciones = 0; i < l->cuantas(); ++i) {
+            const QString tipo = l->data(l->index(i), Lista::Tipo).toString(), detalle = l->data(l->index(i), Lista::Detalle).toString();
+            if (tipo == "seccion" && ++secciones > 1)
+                break;
+            r += tipo == "seccion" ? detalle : tipo == "etiqueta" ? l->data(l->index(i), Lista::Titulo).toString() + ' ' + detalle : QString();
+        }
+        r.removeAll(QString());
+        return r;
+    }
+    QString enLaBoveda(const QString &etiqueta) // en cuántas notas
+    {
+        boveda.verFicha(Boveda::Etiquetas, {});
+        const Lista *l = boveda.ficha();
+        for (int i = l->cuantas() - 1; i >= 0; --i)
+            if (l->data(l->index(i), Lista::Titulo).toString() == etiqueta)
+                return l->data(l->index(i), Lista::Detalle).toString();
+        return {};
+    }
     Editor &ed() { return *sesion.actual(); }
     QObject *vista() { return buscar(qobject_cast<QQuickItem *>(interfaz.get())); }
     QObject *buscar(QQuickItem *i)
@@ -898,6 +921,29 @@ int main(int argc, char *argv[])
         s.boveda.permitirEscribir(false);
         buscar("hola", "x");
         VER(!s.boveda.aplicarCambios().isEmpty() && !s.boveda.deshacerCambios().isEmpty());
+    }
+    { // El recuento de etiquetas: cada una, una vez, con sus veces; guardar no lo cambia.
+        QTemporaryDir t;
+        poner(t.filePath("a.md"), "hola #uno\n");
+        poner(t.filePath("b.md"), "#Uno #uno y #uno/dos\n");
+        poner(t.filePath("c.md"), "nada\n");
+        Caso s(t.path());
+        s.abrir("b.md");
+        VER(s.deLaNota() == QStringList({"2", "#Uno 2", "#uno/dos 1"}));
+        VER(s.enLaBoveda("#uno") == "2" || s.enLaBoveda("#Uno") == "2"); // en dos notas, no cuatro veces
+        s.abrir("c.md");
+        VER(s.deLaNota() == QStringList({"0"}));
+        s.escribir("#nueva ");
+        QTest::qWait(600);
+        for (int i = 0; i < 2; ++i) {
+            VER(s.deLaNota() == QStringList({"1", "#nueva 1"}));
+            VER(s.ed().guardar());
+        }
+        VER(s.enLaBoveda("#nueva") == "1");
+        s.escribir("#otra #nueva ");
+        QTest::qWait(600);
+        VER(s.deLaNota().value(0) == "2" && s.deLaNota().contains("#nueva 2") && s.deLaNota().contains("#otra 1"));
+        VER(s.ed().guardar() && s.deLaNota().value(0) == "2" && s.enLaBoveda("#nueva") == "1" && s.enLaBoveda("#otra") == "1");
     }
     { // Renombrar una etiqueta.
         QTemporaryDir t;

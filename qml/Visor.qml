@@ -49,7 +49,7 @@ Popup {
             id: ordenes
             anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
             Boton { visible: /\.svg$/i.test(visor.archivo); text: "Editar como texto"; icono: "document-edit"; soloIcono: true; onClicked: { visor.close(); visor.comoTexto(visor.archivo) } }
-            Boton { visible: visor.ruta !== ""; text: "Copiar el enlace"; icono: "insert-link"; soloIcono: true; onClicked: visor.copiar(visor.ruta) }
+            Boton { visible: visor.ruta !== ""; text: "Copiar el enlace"; icono: "edit-link"; soloIcono: true; onClicked: visor.copiar(visor.ruta) }
             Boton { visible: visor.compartible; text: "Compartir"; icono: "document-share"; soloIcono: true; onClicked: visor.compartir(visor.archivo) }
             Boton { text: "Abrir con otro programa"; icono: "document-open"; soloIcono: true; onClicked: visor.fuera(visor.archivo) }
             Boton { text: "Cerrar"; icono: "window-close"; soloIcono: true; onClicked: visor.close() }

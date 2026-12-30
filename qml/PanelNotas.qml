@@ -16,9 +16,11 @@ Item {
     property bool derechaVista: false
     property bool menuAbierto: false
     property int modo: 0 // 0 editar, 1 las dos cosas, 2 leer
-    readonly property bool sePuedeLeer: vista !== null && vista.ayudas.prosa && !vista.enPropia
+    readonly property bool sePuedeLeer: vista !== null && vista.ayudas.prosa && !vista.tienePropia
     readonly property bool esAgenda: vista !== null && vista.agenda.es
     readonly property bool esProcesos: vista !== null && vista.procesos.es && !esAgenda
+    readonly property bool propia: esAgenda || esProcesos
+    function verPropia(texto: bool) { enfocar(); vista.verTexto(texto); if (ancha) Qt.callLater(vista.enfocar) }
     signal modoPedido(int modo)
     readonly property alias barra: pestanas
     readonly property real arriba: barraEntera.height + ubicacion.height // donde empieza el texto
@@ -97,13 +99,40 @@ Item {
                 soloIcono: true
                 onClicked: { panel.enfocar(); panel.modoPedido(panel.modo === 2 ? 0 : 2) }
             }
+            Rectangle { // la agenda y los procesos: su texto o ellos
+                visible: panel.propia && panel.ancha
+                width: suyos.width + 6
+                height: suyos.height + 2
+                anchors.verticalCenter: parent.verticalCenter
+                radius: 8
+                color: tema.vista
+                border.color: tema.borde
+                Row {
+                    id: suyos
+                    anchors.centerIn: parent
+                    Repeater {
+                        model: [["document-edit", "Editar el texto"], panel.esProcesos ? ["table", "Procesos"] : ["view-calendar", "Agenda"]]
+                        Boton {
+                            required property int index
+                            required property var modelData
+                            text: modelData[1]
+                            atajo: "Ctrl+E"
+                            icono: modelData[0]
+                            soloIcono: true
+                            elegido: !!panel.vista && panel.vista.pideTexto === (index === 0)
+                            onClicked: panel.verPropia(index === 0)
+                        }
+                    }
+                }
+            }
+            Item { width: 6; height: 1; visible: panel.propia && panel.ancha }
             Boton {
-                visible: panel.esAgenda || panel.esProcesos
-                text: panel.vista && panel.vista.enPropia ? "Ver el texto" : panel.esProcesos ? "Ver los procesos" : "Ver la agenda"
-                atajo: panel.esProcesos ? "Ctrl+Alt+P" : "Ctrl+Alt+A"
-                icono: panel.vista && panel.vista.enPropia ? "view-list-text" : panel.esProcesos ? "insert-table" : "view-calendar-list"
+                readonly property bool enTexto: !!panel.vista && panel.vista.pideTexto
+                visible: panel.propia && !panel.ancha
+                text: !enTexto ? "Editar el texto" : panel.esProcesos ? "Ver los procesos" : "Ver la agenda"
+                icono: !enTexto ? "document-edit" : panel.esProcesos ? "table" : "view-calendar"
                 soloIcono: true
-                onClicked: { panel.enfocar(); panel.vista.pideTexto = !panel.vista.pideTexto; if (panel.ancha) panel.vista.enfocar() }
+                onClicked: panel.verPropia(!enTexto)
             }
             Boton { id: botonMenu; text: "Menú de la nota"; icono: "view-more-horizontal"; soloIcono: true; mudo: panel.menuAbierto; onClicked: { panel.enfocar(); panel.menuPedido(botonMenu) } }
             Boton { text: "Panel derecho"; icono: "sidebar-expand-right"; soloIcono: true; visible: panel.conDerecha; activo: panel.derechaVista; onClicked: panel.alternarDerecha() }

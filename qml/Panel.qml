@@ -118,7 +118,7 @@ Rectangle {
             }
             Boton { text: "Nueva nota"; icono: "document-new"; soloIcono: true; enabled: panel.boveda.escribible; onClicked: panel.crear(false) }
             Boton { text: "Nueva carpeta"; icono: "folder-new"; soloIcono: true; enabled: panel.boveda.escribible; onClicked: panel.crear(true) }
-            Boton { text: "Abrir un archivo de fuera de la bóveda"; icono: "document-open"; soloIcono: true; onClicked: panel.abrirArchivo() }
+            Boton { text: "Abrir un archivo de fuera de la bóveda"; icono: "document-open-folder"; soloIcono: true; onClicked: panel.abrirArchivo() }
         }
         Segmentos {
             Layout.fillWidth: true
@@ -360,11 +360,11 @@ Rectangle {
             Layout.fillWidth: true
             Layout.margins: 6
             spacing: 2
-            Boton { text: "Todas las órdenes"; icono: "dialog-scripts"; soloIcono: true; onClicked: panel.paletaPedida() }
+            Boton { text: "Todas las órdenes"; icono: "application-menu"; soloIcono: true; onClicked: panel.paletaPedida() }
             Boton { text: "Buscar en todas las notas"; icono: "edit-find"; soloIcono: true; onClicked: panel.irABuscar("") }
             Item { Layout.fillWidth: true }
-            Boton { text: "Tema claro"; icono: "brightness-high"; soloIcono: true; activo: tema.claro; onClicked: tema.claro = true }
-            Boton { text: "Tema oscuro"; icono: "redshift-status-on"; soloIcono: true; activo: !tema.claro; onClicked: tema.claro = false }
+            Boton { text: "Tema claro"; icono: "doc-sol"; soloIcono: true; activo: tema.claro; onClicked: tema.claro = true }
+            Boton { text: "Tema oscuro"; icono: "doc-luna"; soloIcono: true; activo: !tema.claro; onClicked: tema.claro = false }
         }
     }
 

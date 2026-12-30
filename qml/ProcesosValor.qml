@@ -118,8 +118,10 @@ Popup {
             height: guarda.height
             Row {
                 visible: panel.c.clase !== "dato"
-                Boton { text: "Pendiente"; onClicked: panel.estado("p") }
-                Boton { text: panel.horas ? "No cobra" : panel.c.clase === "desplazamiento" ? "Sin desplazamiento" : "No aplica"; onClicked: panel.estado("n") }
+                spacing: 2
+                Boton { text: "Vacío"; elegido: panel.c.estado === "p"; onClicked: panel.estado("p") }
+                Boton { text: "Hecho"; elegido: panel.c.estado === "d"; onClicked: panel.estado("d") }
+                Boton { text: panel.horas ? "No cobra" : panel.c.clase === "desplazamiento" ? "Sin desplaz." : "No aplica"; elegido: panel.c.estado === "n"; onClicked: panel.estado("n") }
             }
             Boton { id: guarda; anchors.right: parent.right; implicitWidth: 100; text: "Guardar"; relleno: !panel.horas || escrito.displayText !== ""; onClicked: panel.guardar() }
         }

@@ -449,10 +449,11 @@ FocusScope {
     Text {
         anchors.centerIn: parent
         visible: modelo.cuantas === 0
-        text: "La nota está vacía"
+        text: raiz.documento.soloLectura ? "La nota está vacía" : "La nota está vacía. Pulsa para escribir"
         font.pixelSize: 15
         color: tema.tenue
     }
+    MouseArea { anchors.fill: parent; enabled: modelo.cuantas === 0 && !raiz.documento.soloLectura; visible: enabled; cursorShape: Qt.IBeamCursor; onClicked: raiz.editarEn(0) }
     Loader {
         id: cargaMenu
         active: false

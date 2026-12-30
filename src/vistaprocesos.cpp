@@ -1,5 +1,6 @@
 #include "vistaprocesos.h"
 
+#include "preferencias.h"
 #include "texto.h"
 #include "tema.h"
 
@@ -86,8 +87,8 @@ static int porDonde(const procesos::Tabla &t, const QList<procesos::Bloque> &bs,
 
 VistaProcesos::VistaProcesos(QObject *padre) : QAbstractListModel(padre)
 {
-    m_hoja = QSettings().value(QStringLiteral("procesos/hoja"), m_hoja).toString();
-    m_ocultar = QSettings().value(QStringLiteral("procesos/ocultar"), false).toBool();
+    m_hoja = Preferencias::ajustes().value(QStringLiteral("procesos/hoja"), m_hoja).toString();
+    m_ocultar = Preferencias::ajustes().value(QStringLiteral("procesos/ocultar"), false).toBool();
     m_espera.setSingleShot(true);
     m_espera.setInterval(150);
     connect(&m_espera, &QTimer::timeout, this, &VistaProcesos::mirar);
@@ -127,7 +128,7 @@ void VistaProcesos::ponerHoja(const QString &h)
     if (h == m_hoja)
         return;
     m_hoja = h;
-    QSettings().setValue(QStringLiteral("procesos/hoja"), h);
+    Preferencias::ajustes().setValue(QStringLiteral("procesos/hoja"), h);
     ++m_version;
     elegirTabla();
     rehacer();
@@ -137,7 +138,7 @@ void VistaProcesos::ponerOcultar(bool si)
     if (si == m_ocultar)
         return;
     m_ocultar = si;
-    QSettings().setValue(QStringLiteral("procesos/ocultar"), si);
+    Preferencias::ajustes().setValue(QStringLiteral("procesos/ocultar"), si);
     ++m_version;
     rehacer();
 }
@@ -204,12 +205,13 @@ QVariant VistaProcesos::data(const QModelIndex &i, int papel) const
     case Celdas: return f.celdas;
     case Textos: return f.textos;
     case Falta: return f.falta;
+    case ConDatos: return f.conDatos;
     }
     return {};
 }
 QHash<int, QByteArray> VistaProcesos::roleNames() const
 {
-    return {{Tipo, "tipo"}, {FilaT, "fila"}, {Nombre, "nombre"}, {Codigo, "codigo"}, {Dep, "dep"}, {Abierto, "abierto"}, {Clave, "clave"}, {Celdas, "celdas"}, {Textos, "textos"}, {Falta, "falta"}};
+    return {{Tipo, "tipo"}, {FilaT, "fila"}, {Nombre, "nombre"}, {Codigo, "codigo"}, {Dep, "dep"}, {Abierto, "abierto"}, {Clave, "clave"}, {Celdas, "celdas"}, {Textos, "textos"}, {Falta, "falta"}, {ConDatos, "conDatos"}};
 }
 void VistaProcesos::poner(QList<Renglon> nuevas)
 {
@@ -247,7 +249,7 @@ QSet<QString> VistaProcesos::aMedias(const procesos::Tabla &t, const QList<int> 
             r += claveDe(bs[k]);
     return r;
 }
-QString VistaProcesos::modo(const QString &hoja, const QString &clave) const { return QSettings().value(QStringLiteral("procesos/plegado-") + hoja + u'/' + clave).toString(); }
+QString VistaProcesos::modo(const QString &hoja, const QString &clave) const { return Preferencias::ajustes().value(QStringLiteral("procesos/plegado-") + hoja + u'/' + clave).toString(); }
 bool VistaProcesos::abierto(const QString &clave) const
 {
     if (const auto it = m_aMano.constFind(m_hoja + clave); it != m_aMano.cend())
@@ -322,6 +324,7 @@ void VistaProcesos::rehacer()
             f.nombre = x.desc.isEmpty() ? x.codigo : x.desc;
             f.codigo = x.codigo;
             f.dep = x.dep;
+            f.conDatos = t->tipo(i) != Casilla;
             celdas(i, f);
             if (m_ocultar && f.falta == 0)
                 continue;
@@ -597,9 +600,9 @@ void VistaProcesos::ponerModo(const QString &hoja, const QString &clave, const Q
 {
     const QString k = QStringLiteral("procesos/plegado-") + hoja + u'/' + clave;
     if (m.isEmpty())
-        QSettings().remove(k);
+        Preferencias::ajustes().remove(k);
     else
-        QSettings().setValue(k, m);
+        Preferencias::ajustes().setValue(k, m);
     m_aMano.remove(hoja + clave);
     m_aManoFicha.remove(clave);
     ++m_version;
@@ -634,6 +637,7 @@ QVariantMap VistaProcesos::aplicar(const procesos::Resultado &r, const QString &
     mirar();
     return respuesta(true, mensaje);
 }
+static Estado elQueSigue(Estado e) { return e == Pendiente ? Hecho : e == Hecho ? NoAplica : Pendiente; }
 static Estado deLetra(const QString &s) { return s == QLatin1String("d") ? Hecho : s == QLatin1String("n") ? NoAplica : Pendiente; }
 
 QVariantMap VistaProcesos::marcar(const QVariantList &cuales, const QString &estado)
@@ -651,17 +655,15 @@ QVariantMap VistaProcesos::marcar(const QVariantList &cuales, const QString &est
         if (e == Pendiente || e == Hecho || e == NoAplica)
             l.append({f, c, Pendiente});
     }
-    // Sin estado: hechas, salvo que ya lo estén todas.
-    const bool todas = std::all_of(l.cbegin(), l.cend(), [&](const procesos::Cambio &c) { return t->estado(c.fila, c.col) != Pendiente; });
-    const Estado a = !estado.isEmpty() ? deLetra(estado) : todas ? Pendiente : Hecho;
+    if (l.isEmpty())
+        return respuesta(false, tr("Ahí no hay casillas que marcar."));
+    const Estado a = !estado.isEmpty() ? deLetra(estado) : elQueSigue(t->estado(l[0].fila, l[0].col));
     int cambian = 0;
     for (procesos::Cambio &c : l) {
         c.a = a;
         cambian += t->estado(c.fila, c.col) != a;
     }
-    if (l.isEmpty())
-        return respuesta(false, tr("Ahí no hay casillas que marcar."));
-    const QString que = a == Hecho ? tr("hecha(s)") : a == NoAplica ? tr("no aplica") : tr("pendiente(s)");
+    const QString que = a == Hecho ? tr("hecha(s)") : a == NoAplica ? tr("no aplica") : tr("vacía(s)");
     return aplicar(procesos::marcar(m_doc, m_tabla, l), cambian == 1 ? tr("1 casilla: %1").arg(QString(que).remove(QLatin1String("(s)"))) : tr("%1 casillas: %2").arg(cambian).arg(QString(que).remove(u'(').remove(u')')));
 }
 QVariantMap VistaProcesos::marcarUna(int fila, int col, const QString &estado)
@@ -671,7 +673,7 @@ QVariantMap VistaProcesos::marcarUna(int fila, int col, const QString &estado)
     const procesos::Tabla *t = tabla();
     if (fila < 0 || fila >= t->filas.size())
         return respuesta(false, {});
-    const Estado antes = t->estado(fila, col), a = !estado.isEmpty() ? deLetra(estado) : antes == Pendiente ? Hecho : Pendiente;
+    const Estado a = !estado.isEmpty() ? deLetra(estado) : elQueSigue(t->estado(fila, col));
     return aplicar(ponerEstado(m_doc, m_tabla, fila, col, a), {}); // se ve en su sitio: sin aviso
 }
 QVariantMap VistaProcesos::ponerValor(int fila, int col, const QString &texto)
@@ -861,35 +863,39 @@ void FilaDeCasillas::paint(QPainter *p)
         const QChar c = enSitio(m_celdas, i);
         if (c == u' ')
             continue;
-        const QRectF marco = r.adjusted(3, 2, -3, -2);
-        if (enSitio(m_elegidas, i) == u'1') {
+        const QRectF marco = r.adjusted(1.5, 1.5, -1.5, -1.5);
+        const auto suave = [](QColor q, double a) { q.setAlphaF(a); return q; };
+        const QColor fondo = c == u'd' || c == u'v' ? suave(t->positivo(), m_oscuro ? 0.24 : 0.2) : c == u'n' ? suave(t->neutro(), m_oscuro ? 0.2 : 0.18) : QColor(Qt::transparent);
+        if (fondo.alpha()) {
             p->setPen(Qt::NoPen);
-            p->setBrush(t->marcado());
-            p->drawRoundedRect(marco, 6, 6);
+            p->setBrush(fondo);
+            p->drawRoundedRect(marco, 4, 4);
+        }
+        if (enSitio(m_elegidas, i) == u'1') {
+            p->setPen(QPen(t->acento(), 1.5));
+            p->setBrush(suave(t->acento(), 0.35));
+            p->drawRoundedRect(marco, 4, 4);
         } else if (m_sobre == i && c != u'b') {
             p->setPen(Qt::NoPen);
-            p->setBrush(t->sobre());
-            p->drawRoundedRect(marco, 6, 6);
+            p->setBrush(fondo.alpha() ? fondo : t->sobre());
+            p->drawRoundedRect(marco, 4, 4);
         }
         if (m_foco == i) {
             p->setPen(QPen(t->acento(), 2));
             p->setBrush(Qt::NoBrush);
-            p->drawRoundedRect(marco, 6, 6);
+            p->drawRoundedRect(marco, 4, 4);
         }
         const QPointF m = r.center();
         const QRectF caja(m.x() - lado / 2, m.y() - lado / 2, lado, lado);
         if (c == u'd') {
-            p->setPen(Qt::NoPen);
-            p->setBrush(t->positivo());
-            p->drawRoundedRect(caja, 5, 5);
-            p->setPen(QPen(Qt::white, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p->setPen(QPen(suave(t->positivo(), 0.75), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             p->drawPolyline(QPolygonF{caja.topLeft() + QPointF(lado * 0.26, lado * 0.53), caja.topLeft() + QPointF(lado * 0.44, lado * 0.7), caja.topLeft() + QPointF(lado * 0.75, lado * 0.33)});
         } else if (c == u'p') {
-            p->setPen(QPen(m_dep ? t->neutro() : t->tenue(), 1.6, m_dep ? Qt::DashLine : Qt::SolidLine));
+            p->setPen(QPen(suave(t->tenue(), 0.65), 1.3, m_dep ? Qt::DashLine : Qt::SolidLine)); // a trazos, lo que depende de otros
             p->setBrush(Qt::NoBrush);
-            p->drawRoundedRect(caja.adjusted(1, 1, -1, -1), 5, 5);
+            p->drawRoundedRect(caja.adjusted(2, 2, -2, -2), 4, 4);
         } else if (c == u'n') {
-            p->setPen(QPen(t->borde(), 2, Qt::SolidLine, Qt::RoundCap));
+            p->setPen(QPen(suave(t->neutro(), 0.75), 1.8, Qt::SolidLine, Qt::RoundCap));
             p->drawLine(m - QPointF(5, 0), m + QPointF(5, 0));
         } else if (c == u'b') { // un proceso: cuánto lleva
             const QStringList q = m_textos.value(i).split(u'/');
@@ -905,7 +911,7 @@ void FilaDeCasillas::paint(QPainter *p)
                 p->drawRoundedRect(QRectF(barra.x(), barra.y(), qMax(4.0, barra.width() * parte), 4), 2, 2);
             }
         } else {
-            p->setPen(c == u'h' ? t->neutro() : c == u't' ? t->tenue() : t->texto());
+            p->setPen(c == u'h' ? t->acento() : c == u't' ? t->tenue() : t->texto());
             p->drawText(r.adjusted(3, 0, -3, 0), Qt::AlignCenter, p->fontMetrics().elidedText(m_textos.value(i), Qt::ElideRight, int(m_ancho) - 6));
         }
     }

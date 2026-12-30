@@ -29,7 +29,7 @@ class VistaProcesos : public QAbstractListModel
     Q_PROPERTY(QVariantList raras READ raras NOTIFY cambio)           // [{ ln, texto, motivo }]
 
 public:
-    enum Papel { Tipo = Qt::UserRole + 1, FilaT, Nombre, Codigo, Dep, Abierto, Clave, Celdas, Textos, Falta };
+    enum Papel { Tipo = Qt::UserRole + 1, FilaT, Nombre, Codigo, Dep, Abierto, Clave, Celdas, Textos, Falta, ConDatos };
 
     explicit VistaProcesos(QObject *padre = nullptr);
 
@@ -76,7 +76,7 @@ public:
     Q_INVOKABLE QVariantList bloques(const QString &hoja) const; // [{ clave, nombre, modo }]
     Q_INVOKABLE void ponerModo(const QString &hoja, const QString &clave, const QString &modo);
 
-    // Devuelven { ok, mensaje }. Estados: «d» hecho, «p» pendiente, «n» no aplica; vacío: el contrario de cada una.
+    // Devuelven { ok, mensaje }. Estados: «d» hecho, «p» vacía (pendiente), «n» no aplica; sin decirlo, el que sigue: vacía, hecho, no aplica. En varias, el que sigue al de la primera.
     Q_INVOKABLE QVariantMap marcar(const QVariantList &cuales, const QString &estado); // [{ fila, col }]
     Q_INVOKABLE QVariantMap marcarUna(int fila, int col, const QString &estado);
     Q_INVOKABLE QVariantMap ponerValor(int fila, int col, const QString &texto);
@@ -99,10 +99,10 @@ private:
         QString tipo, nombre, codigo, clave, celdas; // dato, proceso, sub o paso
         QStringList textos;
         int fila = -1, falta = 0;
-        bool dep = false, abierto = false;
+        bool dep = false, abierto = false, conDatos = false;
         bool operator==(const Renglon &o) const
         {
-            return fila == o.fila && falta == o.falta && dep == o.dep && abierto == o.abierto && tipo == o.tipo && nombre == o.nombre && codigo == o.codigo && clave == o.clave && celdas == o.celdas && textos == o.textos;
+            return fila == o.fila && falta == o.falta && dep == o.dep && conDatos == o.conDatos && abierto == o.abierto && tipo == o.tipo && nombre == o.nombre && codigo == o.codigo && clave == o.clave && celdas == o.celdas && textos == o.textos;
         }
     };
     const procesos::Tabla *tabla() const { return m_tabla >= 0 && m_tabla < m_doc.tablas.size() ? &m_doc.tablas[m_tabla] : nullptr; }

@@ -16,6 +16,8 @@ FocusScope {
     readonly property bool conTeclas: foco.activeFocus
     readonly property int fuente: tema.tactil ? 16 : 14
     readonly property int menor: tema.tactil ? 13 : 12
+    readonly property color verde: Qt.rgba(tema.positivo.r, tema.positivo.g, tema.positivo.b, tema.claro ? 0.2 : 0.26) // hecho
+    readonly property color naranja: Qt.rgba(tema.neutro.r, tema.neutro.g, tema.neutro.b, tema.claro ? 0.18 : 0.22) // no aplica
     readonly property color deProyecto: tema.claro ? "#8e44ad" : "#dcb3f0"
     signal enfocada()
     signal buscarPedido(string texto)
@@ -109,10 +111,13 @@ FocusScope {
         for (const f in elegidas)
             for (const c in elegidas[f])
                 l.push({ fila: Number(f), col: Number(c) })
-        if (contar(modelo.marcar(l, estado)))
+        const r = modelo.marcar(l, estado)
+        if (estado === "" && r.ok) // dando la vuelta a los estados: siguen elegidas, y sin aviso encima
+            return
+        if (contar(r))
             soltar()
     }
-    function tocar(f: int, c: int) { // un toque: hecha o pendiente; si lleva un valor, cambiarlo
+    function tocar(f: int, c: int) { // un toque: vacía, hecha, no aplica y otra vez vacía; si lleva un valor, cambiarlo
         fila = f
         col = c
         const d = modelo.celda(f, c)
@@ -278,10 +283,10 @@ FocusScope {
             Row {
                 id: botones
                 anchors { right: parent.right; rightMargin: raiz.ancha ? 12 : 4; verticalCenter: parent.verticalCenter }
-                Boton { visible: raiz.enTabla && raiz.ancha; text: "Desplegar todo"; icono: "go-down"; soloIcono: true; onClicked: raiz.modelo.plegarTodo(false) }
-                Boton { visible: raiz.enTabla && raiz.ancha; text: "Plegar todo"; icono: "go-up"; soloIcono: true; onClicked: raiz.modelo.plegarTodo(true) }
-                Boton { text: raiz.modelo.ocultar ? "Enseñar los pasos hechos" : "Ocultar los pasos hechos"; atajo: "H"; icono: "view-visible"; soloIcono: true; activo: raiz.modelo.ocultar; onClicked: raiz.modelo.ocultar = !raiz.modelo.ocultar }
-                Boton { text: raiz.enTabla ? "Ver como lista" : "Ver la tabla entera"; icono: raiz.enTabla ? "view-list-text" : "insert-table"; soloIcono: true; onClicked: raiz.verVista(raiz.enTabla ? "lista" : "tabla") }
+                Boton { visible: raiz.enTabla && raiz.ancha; text: "Desplegar todo"; icono: "expand-all"; soloIcono: true; onClicked: raiz.modelo.plegarTodo(false) }
+                Boton { visible: raiz.enTabla && raiz.ancha; text: "Plegar todo"; icono: "collapse-all"; soloIcono: true; onClicked: raiz.modelo.plegarTodo(true) }
+                Boton { text: raiz.modelo.ocultar ? "Enseñar los pasos hechos" : "Ocultar los pasos hechos"; atajo: "H"; icono: "view-hidden"; soloIcono: true; activo: raiz.modelo.ocultar; onClicked: raiz.modelo.ocultar = !raiz.modelo.ocultar }
+                Boton { text: raiz.enTabla ? "Ver como lista" : "Ver la tabla entera"; icono: raiz.enTabla ? "view-list-text" : "table"; soloIcono: true; onClicked: raiz.verVista(raiz.enTabla ? "lista" : "tabla") }
                 Boton { text: "Ajustes de Procesos"; icono: "configure"; soloIcono: true; onClicked: raiz.ajustes() }
                 Boton { text: "Buscar en todo"; atajo: "/"; icono: "edit-find"; soloIcono: true; onClicked: raiz.buscarPedido("") }
             }
@@ -381,6 +386,7 @@ FocusScope {
                 required property string celdas
                 required property var textos
                 required property int falta
+                required property bool conDatos
                 readonly property bool esProceso: tipo === "proceso"
                 width: lista.contentWidth
                 height: esProceso ? (tema.tactil ? 50 : 42) : tipo === "sub" ? (nombre === "" ? 9 : 28) : tema.tactil ? 46 : tipo === "dato" ? 26 : 34
@@ -478,9 +484,10 @@ FocusScope {
                         enabled: renglon.tipo === "proceso" || renglon.tipo === "paso"
                         background: Rectangle { color: suNombre.hovered ? tema.sobre : "transparent" }
                         contentItem: Item {
+                            Icono { id: lapiz; visible: renglon.conDatos; anchors { right: parent.right; rightMargin: 7; verticalCenter: parent.verticalCenter } width: 12; height: 12; nombre: "document-edit"; color: tema.tenue; opacity: 0.8 } // aquí se escribe
                             Icono { id: flecha; visible: renglon.esProceso; x: 8; anchors.verticalCenter: parent.verticalCenter; width: 14; height: 14; nombre: renglon.abierto ? "go-down" : "go-next"; color: tema.tenue }
                             Text {
-                                anchors { left: parent.left; leftMargin: renglon.esProceso ? 28 : 14; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                                anchors { left: parent.left; leftMargin: renglon.esProceso ? 28 : 14; right: parent.right; rightMargin: lapiz.visible ? 24 : 6; verticalCenter: parent.verticalCenter }
                                 text: renglon.nombre
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
@@ -493,7 +500,7 @@ FocusScope {
                         }
                         ToolTip.visible: hovered && renglon.tipo === "paso"
                         ToolTip.delay: 800
-                        ToolTip.text: renglon.nombre + (renglon.dep ? " · depende de otros" : "") + "\nPulsa para verlo en todos"
+                        ToolTip.text: renglon.nombre + (renglon.dep ? " · depende de otros" : "") + (renglon.conDatos ? " · con valor: al pulsar una celda se escribe" : "") + "\nPulsa para verlo en todos"
                         onClicked: { raiz.enfocar(); if (renglon.esProceso) raiz.modelo.plegar(renglon.clave); else deUnPaso.abrir(renglon.fila) }
                     }
                     Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: tema.borde; opacity: 0.6 }
@@ -515,7 +522,7 @@ FocusScope {
                 spacing: 2
                 Text { height: tema.tactil ? 46 : 32; verticalAlignment: Text.AlignVCenter; leftPadding: 6; rightPadding: 8; text: raiz.cuantas; font.pixelSize: 15; font.bold: true; color: tema.acento }
                 Boton { text: "Hecho"; atajo: "D"; relleno: true; onClicked: raiz.aplicarElegidas("d") }
-                Boton { text: "Pendiente"; onClicked: raiz.aplicarElegidas("p") }
+                Boton { text: "Vacío"; atajo: "P"; onClicked: raiz.aplicarElegidas("p") }
                 Boton { text: "No aplica"; onClicked: raiz.aplicarElegidas("n") }
                 Boton { text: "Dejarlo"; atajo: "Esc"; icono: "window-close"; soloIcono: true; onClicked: raiz.soltar() }
             }
@@ -695,24 +702,24 @@ FocusScope {
                                             Rectangle { visible: !paso.esSub; anchors { fill: parent; leftMargin: 6; rightMargin: 6 } radius: 8; color: toque.containsMouse ? tema.sobre : "transparent"; border.width: paso.senalado ? 2 : 0; border.color: tema.acento }
                                             Rectangle {
                                                 id: caja
-                                                visible: !paso.esSub && "pd".includes(paso.que.estado)
+                                                visible: !paso.esSub && "pdn".includes(paso.que.estado)
                                                 x: 16
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 width: 22; height: 22; radius: 6
-                                                color: paso.que.estado === "d" ? tema.positivo : "transparent"
-                                                border.width: paso.que.estado === "d" ? 0 : 2
-                                                border.color: paso.que.dep ? tema.neutro : tema.tenue
-                                                Text { anchors.centerIn: parent; visible: paso.que.estado === "d"; text: "✓"; font.pixelSize: 15; font.bold: true; color: "#ffffff" }
+                                                color: paso.que.estado === "d" ? raiz.verde : paso.que.estado === "n" ? raiz.naranja : "transparent"
+                                                border.width: paso.que.estado === "p" ? 1.5 : 0
+                                                border.color: tema.tenue
+                                                Text { anchors.centerIn: parent; visible: paso.que.estado !== "p"; text: paso.que.estado === "d" ? "✓" : "–"; font.pixelSize: 15; font.bold: true; color: paso.que.estado === "d" ? tema.positivo : tema.neutro }
                                             }
-                                            Rectangle { visible: !paso.esSub && !caja.visible; x: 21; anchors.verticalCenter: parent.verticalCenter; width: 12; height: paso.que.estado === "n" ? 2 : 12; radius: 6; color: paso.que.estado === "v" ? tema.positivo : paso.que.estado === "h" ? tema.neutro : tema.borde }
+                                            Rectangle { visible: !paso.esSub && !caja.visible; x: 21; anchors.verticalCenter: parent.verticalCenter; width: 12; height: 12; radius: 6; color: paso.que.estado === "v" ? tema.positivo : tema.tenue }
                                             Column {
                                                 id: texto
                                                 visible: !paso.esSub
                                                 anchors { left: parent.left; leftMargin: 48; right: suValor.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                                                 Text { width: parent.width; text: paso.que.nombre; textFormat: Text.PlainText; wrapMode: Text.Wrap; font.pixelSize: tema.tactil ? 15 : 13; color: "ph".includes(paso.que.estado) ? tema.texto : tema.tenue }
-                                                Text { visible: paso.que.dep && paso.que.estado === "p"; text: "Depende de otros"; font.pixelSize: 11; color: tema.neutro }
+                                                Text { visible: paso.que.dep && paso.que.estado === "p"; text: "Depende de otros"; font.pixelSize: 11; color: tema.tenue }
                                             }
-                                            Text { id: suValor; anchors { right: enTodos.left; rightMargin: 4; verticalCenter: parent.verticalCenter } text: paso.que.valor; textFormat: Text.PlainText; font.pixelSize: 13; color: paso.que.estado === "h" ? tema.neutro : tema.texto }
+                                            Text { id: suValor; anchors { right: enTodos.left; rightMargin: 4; verticalCenter: parent.verticalCenter } text: paso.que.valor; textFormat: Text.PlainText; font.pixelSize: 13; color: paso.que.estado === "h" ? tema.acento : tema.texto }
                                             MouseArea {
                                                 id: toque
                                                 anchors.fill: parent
@@ -724,7 +731,7 @@ FocusScope {
                                                 function pulsar(e: var) { raiz.enfocar(); if (e.button === Qt.RightButton) menu.abrir(paso.que.fila, paso.que.col); else raiz.tocar(paso.que.fila, paso.que.col) }
                                                 onPressAndHold: menu.abrir(paso.que.fila, paso.que.col)
                                             }
-                                            Boton { id: enTodos; visible: !paso.esSub; anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } text: "Este paso en todos"; atajo: "M"; icono: "view-list-tree"; soloIcono: true; opacity: tema.tactil || hovered || toque.containsMouse ? 1 : 0.4; onClicked: deUnPaso.abrir(paso.que.fila) }
+                                            Boton { id: enTodos; visible: !paso.esSub; anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } text: "Este paso en todos"; atajo: "M"; icono: "view-list-details"; soloIcono: true; opacity: tema.tactil || hovered || toque.containsMouse ? 1 : 0.4; onClicked: deUnPaso.abrir(paso.que.fila) }
                                         }
                                     }
                                 }
@@ -747,9 +754,9 @@ FocusScope {
         function abrir(f: int, c1: int) { fila = f; col = c1; c = raiz.modelo.celda(f, c1); popup() }
         function poner(e: string) { const f = fila, c1 = col; Qt.callLater(() => raiz.contar(raiz.modelo.marcarUna(f, c1, e))) }
         onClosed: if (!tema.tactil) raiz.enfocar()
-        Opcion { text: "Hecho"; atajo: "D"; visible: menu.c.clase !== "dato" && menu.c.estado !== "d"; onTriggered: menu.poner("d") }
-        Opcion { text: "Pendiente"; atajo: "P"; visible: menu.c.clase !== "dato" && menu.c.estado !== "p"; onTriggered: menu.poner("p") }
-        Opcion { text: "No aplica"; atajo: "N"; visible: menu.c.clase !== "dato" && menu.c.estado !== "n"; onTriggered: menu.poner("n") }
+        Opcion { text: "Vacío"; atajo: "P"; visible: menu.c.clase !== "dato"; puesta: menu.c.estado === "p"; onTriggered: menu.poner("p") }
+        Opcion { text: "Hecho"; atajo: "D"; visible: menu.c.clase !== "dato"; puesta: menu.c.estado === "d"; onTriggered: menu.poner("d") }
+        Opcion { text: "No aplica"; atajo: "N"; visible: menu.c.clase !== "dato"; puesta: menu.c.estado === "n"; onTriggered: menu.poner("n") }
         Opcion { text: "Escribir un valor…"; onTriggered: Qt.callLater(valor.abrir, menu.fila, menu.col) }
         Opcion { text: "Este paso en todos…"; atajo: "M"; visible: menu.c.clase !== "dato"; onTriggered: Qt.callLater(deUnPaso.abrir, menu.fila) }
         Opcion { text: "Elegir varias"; visible: raiz.enTabla && menu.c.clase === "casilla"; onTriggered: { const f = menu.fila, c = menu.col; Qt.callLater(() => raiz.alternarElegida(f, c)) } }

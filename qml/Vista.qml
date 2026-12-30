@@ -27,6 +27,10 @@ Item {
     // La agenda se ve como agenda mientras no se pida el texto.
     readonly property alias agenda: agenda
     property bool pideTexto: false
+    readonly property bool tienePropia: agenda.es || procesos.es
+    readonly property string clavePropia: agenda.es ? "agenda-texto" : "procesos-texto"
+    onTienePropiaChanged: if (tienePropia) pideTexto = prefs.valor(clavePropia, false) // como la última vez
+    function verTexto(si: bool) { pideTexto = si; prefs.poner(clavePropia, si) }
     property string diaDeAgenda: "" // por dónde iban, para volver
     property int deProcesos: -1
     readonly property bool enAgenda: agenda.es && !pideTexto
@@ -53,7 +57,7 @@ Item {
     // Lleva el cursor a esa línea, la deja a la vista y la señala un momento.
     function irALinea(linea: int) {
         if (enAgenda) {
-            if (linea >= 0 && agendaVista && agenda.filaDe(linea) >= 0) {
+            if (linea >= 0 && agendaVista && agenda.seVe(linea)) {
                 agendaVista.mirarLn(linea)
                 return
             }
@@ -253,7 +257,7 @@ Item {
         height: raiz.height - y
         active: raiz.enAgenda && raiz.visible // la que no se mira no ocupa memoria
         sourceComponent: Agenda {
-            Component.onCompleted: elegido = raiz.diaDeAgenda
+            Component.onCompleted: { elegido = raiz.diaDeAgenda; empezar() }
             onElegidoChanged: raiz.diaDeAgenda = elegido
             modelo: agenda
             boveda: raiz.boveda

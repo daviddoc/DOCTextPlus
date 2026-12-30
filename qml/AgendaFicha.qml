@@ -366,19 +366,19 @@ Popup {
                 model: ficha.proyectos
                 Dato {
                     required property string modelData
-                    icono: "tag"
+                    icono: "doc-etiqueta"
                     puesto: true
                     text: modelData.replace(/^#[-━]/, "").replace(/[·\-━_]+$/, "") || modelData
                     onClicked: ficha.ofrecer("#")
                     onQuitar: ficha.proyectos = ficha.proyectos.filter(x => x !== modelData)
                 }
             }
-            Dato { objectName: "datoEtiqueta"; visible: ficha.proyectos.length === 0; icono: "tag"; text: "Etiqueta"; onClicked: ficha.ofrecer("#") }
+            Dato { objectName: "datoEtiqueta"; visible: ficha.proyectos.length === 0; icono: "doc-etiqueta"; text: "Etiqueta"; onClicked: ficha.ofrecer("#") }
             Repeater {
                 model: ficha.personas
                 Dato {
                     required property string modelData
-                    icono: "user-identity"
+                    icono: "doc-persona"
                     puesto: true
                     text: modelData
                     onClicked: ficha.ofrecer("@")
@@ -388,7 +388,7 @@ Popup {
             Dato {
                 objectName: "datoCategoria"
                 visible: ficha.clase === "tarea" && ficha.modelo.categorias.length > 0
-                icono: "view-list-tree"
+                icono: "doc-subtareas"
                 puesto: ficha.categoria !== ""
                 abierto: ficha.panel === "categoria"
                 text: ficha.categoria || "Categoría"
@@ -404,7 +404,7 @@ Popup {
                 onClicked: ficha.cuenta = !ficha.cuenta
                 onQuitar: ficha.cuenta = false
             }
-            Dato { objectName: "datoPersona"; visible: ficha.personas.length === 0; icono: "user-identity"; text: "Persona"; onClicked: ficha.ofrecer("@") }
+            Dato { objectName: "datoPersona"; visible: ficha.personas.length === 0; icono: "doc-persona"; text: "Persona"; onClicked: ficha.ofrecer("@") }
         }
         ListView { // los próximos días
             id: losDias
@@ -597,7 +597,7 @@ Popup {
             Row {
                 anchors { left: parent.left; bottom: parent.bottom }
                 visible: ficha.ln >= 0
-                Boton { text: "Duplicar"; icono: "window-duplicate"; soloIcono: true; onClicked: ficha.otra(true) }
+                Boton { text: "Duplicar"; icono: "doc-duplicar"; soloIcono: true; onClicked: ficha.otra(true) }
                 Boton { text: ficha.clase === "evento" ? "+ Tarea" : "+ Evento"; onClicked: ficha.otra(false) }
                 Boton { text: "Ver en el texto"; icono: "view-list-text"; soloIcono: true; onClicked: { const l = ficha.ln; ficha.close(); ficha.verTexto(l) } }
                 Boton { text: "Borrar"; icono: "edit-delete"; soloIcono: true; onClicked: { const l = ficha.ln; ficha.terminada = true; ficha.close(); ficha.borrado(l) } }

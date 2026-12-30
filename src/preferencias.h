@@ -19,6 +19,14 @@ public:
     Q_INVOKABLE QString versionQt() const { return QString::fromLatin1(qVersion()); }
     Q_INVOKABLE void poner(const QString &clave, const QVariant &valor) { ajustes().setValue(QStringLiteral("interfaz/") + clave, valor); }
 
-private:
+    // Con sus dos nombres: sin el de la organización, en Windows no se guarda nada.
     static QSettings ajustes() { return QSettings(QStringLiteral("DOCTextPlus"), QStringLiteral("DOCTextPlus")); }
+    // Hasta la 0.3.2, lo de la agenda y los procesos se guardaba aparte.
+    static void traer()
+    {
+        QSettings antes, s = ajustes();
+        for (const QString &k : antes.allKeys())
+            if ((k == QLatin1String("agendaVista") || k.startsWith(QLatin1String("procesos/"))) && !s.contains(k))
+                s.setValue(k, antes.value(k));
+    }
 };

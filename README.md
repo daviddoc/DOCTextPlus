@@ -96,17 +96,19 @@ Una nota es una agenda si tiene dos de estas tres cosas: `proyectos:` en sus pro
 - **Intro** edita con el mismo panel; Intro guarda y Esc lo deja como estaba.
 - Las etiquetas y las personas son las de la bóveda (`.doctext`).
 - Varias a la vez: **Ctrl+clic** o **Espacio** las elige (en el móvil, «Elegir varias» del menú), y abajo se cambian de día o se borran.
-- **/** o **Ctrl+Mayús+F** busca a la vez en la agenda, en los procesos y en las notas, con `#etiqueta` y `@persona`, y deja en la agenda solo lo que coincide.
+- **/** o **Ctrl+Mayús+F** busca a la vez en la agenda, en los procesos y en las notas, con `#etiqueta` y `@persona`; al elegir un resultado, la agenda va a él.
+- **Ctrl+E**, o el lápiz y el calendario de arriba, cambian entre el texto y la agenda (o los procesos). Se recuerda lo último.
+- En la lista, al tocar un día del calendario se ve ese día, aunque haya pasado o no tenga nada.
 
 ## Procesos
 
 Una nota de procesos lleva tablas con un paso en cada fila y un centro o una actividad en cada columna: `████████` es hecho, `▒▒▒▒▒▒▒▒` no aplica, y el código del paso, pendiente. **Ctrl+Alt+P** la abre, y cambia entre procesos y texto. Cada cambio toca solo sus casillas.
 
 - En el escritorio se ve la tabla entera; el nombre de una columna abre su ficha al lado. En el móvil, la lista y la ficha de cada uno; la tabla también se puede ver.
-- Un clic o **Espacio** marca un paso, y otro lo deja pendiente. **D**, **P** y **N**: hecho, pendiente y no aplica. En naranja, lo que depende de otros.
+- Cada clic, **Espacio** o **Intro** pasa al siguiente estado: vacío, hecho (verde), no aplica (naranja) y otra vez vacío. **D**, **N** y **P** van directos a hecho, no aplica y vacío. A trazos, lo que depende de otros.
 - Por tandas: se arrastra sobre las casillas, o **Mayús+flechas**, **Ctrl+clic** o **Ctrl+A**; en el móvil, se mantiene pulsada una y se tocan las demás.
 - El nombre de un paso, o **M**, lo enseña en todos, para marcarlo de seguido.
-- Los importes y las horas de los ponentes se cambian al pulsarlos.
+- Las filas con un lápiz llevan un valor (nombre, horas, importe): al pulsar una celda se escribe, sin riesgo de borrarlo dando la vuelta a los estados.
 - Los bloques a medias salen desplegados. En los ajustes, cada bloque puede estar siempre plegado o desplegado, por separado en centros y actividades. **H** oculta lo hecho.
 
 ## Adjuntos y otros archivos

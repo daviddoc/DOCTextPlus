@@ -20,12 +20,18 @@
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQuickWindow>
 #include <QUrl>
 #include <QVariantMap>
 
 int main(int argc, char *argv[])
 {
     Descanso::preparar();
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    // Sin la tarjeta gráfica ocupa unos 50 MB menos y se mueve igual. Se cambia en Ajustes, o con las variables de Qt.
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_BACKEND") && qEnvironmentVariableIsEmpty("QSG_RHI_BACKEND") && !Preferencias().valor(QStringLiteral("con-grafica"), false).toBool())
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+#endif
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("DOCTextPlus"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("DOCText Plus"));
@@ -41,6 +47,7 @@ int main(int argc, char *argv[])
     for (const char *f : {"", "-Bold", "-Oblique", "-BoldOblique"})
         QFontDatabase::addApplicationFont(QStringLiteral(":/recursos/fuentes/DejaVuSansMono%1.ttf").arg(QLatin1String(f)));
 
+    Preferencias::traer();
     Tema tema;
     Sesion sesion;
     Boveda boveda(&sesion);

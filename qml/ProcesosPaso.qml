@@ -84,14 +84,14 @@ Popup {
                         id: caja
                         x: 8
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 22; height: uno.c.estado === "n" ? 2 : 22; radius: uno.c.estado === "n" ? 1 : 6
-                        color: "dv".includes(uno.c.estado) ? tema.positivo : uno.c.estado === "n" ? tema.borde : "transparent"
-                        border.width: "ph".includes(uno.c.estado) ? 2 : 0
-                        border.color: uno.c.estado === "h" ? tema.neutro : tema.tenue
-                        Text { anchors.centerIn: parent; visible: "dv".includes(uno.c.estado); text: "✓"; font.pixelSize: 15; font.bold: true; color: "#ffffff" }
+                        width: 22; height: 22; radius: 6
+                        color: "dv".includes(uno.c.estado) ? panel.raiz.verde : uno.c.estado === "n" ? panel.raiz.naranja : "transparent"
+                        border.width: "ph".includes(uno.c.estado) ? 1.5 : 0
+                        border.color: tema.tenue
+                        Text { anchors.centerIn: parent; visible: "dvn".includes(uno.c.estado); text: uno.c.estado === "n" ? "–" : "✓"; font.pixelSize: 15; font.bold: true; color: uno.c.estado === "n" ? tema.neutro : tema.positivo }
                     }
                     Text { anchors { left: caja.right; leftMargin: 12; right: suyo.left; rightMargin: 8; verticalCenter: parent.verticalCenter } text: uno.c.nombre; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: tema.tactil ? 15 : 14; color: "ph".includes(uno.c.estado) ? tema.texto : tema.tenue }
-                    Text { id: suyo; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } text: uno.c.estado === "n" ? "no aplica" : uno.c.valor; textFormat: Text.PlainText; font.pixelSize: 13; color: uno.c.estado === "h" ? tema.neutro : tema.tenue }
+                    Text { id: suyo; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } text: uno.c.estado === "n" ? "no aplica" : uno.c.valor; textFormat: Text.PlainText; font.pixelSize: 13; color: uno.c.estado === "h" ? tema.acento : tema.tenue }
                 }
                 onClicked: { lista.currentIndex = index; lista.tocar(uno.c) }
             }

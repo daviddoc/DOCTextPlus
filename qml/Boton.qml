@@ -16,7 +16,7 @@ AbstractButton {
     opacity: enabled ? 1 : 0.35
     ToolTip.visible: soloIcono && hovered && !mudo && !down && text !== ""
     ToolTip.delay: 700
-    ToolTip.text: text + (atajo !== "" ? "  " + atajo : "")
+    ToolTip.text: text + (atajo === "" ? "" : atajo.length === 1 ? "  (tecla " + atajo + ")" : "  " + atajo)
     contentItem: Item {
         Icono {
             visible: boton.icono !== ""

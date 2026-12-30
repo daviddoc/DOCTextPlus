@@ -14,11 +14,11 @@ Rectangle {
         { id: "sangrar", icono: "format-indent-more" }, { id: "desangrar", icono: "format-indent-less" },
         { id: "deshacer", icono: "edit-undo" }, { id: "rehacer", icono: "edit-redo" }, { id: "cursor-izq", icono: "arrow-left" }, { id: "cursor-der", icono: "arrow-right" },
         { id: "encabezado-1", letra: "H1" }, { id: "encabezado-2", letra: "H2" }, { id: "encabezado-3", letra: "H3" },
-        { id: "seleccionar-linea", icono: "edit-select-text" }, { id: "mover-linea-arriba", icono: "go-up" }, { id: "mover-linea-abajo", icono: "go-down" }, { id: "duplicar-linea", icono: "window-duplicate" }, { id: "borrar-linea", icono: "edit-delete" },
+        { id: "seleccionar-linea", icono: "edit-select-text" }, { id: "mover-linea-arriba", icono: "go-up" }, { id: "mover-linea-abajo", icono: "go-down" }, { id: "duplicar-linea", icono: "doc-duplicar" }, { id: "borrar-linea", icono: "edit-delete" },
         { id: "a-mayusculas", letra: "AA" }, { id: "a-minusculas", letra: "aa" }, { id: "a-oracion", letra: "Aa" }, { id: "a-camel", letra: "aA" },
         { id: "emojis", letra: "☺" }, { id: "cursor-arriba", letra: "I↑" }, { id: "cursor-abajo", letra: "I↓" }, { id: "seleccionar-siguiente", letra: "+ab" }, { id: "copiar-a-notas", icono: "edit-copy" },
         { id: "insertar-tabla", icono: "insert-table" }, { id: "adjuntar", icono: "mail-attachment" }, { id: "insertar-llamada", letra: "[!]" }, { id: "insertar-enlace", icono: "insert-link" }, { id: "plegar", letra: "…" },
-        { id: "ajuste-linea", icono: "text-wrap" }, { id: "paleta", icono: "dialog-scripts" }, { id: "abrir-rapido", icono: "document-open" }, { id: "ocultar-teclado", icono: "input-keyboard-virtual-hide" }
+        { id: "ajuste-linea", icono: "text-wrap" }, { id: "paleta", icono: "application-menu" }, { id: "abrir-rapido", icono: "document-open-folder" }, { id: "ocultar-teclado", icono: "input-keyboard-virtual-hide" }
     ]
     readonly property string deSiempre: "menu-barra insertar-etiqueta insertar-arroba insertar-wikilink negrita cursiva resaltar casilla lista-vinetas sangrar desangrar deshacer rehacer ajuste-linea cursor-izq cursor-der seleccionar-linea paleta abrir-rapido ocultar-teclado"
     function dibujo(id: string): var { return posibles.find(p => p.id === id) || null }

@@ -11,14 +11,14 @@ FocusScope {
     property var boveda: null
     readonly property bool ancha: width >= 800
     property string elegido: "" // día señalado; vacío: hoy
-    readonly property string dia: elegido !== "" && (elegido >= modelo.hoy || vista !== "lista") ? elegido : modelo.hoy
+    readonly property string dia: elegido !== "" ? elegido : modelo.hoy
     readonly property string vista: modelo.vista
     readonly property var vistas: ["lista", "semana", "mes", "ano", "tablero"]
     readonly property var nombres: [{ texto: "Lista", icono: "view-list-text" }, { texto: "Semana", icono: "view-calendar-week" }, { texto: "Mes", icono: "view-calendar-month" }, { texto: "Año", icono: "view-calendar-timeline" }, { texto: "Tablero", icono: "object-columns" }]
     readonly property bool conTeclas: foco.activeFocus
     property bool mesAbierto: false
     property string mesDe: "" // el que se ve; vacío: el del día señalado
-    readonly property bool conPasos: vista === "semana" || vista === "mes" || vista === "ano"
+    readonly property bool conPasos: vista !== "tablero"
     property int marcada: -1  // la línea de la fila con el teclado
     signal enfocada()
     signal buscarPedido(string texto)
@@ -54,14 +54,32 @@ FocusScope {
         modelo.vista = v
         mesDe = ""
         mesAbierto = false
+        empezar()
         enfocar()
         limpieza.restart()
     }
     Timer { id: limpieza; interval: 300; onTriggered: gc() } // lo de la vista anterior
     function verMes(d: string) { elegido = d; ver("mes") }
-    function pasar(n: int) {
-        if (vista === "lista" || vista === "tablero")
+    function empezar() { // la lista, por hoy o por el día que se estuviera mirando
+        if (vista !== "lista")
             return
+        if (elegido < modelo.hoy)
+            elegido = ""
+        modelo.desde = elegido
+        if (elegido !== "")
+            Qt.callLater(irADia, elegido)
+    }
+    function pasar(n: int) {
+        if (vista === "tablero")
+            return
+        if (vista === "lista") { // al otro mes: el día 1 u hoy; llevando algo, solo cambia el calendario
+            const m = modelo.mas((mesDe !== "" ? mesDe : dia).slice(0, 8) + "01", n > 0 ? 32 : -1).slice(0, 8) + "01"
+            if (llevada !== null)
+                mesDe = m
+            else
+                irADia(m.slice(0, 7) === modelo.hoy.slice(0, 7) ? modelo.hoy : m)
+            return
+        }
         elegido = modelo.mover(vista, dia, n)
         mesDe = ""
     }
@@ -79,6 +97,7 @@ FocusScope {
             centro.item.irADia(d)
         if (vista !== "lista")
             return
+        modelo.desde = d === modelo.hoy ? "" : d
         const i = modelo.filaDeDia(d)
         if (i >= 0)
             lista.positionViewAtIndex(i, ListView.Beginning)
@@ -98,8 +117,13 @@ FocusScope {
     function mirarLn(ln: int) { // tras buscarla: a la vista y señalada
         marcada = ln
         const f = modelo.datosDe(ln)
-        if (f.dia !== "" && (vista === "semana" || vista === "mes" || vista === "ano"))
-            elegido = f.dia
+        if (modelo.filtro !== "todo" && modelo.filtro !== (f.clase === "evento" ? "evento" : "tarea"))
+            modelo.filtro = "todo"
+        const fecha = f.fin !== "" ? f.fin : f.dia
+        if (vista === "tablero" ? f.clase === "evento" && fecha < modelo.hoy : f.dia === "" || f.clase === "espera") // ahí no sale
+            ver("lista")
+        if (f.dia !== "" && vista !== "tablero" && (vista !== "lista" || modelo.filaDe(ln) < 0))
+            irADia(f.dia)
         if (vista === "lista") {
             const i = modelo.filaDe(ln)
             if (i >= 0)
@@ -257,7 +281,7 @@ FocusScope {
 
     Column {
         id: cabecera
-        width: raiz.width - (raiz.vista === "lista" ? lado.width : 0)
+        width: raiz.width
         Item {
             width: parent.width
             height: tema.tactil ? 48 : 44
@@ -281,9 +305,9 @@ FocusScope {
                 Boton { text: "Añadir"; atajo: "N"; icono: "list-add"; relleno: true; soloIcono: raiz.width < 1000; implicitWidth: soloIcono ? 32 : 104; onClicked: raiz.anadir("") }
                 Item { width: 6; height: 1 }
                 Boton { text: "Hoy"; visible: raiz.vista !== "tablero"; enabled: raiz.dia !== raiz.modelo.hoy; onClicked: raiz.irADia(raiz.modelo.hoy) }
-                Boton { visible: raiz.conPasos; text: "Anterior"; atajo: "RePág"; icono: "go-previous"; soloIcono: true; onClicked: raiz.pasar(-1); Paso { anchors.fill: parent; cuanto: -1 } }
-                Boton { visible: raiz.conPasos; text: "Siguiente"; atajo: "AvPág"; icono: "go-next"; soloIcono: true; onClicked: raiz.pasar(1); Paso { anchors.fill: parent } }
-                Text { visible: raiz.conPasos; height: 32; leftPadding: 6; verticalAlignment: Text.AlignVCenter; text: { raiz.modelo.version; return raiz.modelo.tituloDe(raiz.vista, raiz.dia) } font.pixelSize: 15; font.weight: Font.DemiBold; color: tema.texto }
+                Boton { visible: raiz.conPasos; text: raiz.vista === "lista" ? "Mes anterior" : "Anterior"; atajo: raiz.vista === "lista" ? "" : "RePág"; icono: "go-previous"; soloIcono: true; onClicked: raiz.pasar(-1); Paso { anchors.fill: parent; cuanto: -1 } }
+                Boton { visible: raiz.conPasos; text: raiz.vista === "lista" ? "Mes siguiente" : "Siguiente"; atajo: raiz.vista === "lista" ? "" : "AvPág"; icono: "go-next"; soloIcono: true; onClicked: raiz.pasar(1); Paso { anchors.fill: parent } }
+                Text { visible: raiz.conPasos; height: 32; leftPadding: 6; verticalAlignment: Text.AlignVCenter; text: { raiz.modelo.version; return raiz.modelo.tituloDe(raiz.vista, raiz.mesDe !== "" ? raiz.mesDe : raiz.dia) } font.pixelSize: 15; font.weight: Font.DemiBold; color: tema.texto }
             }
             Boton {
                 id: botonBuscar
@@ -469,8 +493,7 @@ FocusScope {
             Item {
                 width: parent.width
                 height: 40
-                visible: raiz.ancha || tema.tactil
-                Text { visible: raiz.ancha; anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter } text: raiz.modelo.nombreMes(elMes.de); font.pixelSize: raiz.fuente; font.weight: Font.DemiBold; color: tema.texto }
+                visible: !raiz.ancha && tema.tactil // si no, está en la cabecera
                 Row {
                     anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
                     Boton { visible: elMes.de.slice(0, 7) !== raiz.modelo.hoy.slice(0, 7); text: "Hoy"; onClicked: raiz.irADia(raiz.modelo.hoy) }
@@ -496,11 +519,11 @@ FocusScope {
     Item { // al lado: el mes o, en el mes, lo del día elegido
         id: lado
         readonly property bool hay: raiz.ancha && (raiz.vista === "lista" || raiz.vista === "mes")
-        anchors { right: parent.right; top: raiz.vista === "lista" ? parent.top : cabecera.bottom; bottom: parent.bottom }
+        anchors { right: parent.right; top: cabecera.bottom; bottom: parent.bottom }
         width: hay ? 290 : 0
         visible: hay
         Rectangle { width: 1; height: parent.height; color: tema.borde }
-        Loader { x: 4; y: 4; width: parent.width - 4; active: lado.hay && raiz.vista === "lista"; sourceComponent: mes }
+        Loader { x: 4; y: 10; width: parent.width - 4; active: lado.hay && raiz.vista === "lista"; sourceComponent: mes }
         Loader { anchors { fill: parent; leftMargin: 1 } active: lado.hay && raiz.vista === "mes"; sourceComponent: unDia }
     }
     Component { // lo de un día, en el mes
@@ -719,7 +742,7 @@ FocusScope {
 
     // ---------- La lista ----------
 
-    Text { visible: raiz.vista === "lista" && lista.count === 0; anchors.centerIn: lista; text: raiz.modelo.busca !== "" ? "Nada coincide en la agenda." : "Nada previsto."; font.pixelSize: raiz.fuente; color: tema.tenue }
+    Text { visible: raiz.vista === "lista" && lista.count === 0; anchors.centerIn: lista; text: "Nada previsto."; font.pixelSize: raiz.fuente; color: tema.tenue }
 
     ListView {
         id: lista
@@ -742,7 +765,7 @@ FocusScope {
         TapHandler { onPressedChanged: if (pressed) { raiz.enfocada(); if (!ficha.opened) raiz.enfocar() } }
         header: Loader { // las cuentas atrás; en el escritorio están bajo el árbol
             width: lista.width
-            active: !raiz.ancha && raiz.modelo.cuentas.length > 0 && raiz.modelo.busca === ""
+            active: !raiz.ancha && raiz.modelo.cuentas.length > 0
             sourceComponent: cuentas
             height: active ? 74 : 0
             onHeightChanged: if (!lista.moving && lista.contentY <= 1) Qt.callLater(lista.positionViewAtBeginning)
@@ -786,8 +809,9 @@ FocusScope {
         Item {
             readonly property var f: parent ? parent.fila : null
             implicitHeight: 44
+            Rectangle { visible: !!f && f.clase === "dia" && f.dia === raiz.elegido; anchors { fill: parent; topMargin: 12; bottomMargin: 2 } radius: 8; color: tema.marcado; opacity: 0.6 }
             Row {
-                anchors { left: parent.left; leftMargin: 4; bottom: parent.bottom; bottomMargin: 7 }
+                anchors { left: parent.left; leftMargin: 8; bottom: parent.bottom; bottomMargin: 7 }
                 spacing: 8
                 Text { id: nombreGrupo; text: f ? f.titulo : ""; textFormat: Text.PlainText; font.pixelSize: raiz.fuente + 1; font.weight: Font.DemiBold; color: f && f.clase === "dia" && f.dia === raiz.modelo.hoy ? tema.acento : tema.texto }
                 Text { anchors.baseline: nombreGrupo.baseline; text: f ? f.detalle : ""; font.pixelSize: raiz.menor + 1; color: tema.tenue }

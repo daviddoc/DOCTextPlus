@@ -1374,16 +1374,23 @@ void Boveda::mostrarFicha()
             filas.append({!consulta.isEmpty() ? tr("Nada con ese filtro.") : m_verFicha == Snippets ? tr("Aún no hay snippets. Se insertan escribiendo «/» en una nota.") : tr("Aún no hay personas. Se insertan escribiendo «@» en una nota."), {}, QStringLiteral("aviso")});
     } else if (m_verFicha == Etiquetas) {
         QList<Trozo> suyas, todas, libres;
-        QStringList escritas = m_externas.value(ruta).etiquetas;
-        if (valida(nota))
-            for (int e : m_indice->notas[nota].etiquetas)
-                escritas += m_indice->etiquetas[e].texto;
+        // Las del texto abierto, aunque no esté guardado: cada una, una vez, con las veces que sale.
+        QStringList escritas;
+        if (const auto it = m_externas.constFind(ruta); it != m_externas.cend())
+            escritas = it->etiquetas;
+        else if (const Editor *e = m_sesion->actual(); !ruta.isEmpty() && esMarkdown(e->nombre()))
+            for (const EtiquetaEscrita &x : etiquetasDe(e->texto()))
+                escritas += x.texto;
+        QHash<QString, int> veces;
+        for (const QString &t : std::as_const(escritas))
+            ++veces[t.toLower()];
         const auto poner = [&](QList<Trozo> &donde, const QString &t, const QString &detalle) {
             if (const int n = puntos(t); n >= 0)
                 donde.append({n, {{QLatin1Char('#') + t, detalle, QStringLiteral("etiqueta")}}});
         };
         for (const QString &t : std::as_const(escritas))
-            poner(suyas, t, {});
+            if (const int n = veces.take(t.toLower()))
+                poner(suyas, t, QString::number(n));
         QSet<QString> usadas;
         for (const Etiqueta &e : std::as_const(m_todasEtiquetas)) {
             usadas += e.clave;

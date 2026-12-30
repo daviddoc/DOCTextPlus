@@ -57,6 +57,14 @@ ApplicationWindow {
     readonly property var editor: paneles.editor
     readonly property alias ordenes: comandos
     readonly property bool leyendo: vista !== null && (vista.puesto === 2 || vista.enPropia) // no se ve el editor
+    function otroModo() { // Ctrl+E: editar, las dos cosas y leer; en la agenda y los procesos, el texto o ellos
+        if (vista && vista.tienePropia) {
+            vista.verTexto(!vista.pideTexto)
+            Qt.callLater(enfocar)
+        } else {
+            ponerModo(ancha ? ((vista ? vista.puesto : 0) + 1) % 3 : leyendo ? 0 : 2)
+        }
+    }
     function ponerModo(modo: int) { if (modo !== 1 || ancha) paneles.ponerModo(sesion.grupo, modo) }
 
     // Hace algo que obliga a dejar unas notas (o todas, sin «rutas»). Si alguna no se puede guardar, pregunta antes.
@@ -286,13 +294,13 @@ ApplicationWindow {
     }
     function verProcesos() {
         if (vista && vista.procesos.es && !vista.agenda.es) {
-            vista.pideTexto = !vista.pideTexto
+            vista.verTexto(!vista.pideTexto)
             Qt.callLater(enfocar)
         } else {
             enProcesos(p => p.enfocar())
         }
     }
-    // La agenda, abierta y a la vista; «hacer» recibe su vista. Lo que ya ha pasado no está en la lista: se enseña en el texto.
+    // La agenda, abierta y a la vista; «hacer» recibe su vista. Lo que no se ve en ella (lo ya hecho) se enseña en el texto.
     function enAgenda(hacer: var, linea: var) {
         const ruta = boveda.agenda()
         if (ruta === "") {
@@ -306,7 +314,7 @@ ApplicationWindow {
             if (v && v.documento.ruta === ruta && v.agenda.es) {
                 v.pideTexto = false
                 if (v.agendaVista) {
-                    if (linea !== undefined && v.agenda.filaDe(linea) < 0) {
+                    if (linea !== undefined && !v.agenda.seVe(linea)) {
                         v.irALinea(linea)
                     } else if (hacer) {
                         v.agendaVista.enfocar()
@@ -329,18 +337,11 @@ ApplicationWindow {
     }
     function verAgenda() {
         if (vista && vista.agenda.es) {
-            vista.pideTexto = !vista.pideTexto
+            vista.verTexto(!vista.pideTexto)
             Qt.callLater(enfocar)
         } else {
             enAgenda(a => a.enfocar())
         }
-    }
-    Binding { // lo que se busca en el panel también filtra la agenda que se esté viendo
-        target: ventana.vista ? ventana.vista.agenda : null
-        property: "busca"
-        value: ventana.ancha && ventana.panelVisto && panel.pestana === 1 && !panel.reemplazando ? panel.buscado : ""
-        when: ventana.vista !== null
-        restoreMode: Binding.RestoreNone
     }
 
     function buscar() {
@@ -714,8 +715,8 @@ ApplicationWindow {
                 { id: "ver-adjuntos", nombre: "Mostrar u ocultar los adjuntos en el árbol", cuando: hay, hacer: () => ventana.ponerAdjuntos(!b.arbol.verAdjuntos) },
                 { id: "renombrar", nombre: "Renombrar o mover la nota", atajo: "F2", cuando: editable, hacer: () => ventana.dlg(cRenombrar).pedir(ventana.nota.ruta, false) },
                 { id: "deshacer-mudanza", nombre: "Deshacer el último cambio de nombre o de carpeta", cuando: () => escribe() && b.puedeDeshacer, hacer: () => ventana.deshacerMudanza() },
-                { id: "leer", nombre: "Editar, las dos cosas o leer", atajo: "Ctrl+E", cuando: () => ventana.abierta && ventana.vista !== null && ventana.vista.ayudas.prosa, hacer: () => ventana.ponerModo(ventana.ancha ? ((ventana.vista ? ventana.vista.puesto : 0) + 1) % 3 : ventana.leyendo ? 0 : 2) },
-                { id: "editar-y-leer", nombre: "Editar y leer a la vez", cuando: () => ventana.ancha && ventana.abierta && ventana.vista !== null && ventana.vista.ayudas.prosa, hacer: () => ventana.ponerModo(ventana.vista.puesto === 1 ? 0 : 1) },
+                { id: "leer", nombre: "Editar, las dos cosas o leer; en la agenda y los procesos, ellos o su texto", atajo: "Ctrl+E", cuando: () => ventana.abierta && ventana.vista !== null && ventana.vista.ayudas.prosa, hacer: () => ventana.otroModo() },
+                { id: "editar-y-leer", nombre: "Editar y leer a la vez", cuando: () => ventana.ancha && ventana.abierta && ventana.vista !== null && ventana.vista.ayudas.prosa && !ventana.vista.tienePropia, hacer: () => ventana.ponerModo(ventana.vista.puesto === 1 ? 0 : 1) },
                 { id: "ajuste-linea", nombre: "Partir o no las líneas largas", atajo: "Alt+Z", hacer: () => ventana.ponerAjuste(!ventana.ajustar) },
                 { id: "numeros-linea", nombre: "Mostrar u ocultar los números de línea", hacer: () => ventana.ponerNumeros(!ventana.numerar) },
                 f("negrita", "Negrita", "negrita", "Ctrl+B"),
@@ -1145,6 +1146,15 @@ ApplicationWindow {
             onOtraPulsada: ventana.avisoLectura = false
         }
     }
+    MouseArea { // los botones de atrás y adelante del ratón, como en un navegador
+        anchors.fill: parent
+        z: 900
+        enabled: !tema.tactil
+        visible: enabled
+        acceptedButtons: Qt.BackButton | Qt.ForwardButton
+        onPressed: e => ventana.sesion.navegar(e.button === Qt.BackButton ? -1 : 1)
+        onDoubleClicked: e => ventana.sesion.navegar(e.button === Qt.BackButton ? -1 : 1)
+    }
     Paneles {
         id: paneles
         onBuscarPedido: texto => { ventana.verIzquierda(); if (panel.reemplazando) panel.ponerReemplazar(false); panel.irABuscar(texto) }
@@ -1294,8 +1304,8 @@ ApplicationWindow {
             Opcion { text: "Dividir abajo"; visible: ventana.ancha; atajo: ventana.teclasDe("dividir-abajo"); enabled: ventana.abierta && ventana.ancha; onTriggered: ventana.sesion.dividir(ventana.sesion.grupo, 3) }
             Opcion { text: "Cerrar este panel"; visible: paneles.varios; enabled: paneles.varios; onTriggered: ventana.cerrarPestanas(ventana.todasMenos(-1)) }
             Opcion { text: "Juntar todos los paneles"; visible: paneles.varios; enabled: paneles.varios; onTriggered: ventana.sesion.juntar() }
-            Opcion { visible: ventana.ancha; text: ventana.vista && ventana.vista.puesto === 1 ? "Solo editar" : "Editar y leer a la vez"; onTriggered: ventana.ponerModo(ventana.vista && ventana.vista.puesto === 1 ? 0 : 1) }
-            Opcion { text: ventana.leyendo ? "Editar" : "Leer"; atajo: ventana.teclasDe("leer"); onTriggered: ventana.ponerModo(ventana.leyendo ? 0 : 2) }
+            Opcion { visible: ventana.ancha && !(ventana.vista && ventana.vista.tienePropia); text: ventana.vista && ventana.vista.puesto === 1 ? "Solo editar" : "Editar y leer a la vez"; onTriggered: ventana.ponerModo(ventana.vista && ventana.vista.puesto === 1 ? 0 : 1) }
+            Opcion { text: ventana.vista && ventana.vista.tienePropia ? (ventana.vista.enPropia ? "Ver el texto" : ventana.vista.agenda.es ? "Ver la agenda" : "Ver los procesos") : ventana.leyendo ? "Editar" : "Leer"; atajo: ventana.teclasDe("leer"); onTriggered: if (ventana.vista && ventana.vista.tienePropia) ventana.otroModo(); else ventana.ponerModo(ventana.leyendo ? 0 : 2) }
             Opcion { text: ventana.ajustar ? "No partir las líneas largas" : "Partir las líneas largas"; atajo: ventana.teclasDe("ajuste-linea"); onTriggered: ventana.ponerAjuste(!ventana.ajustar) }
             Opcion { visible: ventana.ancha; text: ventana.numerar ? "Ocultar los números de línea" : "Mostrar los números de línea"; onTriggered: ventana.ponerNumeros(!ventana.numerar) }
             Opcion { text: "Ajustes…"; atajo: ventana.teclasDe("ajustes"); onTriggered: ventana.dlg(cAjustes).open() }
@@ -1777,6 +1787,13 @@ ApplicationWindow {
                 text: "Ver los adjuntos en el árbol"
                 checked: ventana.boveda.arbol.verAdjuntos
                 onToggled: ventana.ponerAdjuntos(checked)
+            }
+            Interruptor {
+                visible: Qt.platform.os === "linux"
+                height: visible ? implicitHeight : 0
+                text: "Dibujar con la tarjeta gráfica (gasta más memoria; al volver a abrir)"
+                checked: prefs.valor("con-grafica", false)
+                onToggled: prefs.poner("con-grafica", checked)
             }
             Interruptor {
                 text: "Tema claro"

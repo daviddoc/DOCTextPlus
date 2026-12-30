@@ -21,7 +21,7 @@ class VistaAgenda : public QAbstractListModel
     Q_PROPERTY(bool es READ es NOTIFY cambioEs)                    // esta nota es una agenda
     Q_PROPERTY(bool activa READ activa WRITE ponerActiva NOTIFY cambioActiva) // se está viendo
     Q_PROPERTY(QString filtro READ filtro WRITE ponerFiltro NOTIFY cambioFiltro) // todo, tarea o evento
-    Q_PROPERTY(QString busca READ busca WRITE ponerBusca NOTIFY cambioFiltro)
+    Q_PROPERTY(QString desde READ desde WRITE ponerDesde NOTIFY cambioDesde) // el día elegido en la lista, que se ve aunque ya haya pasado o no tenga nada; vacío: hoy
     Q_PROPERTY(QString vista READ vista WRITE ponerVista NOTIFY cambioVista) // lista, semana, mes, ano o tablero; se recuerda
     Q_PROPERTY(QStringList categorias READ categorias NOTIFY cambio)
     Q_PROPERTY(QVariantList cuentas READ cuentas NOTIFY cambio) // ver «cuentasDe»
@@ -46,8 +46,8 @@ public:
     void ponerActiva(bool si);
     QString filtro() const { return m_filtro; }
     void ponerFiltro(const QString &f);
-    QString busca() const { return m_busca; }
-    void ponerBusca(const QString &b);
+    QString desde() const { return m_desde; }
+    void ponerDesde(const QString &d);
     QString vista() const { return m_vista; }
     void ponerVista(const QString &v);
     QStringList categorias() const { return m_doc.categorias; }
@@ -78,6 +78,7 @@ public:
     Q_INVOKABLE QString nombreDia(const QString &dia) const; // «Hoy», «Mañana», «jue 31 dic»
     Q_INVOKABLE int filaDeDia(const QString &dia) const;     // la de su grupo, o la del siguiente; -1 si no hay
     Q_INVOKABLE int filaDe(int ln) const;
+    Q_INVOKABLE bool seVe(int ln) const; // es una tarea o un evento sin hacer: se puede enseñar aquí
 
     // Lo que hay en una línea, para editarlo; con -1, uno nuevo.
     Q_INVOKABLE QVariantMap datosDe(int ln) const;
@@ -114,6 +115,7 @@ signals:
     void cambioEs();
     void cambioActiva();
     void cambioFiltro();
+    void cambioDesde();
     void cambioVista();
     void cambio();
 
@@ -146,7 +148,7 @@ private:
     Editor *m_documento = nullptr;
     Boveda *m_boveda = nullptr;
     bool m_es = false, m_activa = false, m_sucio = true;
-    QString m_vista, m_filtro = QStringLiteral("todo"), m_busca, m_hoy, m_leido;
+    QString m_vista, m_filtro = QStringLiteral("todo"), m_desde, m_hoy, m_leido;
     agenda::Documento m_doc;
     QList<Renglon> m_filas;
     QTimer m_espera, m_minuto;

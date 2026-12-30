@@ -587,9 +587,14 @@ static void enLaAgenda(Vistas &s, bool dedo)
     modelo->setProperty("filtro", "evento");
     VER(modelo->filaDe(linea("Pedir micros")) < 0 && modelo->filaDe(linea("Ferreter")) >= 0);
     modelo->setProperty("filtro", "todo");
-    modelo->setProperty("busca", "@ana micrs");
-    VER(modelo->filaDe(linea("Pedir micros")) >= 0 && modelo->filaDe(linea("Ferreter")) < 0);
-    modelo->setProperty("busca", "");
+    // Cualquier día elegido se ve, aunque haya pasado o esté vacío.
+    for (const char *d : {"2026-11-03", "2027-02-02"}) {
+        QMetaObject::invokeMethod(a, "irADia", Q_ARG(QString, QString(d)));
+        const int i = modelo->filaDeDia(d);
+        VER(i >= 0 && modelo->data(modelo->index(i), Qt::UserRole + 4).toString() == d);
+    }
+    QMetaObject::invokeMethod(a, "irADia", Q_ARG(QString, modelo->property("hoy").toString()));
+    VER(modelo->property("desde").toString().isEmpty() && modelo->filaDeDia("2027-02-02") < 0);
     { // Las otras vistas, con el teclado y arrastrando.
         const QString T2 = QString(T).replace("proyectos:", "categorias:\n  - Revisar\nproyectos:");
         s.raiz->setSize(QSizeF(1200, 600));
@@ -788,7 +793,7 @@ static const char *const Procesos = R"(# ▒ CENTROS ▒▒▒
 // Los procesos: marcar de una en una, por tandas y con el dedo; importes, plegado y buscador.
 static void enLosProcesos(Vistas &s, bool dedo)
 {
-    QSettings().remove("procesos");
+    QSettings("DOCTextPlus", "DOCTextPlus").remove("procesos");
     const QString T = QString::fromUtf8(Procesos);
     if (!dedo) {
         s.raiz->setSize(QSizeF(1200, 600));
@@ -854,6 +859,8 @@ static void enLosProcesos(Vistas &s, bool dedo)
         tocar(paso("Informe en COMÚN"));
         VER(s.texto() == cambia("| ████████ | SEG_COMU |", "| ████████ | ████████ |"));
         tocar(paso("Informe en COMÚN"));
+        VER(s.texto() == cambia("| ████████ | SEG_COMU |", "| ████████ | ▒▒▒▒▒▒▒▒ |"));
+        tocar(paso("Informe en COMÚN"));
         VER(s.texto() == T);
         // La tabla: mantener pulsada empieza a elegir; después, cada toque añade.
         p->setProperty("entidad", -1);
@@ -876,6 +883,8 @@ static void enLosProcesos(Vistas &s, bool dedo)
     s.t(Qt::Key_Space);
     VER(s.texto() == cambia("| ████████ | SEG_COMU |", "| ████████ | ████████ |"));
     s.t(Qt::Key_Space);
+    VER(s.texto() == cambia("| ████████ | SEG_COMU |", "| ████████ | ▒▒▒▒▒▒▒▒ |"));
+    s.t(Qt::Key_Return);
     VER(s.texto() == T);
     s.e("n");
     VER(s.texto() == cambia("| ████████ | SEG_COMU |", "| ████████ | ▒▒▒▒▒▒▒▒ |"));
@@ -884,6 +893,15 @@ static void enLosProcesos(Vistas &s, bool dedo)
     s.t(Qt::Key_Down, Qt::ShiftModifier);
     s.t(Qt::Key_Right, Qt::ShiftModifier);
     VER(p->property("cuantas").toInt() == 4);
+    // Varias: todas al que sigue al de la primera, y siguen elegidas para dar la vuelta.
+    for (const char *q : {"████████", "▒▒▒▒▒▒▒▒", ""}) {
+        s.t(Qt::Key_Space);
+        const QString x = QString::fromUtf8(q), a = x.isEmpty() ? "SEG_COMU" : x, b = x.isEmpty() ? "SEG_NOTA" : x;
+        VER(p->property("cuantas").toInt() == 4 && s.texto() == cambia("| ████████ | SEG_COMU | SEG_COMU |", "| ████████ | @a | @a |").replace("@a", a).replace(QString::fromUtf8("| SEG_NOTA | SEG_NOTA | ▒▒▒▒▒▒▒▒ |"), "| SEG_NOTA | " + b + " | " + b + " |"));
+    }
+    for (int i = 0; i < 3; ++i)
+        s.t(Qt::Key_Z, Qt::ControlModifier);
+    VER(s.texto() == T && p->property("cuantas").toInt() == 4);
     s.e("d");
     VER(p->property("cuantas").toInt() == 0 && s.texto() == cambia("| ████████ | SEG_COMU | SEG_COMU |", "| ████████ | ████████ | ████████ |").replace(QString::fromUtf8("| SEG_NOTA | SEG_NOTA | ▒▒▒▒▒▒▒▒ |"), QString::fromUtf8("| SEG_NOTA | ████████ | ████████ |")));
     s.t(Qt::Key_Z, Qt::ControlModifier);

@@ -39,7 +39,7 @@ Rectangle {
         { id: "tabla-mover-fila-abajo", icono: "go-down" },
         { id: "tabla-mover-col-izq", icono: "go-previous" },
         { id: "tabla-mover-col-der", icono: "go-next" },
-        { id: "tabla-duplicar-fila", icono: "window-duplicate" },
+        { id: "tabla-duplicar-fila", icono: "doc-duplicar" },
         { id: "tabla-alinear-izq", icono: "format-justify-left" },
         { id: "tabla-alinear-centro", icono: "format-justify-center" },
         { id: "tabla-alinear-der", icono: "format-justify-right" },

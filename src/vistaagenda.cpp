@@ -1,5 +1,6 @@
 #include "vistaagenda.h"
 
+#include "preferencias.h"
 #include "tema.h"
 
 #include "nombres.h"
@@ -43,7 +44,7 @@ static QString numeroYMes(const QString &dia, const QString &hoy)
 
 VistaAgenda::VistaAgenda(QObject *padre) : QAbstractListModel(padre), m_hoy(ahora().date().toString(Qt::ISODate))
 {
-    m_vista = QSettings().value(QStringLiteral("agendaVista"), Tema::tactil() ? QStringLiteral("lista") : QStringLiteral("semana")).toString();
+    m_vista = Preferencias::ajustes().value(QStringLiteral("agendaVista"), Tema::tactil() ? QStringLiteral("lista") : QStringLiteral("semana")).toString();
     m_espera.setSingleShot(true);
     m_espera.setInterval(150);
     connect(&m_espera, &QTimer::timeout, this, &VistaAgenda::mirar);
@@ -100,13 +101,12 @@ void VistaAgenda::ponerFiltro(const QString &f)
     emit cambioFiltro();
     rehacer();
 }
-void VistaAgenda::ponerBusca(const QString &b)
+void VistaAgenda::ponerDesde(const QString &d)
 {
-    if (b == m_busca)
+    if (d == m_desde)
         return;
-    m_busca = b;
-    ++m_version;
-    emit cambioFiltro();
+    m_desde = d;
+    emit cambioDesde();
     rehacer();
 }
 
@@ -115,7 +115,7 @@ void VistaAgenda::ponerVista(const QString &v)
     if (v == m_vista)
         return;
     m_vista = v;
-    QSettings().setValue(QStringLiteral("agendaVista"), v);
+    Preferencias::ajustes().setValue(QStringLiteral("agendaVista"), v);
     emit cambioVista();
 }
 
@@ -304,11 +304,7 @@ VistaAgenda::Renglon VistaAgenda::filaPeriodo(const Elemento &e) const
 
 bool VistaAgenda::pasa(const Elemento &e) const
 {
-    if (m_filtro == QLatin1String("tarea") ? e.clase == Evento : m_filtro == QLatin1String("evento") && e.clase != Evento)
-        return false;
-    if (m_busca.isEmpty())
-        return true;
-    return coincide(e, m_busca);
+    return m_filtro == QLatin1String("tarea") ? e.clase != Evento : m_filtro != QLatin1String("evento") || e.clase == Evento;
 }
 
 static bool enElDia(const Elemento &a, const Elemento &b)
@@ -346,9 +342,11 @@ void VistaAgenda::rehacer()
             vivas += e;
     const auto porDia = [](const Elemento &a, const Elemento &b) { return a.dia != b.dia ? a.dia < b.dia : a.hora < b.hora; };
 
+    // Lo de cada día, de hoy en adelante o desde el elegido, si es de antes.
+    const QString desde = m_desde.isEmpty() ? m_hoy : qMin(m_desde, m_hoy);
     QList<Elemento> tarde;
     for (const Elemento &e : std::as_const(vivas))
-        if ((e.clase == Tarea || e.clase == Difusion) && !e.dia.isEmpty() && e.dia < m_hoy)
+        if ((e.clase == Tarea || e.clase == Difusion) && !e.dia.isEmpty() && e.dia < desde)
             tarde += e;
     std::stable_sort(tarde.begin(), tarde.end(), porDia);
     if (!tarde.isEmpty()) {
@@ -358,11 +356,12 @@ void VistaAgenda::rehacer()
         grupo(tr("Atrasadas"), QString::number(f.size()), m_hoy, f, QStringLiteral("atrasadas"));
     }
 
-    // Lo de cada día, de hoy en adelante. Un periodo que ya ha empezado se ve hoy, con lo que queda.
+    // Un periodo que ya ha empezado se ve hoy, con lo que queda; y también en el día elegido, si entra en él.
     QMap<QString, QList<Elemento>> dias;
     dias.insert(m_hoy, {});
-    if (m_busca.isEmpty())
-        dias.insert(agenda::mas(m_hoy, 1), {});
+    dias.insert(agenda::mas(m_hoy, 1), {});
+    if (!m_desde.isEmpty())
+        dias.insert(m_desde, {});
     QMap<QString, Elemento> periodos; // por su clave: el que empieza antes
     for (const Elemento &e : std::as_const(vivas)) {
         if (e.periodo()) {
@@ -370,18 +369,23 @@ void VistaAgenda::rehacer()
             if (const auto it = periodos.find(k); it == periodos.end() || e.dia < it->dia)
                 periodos.insert(k, e);
         } else if (e.clase == Evento) {
-            QString d = qMax(e.dia, m_hoy);
+            QString d = qMax(e.dia, desde);
             const QString fin = e.fin.isEmpty() ? e.dia : e.fin;
             for (int n = 0; d <= fin && n < 60; ++n, d = agenda::mas(d, 1))
                 dias[d] += e;
-        } else if (e.clase != Espera && !e.dia.isEmpty() && e.dia >= m_hoy) {
+        } else if (e.clase != Espera && !e.dia.isEmpty() && e.dia >= desde) {
             dias[e.dia] += e;
         }
     }
     QList<Elemento> enMarcha;
     for (const Elemento &e : std::as_const(periodos)) {
-        if (e.fin < m_hoy)
+        if (!m_desde.isEmpty() && m_desde != m_hoy && e.dia < m_desde && e.fin >= m_desde)
+            dias[m_desde].prepend(e);
+        if (e.fin < m_hoy) {
+            if (e.dia >= desde)
+                dias[e.dia].prepend(e);
             continue;
+        }
         if (e.dia <= m_hoy)
             enMarcha += e;
         else
@@ -411,8 +415,6 @@ void VistaAgenda::rehacer()
             f += filaDe(e, false);
         }
         if (l.isEmpty()) {
-            if (!m_busca.isEmpty() && f.isEmpty())
-                continue;
             Renglon n;
             n.tipo = QStringLiteral("nada");
             n.titulo = tr("Nada previsto.");
@@ -420,7 +422,7 @@ void VistaAgenda::rehacer()
         }
         const int n = entre(m_hoy, d), s = semanaDe(d);
         const QString largo = QString::fromUtf8(DiaLargo[s]), cuando = numeroYMes(d, m_hoy) + (m_doc.festivos.contains(d) ? tr(" · festivo") : QString());
-        grupo(n == 0 ? tr("Hoy") : n == 1 ? tr("Mañana") : largo, n < 2 ? largo.toLower() + u' ' + cuando : cuando, d, f, QStringLiteral("dia"));
+        grupo(n == 0 ? tr("Hoy") : n == 1 ? tr("Mañana") : n == -1 ? tr("Ayer") : largo, n > -2 && n < 2 ? largo.toLower() + u' ' + cuando : cuando, d, f, QStringLiteral("dia"));
     }
 
     const auto suelto = [&](const QString &titulo, const QString &tipo, auto cuales, bool conFecha) {
@@ -689,6 +691,10 @@ int VistaAgenda::filaDeDia(const QString &dia) const
         if (m_filas[i].tipo == QLatin1String("grupo") && m_filas[i].clase == QLatin1String("dia") && m_filas[i].dia >= dia)
             return i;
     return -1;
+}
+bool VistaAgenda::seVe(int ln) const
+{
+    return std::any_of(m_doc.elementos.cbegin(), m_doc.elementos.cend(), [ln](const Elemento &e) { return e.ln == ln && !e.hecha; });
 }
 int VistaAgenda::filaDe(int ln) const
 {

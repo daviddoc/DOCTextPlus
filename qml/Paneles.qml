@@ -32,7 +32,13 @@ Item {
 
     // En una ventana estrecha no caben las dos cosas a la vez.
     function modoDe(grupo: var): int { return !grupo ? 0 : grupo.modo === 1 && !ancha ? 0 : grupo.modo }
-    function ponerModo(grupo: var, modo: int) { if (grupo) grupo.modo = modo }
+    function ponerModo(grupo: var, modo: int) {
+        const v = vistaDe(grupo)
+        if (v)
+            v.enBlanco = false
+        if (grupo)
+            grupo.modo = modo
+    }
 
     function panelDe(grupo: var): var {
         for (let i = 0; i < celdas.count; ++i) {
@@ -72,7 +78,7 @@ Item {
             vista: { paneles.version; vistas.count; return paneles.vistaDe(grupo) }
             ancha: paneles.ancha
             varios: paneles.varios
-            modo: paneles.modoDe(grupo)
+            modo: vista && vista.enBlanco ? 0 : paneles.modoDe(grupo)
             onModoPedido: m => paneles.ponerModo(grupo, m)
             conIzquierda: sitio.x < 0.001 && sitio.y < 0.001
             conDerecha: sitio.x + sitio.width > 0.999 && sitio.y < 0.001
@@ -114,9 +120,13 @@ Item {
             busqueda: paneles.busqueda
             boveda: paneles.boveda
             editable: paneles.boveda.escribible && !documento.soloLectura && !documento.externa
-            modo: ayudas.prosa ? paneles.modoDe(vista.grupo || ultimo) : 0
+            // Una nota vacía se abre para escribir, aunque en este panel se esté leyendo.
+            property bool enBlanco: false
+            onVisibleChanged: mirarSiVacia()
+            function mirarSiVacia() { enBlanco = visible && paneles.modoDe(vista.grupo) === 2 && documento.texto().trim() === "" }
+            modo: ayudas.prosa && !tienePropia && !enBlanco ? paneles.modoDe(vista.grupo || ultimo) : 0
             property var ultimo: null // sin panel, como estaba
-            Component.onCompleted: ultimo = vista.grupo
+            Component.onCompleted: { ultimo = vista.grupo; mirarSiVacia() }
             onEnlaceLeido: (enlace, nueva) => paneles.enlaceLeido(enlace, nueva)
             onEditarPedido: linea => { paneles.ponerModo(vista.grupo, 0); Qt.callLater(() => { irALinea(linea); enfocar() }) }
             onMenuPedido: paneles.menuTexto()
