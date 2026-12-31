@@ -1137,6 +1137,27 @@ void Boveda::filtrarRapida(const QString &texto)
     m_rapida.poner(std::move(filas));
 }
 
+void Boveda::filtrarMazos(const QString &texto)
+{
+    m_rutasMazos.clear();
+    QList<std::pair<int, QString>> l;
+    const QString q = sinTildes(texto).simplified();
+    if (m_indice)
+        for (const QString &r : m_indice->otros)
+            if (r.endsWith(QLatin1String(".csv"), Qt::CaseInsensitive) || r.endsWith(QLatin1String(".tsv"), Qt::CaseInsensitive))
+                if (const int n = q.isEmpty() ? 0 : parecido(q, sinTildes(r)); n >= 0)
+                    l.append({-n, r});
+    std::sort(l.begin(), l.end(), [](const auto &a, const auto &b) { return a.first != b.first ? a.first < b.first : a.second.compare(b.second, Qt::CaseInsensitive) < 0; });
+    QList<Fila> filas;
+    for (const auto &[n, r] : std::as_const(l)) {
+        filas.append({r.section(QLatin1Char('/'), -1).section(QLatin1Char('.'), 0, -2), carpetaDe(r), QStringLiteral("nota"), -1, int(m_rutasMazos.size())});
+        m_rutasMazos += r;
+    }
+    if (filas.isEmpty())
+        filas.append({tr("No hay ningún .csv en la bóveda que se parezca"), QString(), QStringLiteral("aviso")});
+    m_mazos.poner(std::move(filas));
+}
+
 void Boveda::filtrarMover(const QString &texto, const QString &ruta)
 {
     m_destinosMover.clear();

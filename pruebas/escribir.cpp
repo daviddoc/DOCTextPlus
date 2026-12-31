@@ -16,6 +16,8 @@
 #include "tema.h"
 #include "vistaagenda.h"
 #include "vistaprocesos.h"
+#include "vistatarjetas.h"
+#include "progreso.h"
 #include "preferencias.h"
 
 #include <functional>
@@ -70,6 +72,7 @@ struct Vistas {
     int n = 0;
 
     Preferencias prefs;
+    Progreso progreso;
     explicit Vistas(Tema *tema)
     {
         motor.addImageProvider("icono", new Iconos);
@@ -112,15 +115,18 @@ Item {
         VER(QTest::qWaitFor([&] { return boveda.estado() == "lista"; }, 5000));
         boveda.permitirEscribir(true);
     }
-    void nota(const QString &s)
+    void nota(const QString &s, const char *tipo = ".md")
     {
-        const QString r = QStringLiteral("n%1.md").arg(++n);
+        const QString r = QStringLiteral("n%1%2").arg(++n).arg(QLatin1String(tipo));
         QFile f(carpeta->filePath(r));
         if (f.open(QIODevice::WriteOnly))
             f.write(s.toUtf8());
         f.close();
         boveda.refrescar();
-        (void)QTest::qWaitFor([&] { sesion.abrir(r, true); return sesion.actual()->ruta() == r; }, 5000);
+        if (r.endsWith(QLatin1String(".md")))
+            (void)QTest::qWaitFor([&] { sesion.abrir(r, true); return sesion.actual()->ruta() == r; }, 5000);
+        else
+            boveda.abrirExterna(carpeta->filePath(r));
         QTest::qWait(1);
         ed()->forceActiveFocus();
     }
@@ -1121,6 +1127,112 @@ static void enLosProcesos(Vistas &s, bool dedo)
     QTest::qWait(30);
 }
 
+// Un mazo: estudiar, el test y editarlo, con el teclado o con el dedo, y a la par con el texto.
+static void enLasTarjetas(Vistas &s, bool dedo)
+{
+    const QString T = QString::fromUtf8("Pregunta,Opciones,Respuesta,Explicación,Pista\n"
+        "¿Órgano que bombea?,\"1. Hígado\n2. Corazón\n3. Pulmón\",Corazón,Late siempre,En el pecho\n"
+        "¿Lados del hexágono?,\"1. Cinco\n2. Seis\",Seis,,\n"
+        "¿Año de Colón?,,1492,,Acaba en 2\n");
+    s.raiz->setSize(QSizeF(700, 600));
+    ventana->resize(700, 600);
+    s.nota(T, ".csv");
+    QTest::qWait(60);
+    QQuickItem *p = s.una()->property("tarjetasVista").value<QQuickItem *>();
+    VER(p && s.una()->property("enTarjetas").toBool() && s.texto() == T);
+    if (!p)
+        return;
+    auto *m = p->property("modelo").value<VistaTarjetas *>();
+    m->reiniciar(); // lo de una vez anterior
+    m->ponerAjuste("aleatorio", false);
+    const auto de = [&](const char *c) { return p->property("s").toMap().value(QLatin1String(c)); };
+    const auto toca = [&](QQuickItem *i) { VER(i && i->isVisible()); if (i) QTest::mouseClick(ventana, Qt::LeftButton, {}, i->mapToScene(QPointF(i->width() / 2, i->height() / 2)).toPoint()); QTest::qWait(20); };
+    std::function<QQuickItem *(QQuickItem *, const std::function<bool(QQuickItem *)> &)> hallar = [&](QQuickItem *i, const std::function<bool(QQuickItem *)> &vale) -> QQuickItem * {
+        if (!i->isVisible())
+            return nullptr;
+        if (vale(i))
+            return i;
+        for (QQuickItem *h : i->childItems())
+            if (QQuickItem *x = hallar(h, vale))
+                return x;
+        return nullptr;
+    };
+    const auto boton = [&](const QString &texto) { return hallar(p, [&](QQuickItem *i) { return i->metaObject()->indexOfSignal("clicked()") >= 0 && i->property("text").toString().startsWith(texto); }); };
+    const auto claves = [&] { QStringList l; for (const QVariant &v : p->property("s").toMap().value("cola").toList()) l += v.toString(); return l; };
+    QMetaObject::invokeMethod(p, "enfocar");
+    // Estudiar.
+    dedo ? toca(boton("Estudiar")) : s.t(Qt::Key_Return);
+    VER(de("modo") == "estudiar" && claves().size() == 3);
+    const QStringList todas = claves();
+    if (dedo) {
+        toca(boton("Ver la respuesta"));
+        VER(de("vista").toBool());
+        toca(boton("Bien"));
+    } else {
+        s.t(Qt::Key_3); // sin ver la respuesta no califica
+        VER(de("hechas") == 0);
+        s.t(Qt::Key_H);
+        VER(de("pista").toBool() && !de("vista").toBool());
+        s.t(Qt::Key_Space);
+        VER(de("vista").toBool());
+        s.t(Qt::Key_1);
+        VER(claves() == QStringList({todas[1], todas[2], todas[0]}));
+        s.t(Qt::Key_Z);
+        VER(claves() == todas && de("vista").toBool() && m->resumen().value("nuevas") == 3);
+        s.t(Qt::Key_3);
+    }
+    VER(claves() == todas.mid(1) && de("hechas") == 1 && m->resumen().value("nuevas") == 2);
+    VER(s.texto() == T); // estudiar no toca el archivo
+    dedo ? toca(boton("Inicio")) : s.t(Qt::Key_Escape);
+    VER(de("modo") == "inicio");
+    // El test, sin barajar: una bien, otra mal y la escrita sin tildes ni mayúsculas.
+    m->ponerAjuste("testBarajarP", false);
+    m->ponerAjuste("testBarajarO", false);
+    dedo ? toca(boton("Test")) : s.t(Qt::Key_T);
+    dedo ? toca(boton("Empezar")) : s.t(Qt::Key_Return);
+    VER(de("fase") == "pregunta");
+    const auto opcion = [&](int n) { return hallar(p, [&](QQuickItem *i) { return i->objectName() == "opcion" + QString::number(n); }); };
+    dedo ? toca(opcion(1)) : s.t(Qt::Key_2);
+    VER(de("aciertos") == 1 && de("resp").toMap().value("bien").toBool());
+    dedo ? toca(boton("Siguiente")) : s.t(Qt::Key_Space);
+    dedo ? toca(opcion(0)) : s.t(Qt::Key_A);
+    VER(de("aciertos") == 1 && de("falladas").toList().size() == 1);
+    dedo ? toca(boton("Siguiente")) : s.t(Qt::Key_Return);
+    QTest::qWait(20);
+    s.e("1492");
+    dedo ? toca(boton("Comprobar")) : s.t(Qt::Key_Return);
+    VER(de("aciertos") == 2);
+    dedo ? toca(boton("Ver")) : s.t(Qt::Key_Return);
+    VER(de("fase") == "fin" && m->resumen().value("test").toMap().value("aciertos") == 2);
+    dedo ? toca(boton("Repetir")) : s.t(Qt::Key_Return);
+    VER(de("fase") == "pregunta" && de("preguntas").toList().size() == 1);
+    dedo ? toca(boton("Inicio")) : s.t(Qt::Key_Escape);
+    // Editar: solo cambia ese trozo del archivo, y lo aprendido sigue con ella.
+    dedo ? toca(boton("Editar")) : s.t(Qt::Key_E);
+    QTest::qWait(30);
+    VER(de("modo") == "editar" && de("clave").toString().isEmpty());
+    if (!dedo) {
+        s.e("bombea");
+        s.t(Qt::Key_Return);
+        QTest::qWait(30);
+        VER(de("clave") == todas[0]);
+        s.t(Qt::Key_End);
+        s.e(" Di");
+        s.t(Qt::Key_Escape);
+        VER(s.texto() == QString(T).replace("bombea?", "bombea? Di"));
+        VER(m->resumen().value("nuevas") == 2 && de("clave").toString().isEmpty());
+        s.t(Qt::Key_Escape); // limpia lo buscado
+        s.t(Qt::Key_Escape);
+        VER(de("modo") == "inicio");
+        VER(m->cuantas() == 3);
+    } else {
+        toca(boton("Nueva"));
+        VER(m->cuantas() == 4 && !de("clave").toString().isEmpty());
+        QMetaObject::invokeMethod(p, "borrar"); // el botón queda más abajo
+        VER(m->cuantas() == 3 && s.texto() == T);
+    }
+}
+
 int main(int argc, char *argv[])
 {
     vigilar();
@@ -1142,6 +1254,7 @@ int main(int argc, char *argv[])
     qmlRegisterType<Numeros>("DOCText", 1, 0, "Numeros");
     qmlRegisterType<VistaAgenda>("DOCText", 1, 0, "VistaAgenda");
     qmlRegisterType<VistaProcesos>("DOCText", 1, 0, "VistaProcesos");
+    qmlRegisterType<VistaTarjetas>("DOCText", 1, 0, "VistaTarjetas");
     qmlRegisterType<FilaDeCasillas>("DOCText", 1, 0, "FilaDeCasillas");
     qmlRegisterType<DiasDelMes>("DOCText", 1, 0, "DiasDelMes");
     QSettings("DOCTextPlus", "DOCTextPlus").remove("letra"); // de una vez anterior que se cortara
@@ -1158,6 +1271,7 @@ int main(int argc, char *argv[])
         conElDedo(s);
         enLaAgenda(s, true);
         enLosProcesos(s, true);
+        enLasTarjetas(s, true);
         std::printf("Con el dedo, Qt %s: %d comprobaciones, %d fallos\n", qVersion(), hechas, fallos);
         s.raiz->setParentItem(nullptr);
         return fallos ? 1 : 0;
@@ -2417,6 +2531,7 @@ int main(int argc, char *argv[])
         Viaje::aplicar(antes);
     }
     enLaAgenda(s, false);
+    enLasTarjetas(s, false);
     enLosProcesos(s, false);
     std::printf("Qt %s: %d comprobaciones, %d fallos\n", qVersion(), hechas, fallos);
     s.raiz->setParentItem(nullptr);

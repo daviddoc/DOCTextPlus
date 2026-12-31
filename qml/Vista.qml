@@ -27,13 +27,13 @@ Item {
     // La agenda se ve como agenda mientras no se pida el texto.
     readonly property alias agenda: agenda
     // Se ven como las demás notas: 0 el texto, 1 los dos a la par, 2 solo ella (o los procesos).
-    readonly property bool tienePropia: agenda.es || procesos.es
-    readonly property string clavePropia: agenda.es ? "agenda-modo" : "procesos-modo"
+    readonly property bool tienePropia: agenda.es || procesos.es || tarjetas.es
+    readonly property string clavePropia: agenda.es ? "agenda-modo" : procesos.es ? "procesos-modo" : "tarjetas-modo"
     property int pedido: 2
     property bool cabe: true // las dos cosas
     readonly property int modoPropio: !tienePropia ? 0 : pedido === 1 && !cabe ? 2 : pedido
     readonly property bool juntas: tienePropia && modoPropio === 1
-    onTienePropiaChanged: if (tienePropia) pedido = Math.max(0, Math.min(2, prefs.valor(clavePropia, prefs.valor(agenda.es ? "agenda-texto" : "procesos-texto", false) ? 0 : 2))) // como la última vez
+    onTienePropiaChanged: if (tienePropia) pedido = Math.max(0, Math.min(2, prefs.valor(clavePropia, (agenda.es || procesos.es) && prefs.valor(agenda.es ? "agenda-texto" : "procesos-texto", false) ? 0 : 2))) // como la última vez
     function ponerPropio(m: int) { enElTexto = m === 0 || (m === 1 && pedido === 0); pedido = m; // del texto a los dos, se sigue en el texto
         prefs.poner(clavePropia, m) }
     function mostrarTexto() { if (enPropia) pedido = 0; enElTexto = true }
@@ -46,6 +46,15 @@ Item {
     readonly property alias procesos: procesos // y los procesos, igual
     readonly property bool enProcesos: procesos.es && !agenda.es && modoPropio > 0
     readonly property var procesosVista: cargaProcesos.item
+    readonly property alias tarjetas: tarjetas // y las tarjetas de un .csv
+    readonly property bool enTarjetas: tarjetas.es && !agenda.es && !procesos.es && modoPropio > 0
+    readonly property var tarjetasVista: cargaTarjetas.item
+    property var sesionTarjetas: ({ modo: "inicio" }) // por dónde iban
+    onDocumentoChanged: { // otra nota en la misma pestaña
+        sesionTarjetas = { modo: "inicio" }
+        if (tarjetasVista)
+            tarjetasVista.retomar(sesionTarjetas)
+    }
     readonly property bool enPropia: tienePropia && modoPropio === 2 // no se ve el texto
     // Una fila de los procesos partida en varios renglones no se entiende.
     readonly property bool partir: ajustar && !(juntas && enProcesos)
@@ -167,6 +176,8 @@ Item {
             agendaVista.enfocar()
         else if (enProcesos && procesosVista && !(juntas && enElTexto))
             procesosVista.enfocar()
+        else if (enTarjetas && tarjetasVista && !(juntas && enElTexto))
+            tarjetasVista.enfocar()
         else if (puesto === 2 && lectura)
             lectura.enfocar()
         else
@@ -286,6 +297,10 @@ Item {
             sitioTexto = procesos.sitio(c.hoja, c.fila, c.col)
             if (c.fila >= 0)
                 procesosVista.seguir(c)
+        } else if (enTarjetas && tarjetasVista) {
+            const cual = tarjetas.claveDe(editor.cursorPosition) // al leer el texto puede dejar de ser un mazo
+            if (enTarjetas && tarjetasVista)
+                tarjetasVista.seguir(cual)
         }
     }
     function seguirPropia() {
@@ -299,6 +314,10 @@ Item {
             sitioTexto = procesos.sitio(procesos.hoja, procesosVista.fila, procesosVista.col)
             if (z.desde >= 0)
                 verZona(z.desde, procesosVista.col >= 0 ? z.largo : 0, false)
+        } else if (enTarjetas && tarjetasVista && tarjetasVista.clave !== "" && (tarjetasVista.modo === "editar" || tarjetasVista.modo === "estudiar" && tarjetasVista.s.vista)) { // antes de responder, no: se vería la respuesta
+            const z = tarjetas.zonaDe(tarjetasVista.clave)
+            if (z.desde >= 0)
+                verZona(z.desde, z.largo, false)
         }
     }
     // Enseña ese trozo del texto y lo marca, sin mover el cursor. Sin largo, la línea entera.
@@ -345,6 +364,11 @@ Item {
         enabled: raiz.juntas
         function onFilaChanged() { siguePropia.restart() }
         function onColChanged() { siguePropia.restart() }
+    }
+    Connections {
+        target: raiz.tarjetasVista
+        enabled: raiz.juntas
+        function onSChanged() { siguePropia.restart() }
     }
     // Lo que se lleva el texto; lo demás, para la lectura, la agenda o los procesos.
     property real reparto: prefs ? prefs.valor("reparto", 0.5) : 0.5
@@ -409,6 +433,30 @@ Item {
             onEnfocada: { raiz.enElTexto = false; raiz.enfocada() }
             onBuscarPedido: texto => raiz.buscarPedido(texto)
             onTextoPedido: linea => { raiz.mostrarTexto(); Qt.callLater(() => { raiz.irALinea(linea); raiz.enfocar() }) }
+            onAviso: (texto, conDeshacer, grave) => raiz.aviso(texto, conDeshacer, grave)
+        }
+    }
+
+    VistaTarjetas {
+        id: tarjetas
+        editor: raiz.texto
+        documento: raiz.documento
+        activa: raiz.visible && raiz.modoPropio > 0
+    }
+    Loader {
+        id: cargaTarjetas
+        x: raiz.juntas ? raiz.corte + 1 : 0
+        y: raiz.arriba
+        width: raiz.width - x
+        height: raiz.height - y
+        active: raiz.enTarjetas && raiz.visible
+        sourceComponent: Tarjetas {
+            onSesion: que => raiz.sesionTarjetas = que
+            Component.onCompleted: retomar(raiz.sesionTarjetas)
+            modelo: tarjetas
+            titulo: raiz.documento.nombre.replace(/\.[^.]*$/, "")
+            acompana: raiz.juntas
+            onEnfocada: { raiz.enElTexto = false; raiz.enfocada() }
             onAviso: (texto, conDeshacer, grave) => raiz.aviso(texto, conDeshacer, grave)
         }
     }

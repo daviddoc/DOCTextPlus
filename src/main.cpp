@@ -1,6 +1,8 @@
 #include "ayudas.h"
 #include "contador.h"
+#include "progreso.h"
 #include "viaje.h"
+#include "vistatarjetas.h"
 #include "boveda.h"
 #include "descanso.h"
 #include "emojis.h"
@@ -78,11 +80,17 @@ int main(int argc, char *argv[])
     Teclas teclas;
     Preferencias prefs;
     Viaje viaje;
+    Progreso progreso; // de las tarjetas
     for (const auto s : {&Tema::cambio, &Tema::cambioLetra, &Tema::cambioCursor, &Tema::cambioAncho})
         QObject::connect(&tema, s, &viaje, &Viaje::tocar);
     QObject::connect(&teclas, &Teclas::cambio, &viaje, &Viaje::tocar);
     QObject::connect(&prefs, &Preferencias::cambiado, &viaje, &Viaje::tocar);
-    const auto deBoveda = [&] { viaje.ponerBoveda(boveda.esEjemplo() ? QString() : boveda.ruta(), boveda.escribible()); };
+    const auto deBoveda = [&] {
+        const QString raiz = boveda.esEjemplo() ? QString() : boveda.ruta();
+        viaje.ponerBoveda(raiz, boveda.escribible());
+        progreso.ponerBoveda(raiz, boveda.escribible());
+    };
+    QObject::connect(&boveda, &Boveda::mudada, &progreso, [&](const QString &desde, const QString &hasta) { progreso.mudar(desde, hasta); });
     QObject::connect(&boveda, &Boveda::abierta, &viaje, deBoveda);
     QObject::connect(&boveda, &Boveda::cambioEstado, &viaje, deBoveda);
     QObject::connect(&viaje, &Viaje::traidos, &tema, &Tema::releer);
@@ -95,6 +103,7 @@ int main(int argc, char *argv[])
     qmlRegisterType<Numeros>("DOCText", 1, 0, "Numeros");
     qmlRegisterType<VistaAgenda>("DOCText", 1, 0, "VistaAgenda");
     qmlRegisterType<VistaProcesos>("DOCText", 1, 0, "VistaProcesos");
+    qmlRegisterType<VistaTarjetas>("DOCText", 1, 0, "VistaTarjetas");
     qmlRegisterType<FilaDeCasillas>("DOCText", 1, 0, "FilaDeCasillas");
     qmlRegisterType<DiasDelMes>("DOCText", 1, 0, "DiasDelMes");
     QQmlApplicationEngine motor;
@@ -102,6 +111,7 @@ int main(int argc, char *argv[])
     motor.rootContext()->setContextProperty(QStringLiteral("tema"), &tema);
     motor.rootContext()->setContextProperty(QStringLiteral("prefs"), &prefs);
     motor.rootContext()->setContextProperty(QStringLiteral("viaje"), &viaje);
+    motor.rootContext()->setContextProperty(QStringLiteral("progreso"), &progreso);
     motor.rootContext()->setContextProperty(QStringLiteral("exportador"), &exportador);
     motor.setInitialProperties({{QStringLiteral("boveda"), QVariant::fromValue(&boveda)},
                                 {QStringLiteral("sesion"), QVariant::fromValue(&sesion)},
@@ -136,6 +146,7 @@ int main(int argc, char *argv[])
             app.inputMethod()->commit(); // la palabra a medias
             sesion.alSalir();
             viaje.ya();
+            progreso.ya();
         }
     });
 #endif

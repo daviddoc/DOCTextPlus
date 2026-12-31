@@ -11,7 +11,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 3. **Escribir** (hecha): tablas, listas, títulos, llamadas, plegado, snippets, personas, etiquetas (también renombrarlas en todas las notas) y autocompletado.
 4. **Agenda y Procesos** (en marcha): la agenda y los procesos están hechos, con el buscador único.
 5. **Android** (primera versión hecha): archivos sueltos de otras apps y bóveda en una carpeta del dispositivo. También la barra de botones sobre el teclado.
-6. **El resto** (exportar, hecho): ver PDF, audio, tarjetas, temas y actualizaciones.
+6. **El resto** (exportar y tarjetas, hechos): ver PDF, audio, temas y actualizaciones.
 
 ## Cómo cuida las notas
 
@@ -83,6 +83,14 @@ Aquí la búsqueda es exacta: ni letras salteadas ni tildes de más.
 - Se ven las imágenes (`![[foto.png|300]]`), las notas incrustadas (`![[nota#Apartado]]`), las propiedades y el código con colores. Las imágenes de internet no se bajan: queda su enlace.
 - Con el teclado: flechas, espacio, RePág, AvPág, Inicio y Fin. Botón derecho (o pulsación larga): copiar, o editar por ahí.
 - De momento, el texto se selecciona trozo a trozo; fórmulas, Mermaid y PDF llegarán más adelante.
+
+## Tarjetas
+
+- Un `.csv` de preguntas (el de **NotebookLM**, el de **Anki** o uno propio con *Pregunta* y *Respuesta*) se abre como un mazo. Ctrl+K → **Tarjetas: abrir un mazo**. Con Ctrl+E, el texto, los dos a la par o las tarjetas.
+- **Estudiar**: Espacio enseña la respuesta y 1–4 la califica (Otra vez, Difícil, Bien, Fácil); H, la pista; Z vuelve atrás; E la edita. Cuándo vuelve cada una se calcula como en DOCText.
+- **Test**: con opciones o escribiendo la respuesta (sin contar tildes ni mayúsculas), nota final y repetir las falladas.
+- **Editar**: en fichas; en el archivo solo cambia el trozo de esa tarjeta.
+- Lo aprendido va aparte, en `.doctext/tarjetas-plus.json`. El de DOCText se lee la primera vez y no se toca.
 
 ## Exportar
 

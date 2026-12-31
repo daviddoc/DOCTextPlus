@@ -43,6 +43,7 @@ class Boveda : public QObject
     Q_PROPERTY(QVariantList cuentas READ cuentas NOTIFY cambioCuentas) // las cuentas atrás de la agenda (ver vistaagenda.h)
     Q_PROPERTY(Lista *rapida READ rapida CONSTANT)
     Q_PROPERTY(Lista *carpetasMover READ carpetasMover CONSTANT)
+    Q_PROPERTY(Lista *mazos READ mazos CONSTANT) // los .csv de la bóveda
     Q_PROPERTY(Lista *resultados READ resultados CONSTANT)
     Q_PROPERTY(Lista *ficha READ ficha CONSTANT) // el panel derecho
     Q_PROPERTY(Lista *afectadas READ afectadas CONSTANT)
@@ -78,6 +79,9 @@ public:
     Arbol *arbol() { return &m_arbol; }
     Lista *rapida() { return &m_rapida; }
     Lista *carpetasMover() { return &m_carpetasMover; }
+    Lista *mazos() { return &m_mazos; }
+    Q_INVOKABLE void filtrarMazos(const QString &texto);
+    Q_INVOKABLE QString mazoEn(int cual) const { return m_rutasMazos.value(cual); }
     Lista *resultados() { return &m_resultados; }
     Lista *ficha() { return &m_ficha; }
     Lista *afectadas() { return &m_afectadas; }
@@ -313,7 +317,8 @@ private:
     QElapsedTimer m_podado;
     bool m_trayendo = false;
     Lista m_rapida, m_resultados, m_ficha, m_afectadas, m_borradas, m_destinos, m_comparacion, m_carpetasMover;
-    QStringList m_destinosMover;
+    QStringList m_destinosMover, m_rutasMazos;
+    Lista m_mazos;
     Arbol m_arbol;
     Datos m_datos;
     QStringList m_carpetasRapida;

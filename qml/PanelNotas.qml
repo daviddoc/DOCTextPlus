@@ -16,12 +16,13 @@ Item {
     property bool derechaVista: false
     property bool menuAbierto: false
     property int modo: 0 // 0 editar, 1 las dos cosas, 2 leer
-    readonly property bool sePuedeLeer: vista !== null && vista.ayudas.prosa
+    readonly property bool sePuedeLeer: vista !== null && (vista.ayudas.prosa || vista.tienePropia)
     readonly property bool esAgenda: vista !== null && vista.agenda.es
     readonly property bool esProcesos: vista !== null && vista.procesos.es && !esAgenda
-    readonly property bool propia: esAgenda || esProcesos
-    readonly property string suya: esAgenda ? "agenda" : esProcesos ? "procesos" : ""
-    readonly property var letreros: suya === "" ? ["Editar", "Editar y leer", "Leer"] : ["El texto", "El texto y " + (esAgenda ? "la agenda" : "los procesos"), esAgenda ? "La agenda" : "Los procesos"]
+    readonly property bool esTarjetas: vista !== null && vista.tarjetas.es && !esAgenda && !esProcesos
+    readonly property bool propia: esAgenda || esProcesos || esTarjetas
+    readonly property string suya: esAgenda ? "agenda" : esProcesos ? "procesos" : esTarjetas ? "tarjetas" : ""
+    readonly property var letreros: suya === "" ? ["Editar", "Editar y leer", "Leer"] : ["El texto", "El texto y " + (esAgenda ? "la agenda" : esProcesos ? "los procesos" : "las tarjetas"), esAgenda ? "La agenda" : esProcesos ? "Los procesos" : "Las tarjetas"]
     function verModo(m: int) { enfocar(); modoPedido(m); if (suya !== "" && ancha && !tema.tactil) Qt.callLater(vista.enfocar) }
     signal modoPedido(int modo)
     readonly property alias barra: pestanas
