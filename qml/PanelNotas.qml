@@ -22,7 +22,7 @@ Item {
     readonly property bool propia: esAgenda || esProcesos
     readonly property string suya: esAgenda ? "agenda" : esProcesos ? "procesos" : ""
     readonly property var letreros: suya === "" ? ["Editar", "Editar y leer", "Leer"] : ["El texto", "El texto y " + (esAgenda ? "la agenda" : "los procesos"), esAgenda ? "La agenda" : "Los procesos"]
-    function verModo(m: int) { enfocar(); modoPedido(m); if (suya !== "" && ancha) Qt.callLater(vista.enfocar) }
+    function verModo(m: int) { enfocar(); modoPedido(m); if (suya !== "" && ancha && !tema.tactil) Qt.callLater(vista.enfocar) }
     signal modoPedido(int modo)
     readonly property alias barra: pestanas
     readonly property real arriba: barraEntera.height + ubicacion.height // donde empieza el texto
@@ -101,7 +101,18 @@ Item {
                 soloIcono: true
                 onClicked: panel.verModo(panel.modo === 2 ? 0 : 2)
             }
-            Boton { id: botonMenu; text: "Menú de la nota"; icono: "view-more-horizontal"; soloIcono: true; mudo: panel.menuAbierto; onClicked: { panel.enfocar(); panel.menuPedido(botonMenu) } }
+            Boton { id: botonMenu; text: "Menú de la nota"; icono: "view-more-horizontal"; soloIcono: true; mudo: panel.menuAbierto; onClicked: { panel.enfocar(); panel.menuPedido(botonMenu) }
+                Rectangle { // en el móvil, con el teclado abierto no se ve si está guardada
+                    readonly property var nota: panel.vista ? panel.vista.documento : null
+                    objectName: "puntoGuardar"
+                    visible: tema.tactil && nota !== null && nota.sinGuardar
+                    anchors { right: parent.right; top: parent.top; margins: 7 }
+                    width: 10; height: 10; radius: 5
+                    color: nota && (nota.error !== "" || nota.conflicto || nota.borradaFuera) ? tema.negativo : tema.neutro
+                    border.width: 1
+                    border.color: tema.ventana
+                }
+            }
             Boton { text: "Panel derecho"; icono: "sidebar-expand-right"; soloIcono: true; visible: panel.conDerecha; activo: panel.derechaVista; onClicked: panel.alternarDerecha() }
         }
     }

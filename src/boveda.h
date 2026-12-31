@@ -144,6 +144,7 @@ public:
     Q_INVOKABLE void refrescar();
 
     // Puntos de parecido entre lo escrito y un texto; -1 si no se parecen (para la paleta de comandos).
+    Q_INVOKABLE static QString fechaDeHoy(const QString &formato) { return datos::fechaEscrita(QDate::currentDate(), formato); }
     Q_INVOKABLE int puntos(const QString &consulta, const QString &texto) const;
 
     // Operaciones. Las rutas de notas llevan extensión; las de carpetas, no. Devuelven el error, o vacío si ha ido bien.

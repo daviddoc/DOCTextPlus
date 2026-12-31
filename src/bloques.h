@@ -36,6 +36,8 @@ struct Bloque {
     int arriba = 0;    // separación con el de antes
     QList<Capa> capas;
     QString marca;     // «•», «1.»
+    QString cuenta;    // de un bloque contador: «120/280»
+    int apuro = 0;     // y cómo va (ver contador::nivel)
     int casilla = -1;  // 0 sin marcar, 1 marcada
     bool deOtra = false; // viene de una nota incrustada: no se puede marcar
     int pliegue = -1;  // de una llamada que se pliega: cuál

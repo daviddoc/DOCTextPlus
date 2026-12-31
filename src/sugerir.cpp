@@ -136,7 +136,7 @@ Sugerencias conArroba(const Contexto &c, const QString &q, const QString &antes,
         bool justa = consulta.isEmpty(); // se ha escrito una fecha entera
         for (const auto &[nombre, f] : fechasPara(q, c.hoy)) {
             justa = justa || sinTildes(nombre) == consulta || !consulta[0].isLetter();
-            fechas += {nombre, QString::fromUtf8(dias[f.dayOfWeek() - 1]) + QLatin1Char(' ') + f.toString(Qt::ISODate), QStringLiteral("fecha"), f.toString(Qt::ISODate), {}, 0, false};
+            fechas += {nombre, QString::fromUtf8(dias[f.dayOfWeek() - 1]) + QLatin1Char(' ') + datos::fechaEscrita(f, c.fecha), QStringLiteral("fecha"), datos::fechaEscrita(f, c.fecha), {}, 0, false};
         }
         QList<Puntuada<Sugerencia>> gente;
         bool suya = false; // el nombre de alguien empieza así
@@ -186,7 +186,7 @@ constexpr Bloque BLOQUES[] = {
     {"titulo1", "Encabezado 1", "#", "titulo h1", 0}, {"titulo2", "Encabezado 2", "##", "titulo h2", 0}, {"titulo3", "Encabezado 3", "###", "titulo h3", 0},
     {"tarea", "Tarea", "- [ ]", "casilla pendiente todo checkbox", 1}, {"vinetas", "Lista con viñetas", "-", "vinetas bullet", 0}, {"numerada", "Lista numerada", "1.", "numeros ordenada", 0},
     {"cita", "Cita", ">", "quote bloque", 0}, {"llamada", "Llamada…", "[!aviso]", "callout nota aviso info", 0}, {"llamada-plegada", "Llamada plegada…", "[!aviso]-", "callout nota aviso cerrada", 0}, {"tabla", "Tabla", "| a | b |", "columnas filas", 0}, {"adjuntar", "Adjuntar un archivo…", "imagen, PDF…", "imagen foto audio video pdf adjunto insertar", 0},
-    {"bloque", "Bloque de código", "```", "code programacion", 0}, {"separador", "Separador", "---", "linea horizontal regla", 0},
+    {"contador", "Contador de caracteres", "```contador:280", "twitter x post tuit maximo limite contar", 0}, {"bloque", "Bloque de código", "```", "code programacion", 0}, {"separador", "Separador", "---", "linea horizontal regla", 0},
     {"fecha", "Fecha de hoy", "", "hoy dia", 2}, {"arroba", "Otra fecha o persona…", "@", "mañana lunes calendario contacto", 2}, {"hora", "Hora actual", "", "reloj", 2},
     {"wikilink", "Enlace a una nota", "[[ ]]", "wikilink nota link", 2}, {"etiqueta", "Etiqueta", "#", "tag", 2}};
 
@@ -226,7 +226,7 @@ Sugerencias conBarra(const Contexto &c, const QString &q, const QString &antes, 
             continue;
         Sugerencia s{nombre, QString::fromUtf8(b.detalle), QStringLiteral("bloque"), {}, accion, 0, false};
         if (accion == QLatin1String("fecha") || accion == QLatin1String("hora")) {
-            s.detalle = s.texto = accion == QLatin1String("hora") ? c.hora : c.hoy.toString(Qt::ISODate);
+            s.detalle = s.texto = accion == QLatin1String("hora") ? c.hora : datos::fechaEscrita(c.hoy, c.fecha);
             s.accion.clear();
         }
         todas.append({n, s});
@@ -239,7 +239,7 @@ Sugerencias conBarra(const Contexto &c, const QString &q, const QString &antes, 
         for (const QString &l : x.texto.split(QLatin1Char('\n')))
             if (linea = l.trimmed(); !linea.isEmpty())
                 break;
-        Sugerencia s{x.nombre, linea.size() > 40 ? linea.left(40) + QStringLiteral("…") : linea, QStringLiteral("snippet"), datos::expandir(x.texto, c.hoy), {}, 0, false};
+        Sugerencia s{x.nombre, linea.size() > 40 ? linea.left(40) + QStringLiteral("…") : linea, QStringLiteral("snippet"), datos::expandir(x.texto, c.hoy, c.fecha), {}, 0, false};
         if (const auto i = s.texto.indexOf(QLatin1String("{{cursor}}")); i >= 0) {
             s.texto.remove(i, 10);
             s.atras = int(s.texto.size() - i);

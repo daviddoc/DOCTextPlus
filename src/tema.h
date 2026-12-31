@@ -15,8 +15,14 @@ class Tema : public QObject
     COLOR(seleccion) COLOR(sobreAcento) COLOR(fondoNegativo) COLOR(fondoPositivo) COLOR(lineaActiva) COLOR(hallado)
 #undef COLOR
     Q_PROPERTY(bool tactil READ tactil CONSTANT) // botones y filas más grandes
-    Q_PROPERTY(QString letraEditor READ letraEditor CONSTANT)
-    Q_PROPERTY(int letra READ letra WRITE ponerLetra NOTIFY cambioLetra) // tamaño del texto de las notas, en píxeles
+    Q_PROPERTY(QString letraEditor READ letraEditor WRITE ponerFuente NOTIFY cambioLetra)
+    Q_PROPERTY(QString fuenteNormal READ fuenteNormal CONSTANT)
+    Q_PROPERTY(int cursorForma READ cursorForma WRITE ponerCursorForma NOTIFY cambioCursor) // 0 barra, 1 bloque, 2 subrayado
+    Q_PROPERTY(QString cursorColor READ cursorColor WRITE ponerCursorColor NOTIFY cambioCursor) // «#rrggbb»; vacío, el del texto
+    Q_PROPERTY(bool cursorParpadeo READ cursorParpadeo WRITE ponerCursorParpadeo NOTIFY cambioCursor)
+    Q_PROPERTY(int anchoTexto READ anchoTexto WRITE ponerAnchoTexto NOTIFY cambioAncho) // 0 todo, 1 con un máximo, 2 con un máximo y centrado
+    Q_PROPERTY(int letra READ letra NOTIFY cambioLetra) // tamaño del texto de las notas, en píxeles
+    Q_PROPERTY(int letraPuesta READ letraPuesta WRITE ponerLetra NOTIFY cambioLetra) // el elegido: no depende del tamaño de la interfaz
     Q_PROPERTY(int letraNormal READ letraNormal CONSTANT)
 
 public:
@@ -35,9 +41,24 @@ public:
 #endif
     }
     static int letraNormal() { return tactil() ? 17 : 15; }
-    int letra() const { return m_letra; }
+    int letra() const { return qRound(m_letra / m_escala); }
+    int letraPuesta() const { return m_letra; }
     void ponerLetra(int n); // entre 10 y 32
-    QString letraEditor() const { return QStringLiteral("DejaVu Sans Mono"); }
+    static QString fuenteNormal() { return QStringLiteral("DejaVu Sans Mono"); }
+    QString letraEditor() const { return m_fuente; }
+    void ponerFuente(const QString &f);
+    Q_INVOKABLE QStringList fuentes() const;             // las del equipo: primero las de ancho fijo
+    Q_INVOKABLE bool anchoFijo(const QString &f) const; // con las demás, las tablas no se ven alineadas
+    int cursorForma() const { return m_cursorForma; }
+    void ponerCursorForma(int f);
+    QString cursorColor() const { return m_cursorColor; }
+    void ponerCursorColor(const QString &c);
+    bool cursorParpadeo() const { return m_cursorParpadeo; }
+    void ponerCursorParpadeo(bool si);
+    int anchoTexto() const { return m_anchoTexto; }
+    void ponerAnchoTexto(int a);
+    Q_INVOKABLE void releer(); // los ajustes han llegado con la bóveda
+    static int escalaPuesta(); // el tamaño de la interfaz, en tanto por ciento
 
     QColor vista() const { return m_claro ? QColor(255, 255, 255) : QColor(20, 22, 24); }
     QColor ventana() const { return m_claro ? QColor(239, 240, 241) : QColor(32, 35, 38); }
@@ -65,11 +86,17 @@ signals:
     void cambio();
     void antesDeLetra(); // para apuntar por dónde se va
     void cambioLetra();
+    void cambioCursor();
+    void cambioAncho();
 
 private:
     static QColor mezcla(const QColor &a, const QColor &b, double cuanto);
+    void leer();
     int m_letra;
-    bool m_claro = false;
+    double m_escala = 1;
+    bool m_claro = false, m_cursorParpadeo = true;
+    int m_cursorForma = 0, m_anchoTexto = 0;
+    QString m_fuente = fuenteNormal(), m_cursorColor;
 };
 
 // Iconos de Breeze teñidos del color que toque: «image://icono/<nombre>/<color>».

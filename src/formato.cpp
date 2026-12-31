@@ -1,5 +1,6 @@
 // La parte de Ayudas que da formato al texto (negrita, listas, casillas…) y la que ofrece qué poner al escribir.
 #include "ayudas.h"
+#include "preferencias.h"
 #include "boveda.h"
 #include "texto.h"
 
@@ -109,6 +110,38 @@ void Ayudas::envolver(const QString &marca)
         cambiar(a, b, marca + dentro + marca);
         elegir(a + n, b + n);
     }
+    tras();
+}
+
+void Ayudas::insertarContador(int maximo)
+{
+    if (!editable() || maximo <= 0)
+        return;
+    unCursor();
+    tras();
+    const int a = desdeSel(), b = hastaSel();
+    const QTextBlock la = m_doc->findBlock(a);
+    int desde = la.position() + la.length() - 1, hasta = desde;
+    QString cuerpo, antes;
+    if (a != b) { // las líneas elegidas, enteras
+        QTextBlock lb = m_doc->findBlock(b);
+        if (lb.position() == b && lb != la)
+            lb = lb.previous();
+        desde = la.position();
+        hasta = lb.position() + lb.length() - 1;
+        QTextCursor c(m_doc);
+        c.setPosition(desde);
+        c.setPosition(hasta, QTextCursor::KeepAnchor);
+        cuerpo = c.selectedText().replace(QChar::ParagraphSeparator, QLatin1Char('\n'));
+    } else if (!la.text().trimmed().isEmpty()) {
+        antes = QStringLiteral("\n");
+    } else {
+        desde = la.position();
+    }
+    const QString cabeza = antes + QStringLiteral("```contador:%1\n").arg(maximo);
+    cambiar(desde, hasta, cabeza + cuerpo + QStringLiteral("\n```"));
+    const int fin = desde + int(cabeza.size() + cuerpo.size());
+    elegir(fin, fin);
     tras();
 }
 
@@ -233,6 +266,8 @@ bool Ayudas::formato(const QString &orden)
             poner(a, b, QStringLiteral("[](") + elegido + QLatin1Char(')'), int(elegido.size()) + 3);
         else
             poner(a, b, QLatin1Char('[') + elegido + QStringLiteral("]()"), 1);
+    } else if (es("contador")) {
+        insertarContador(Preferencias().valor(QStringLiteral("contador-maximo"), 280).toInt());
     } else if (es("etiqueta") || es("arroba") || es("barra")) {
         const QChar s = QLatin1Char(es("etiqueta") ? '#' : es("arroba") ? '@' : '/');
         const QChar previo = a > la.position() ? m_doc->characterAt(a - 1) : QChar(QLatin1Char(' '));
@@ -331,6 +366,7 @@ void Ayudas::mirarSugerencias(bool pedido)
     x.antes = l.text().left(c) + a_medias;
     x.despues = c < l.text().size() ? l.text().at(c) : QChar();
     x.pedido = pedido || m_sugiriendo;
+    x.fecha = m_fecha;
     const Sugerencias s = m_fuente->sugerencias(x, m_nota->ruta(), m_doc);
     const int desde = l.position() + s.desde;
     if (s.lista.isEmpty() || s.desde > c + a_medias.size() || desde == m_callado) {

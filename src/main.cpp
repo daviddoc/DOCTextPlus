@@ -1,4 +1,6 @@
 #include "ayudas.h"
+#include "contador.h"
+#include "viaje.h"
 #include "boveda.h"
 #include "descanso.h"
 #include "emojis.h"
@@ -37,6 +39,11 @@ int main(int argc, char *argv[])
     if (qEnvironmentVariableIsEmpty("QT_QUICK_BACKEND") && qEnvironmentVariableIsEmpty("QSG_RHI_BACKEND") && !Preferencias().valor(QStringLiteral("con-grafica"), false).toBool())
         QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
 #endif
+    // El tamaño de la interfaz. El texto de las notas lleva el suyo aparte (ver Tema::letra).
+    if (const int e = Tema::escalaPuesta(); e != 100 && qEnvironmentVariableIsEmpty("QT_SCALE_FACTOR")) {
+        qputenv("QT_SCALE_FACTOR", QByteArray::number(e / 100.0));
+        qputenv("DOCTEXT_ESCALA", QByteArray::number(e / 100.0));
+    }
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("DOCTextPlus"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("DOCText Plus"));
@@ -68,7 +75,18 @@ int main(int argc, char *argv[])
     Selector selector;
     Teclas teclas;
     Preferencias prefs;
+    Viaje viaje;
+    for (const auto s : {&Tema::cambio, &Tema::cambioLetra, &Tema::cambioCursor, &Tema::cambioAncho})
+        QObject::connect(&tema, s, &viaje, &Viaje::tocar);
+    QObject::connect(&teclas, &Teclas::cambio, &viaje, &Viaje::tocar);
+    QObject::connect(&prefs, &Preferencias::cambiado, &viaje, &Viaje::tocar);
+    const auto deBoveda = [&] { viaje.ponerBoveda(boveda.esEjemplo() ? QString() : boveda.ruta(), boveda.escribible()); };
+    QObject::connect(&boveda, &Boveda::abierta, &viaje, deBoveda);
+    QObject::connect(&boveda, &Boveda::cambioEstado, &viaje, deBoveda);
+    QObject::connect(&viaje, &Viaje::traidos, &tema, &Tema::releer);
+    QObject::connect(&viaje, &Viaje::traidos, &teclas, &Teclas::releer);
     qmlRegisterType<Ayudas>("DOCText", 1, 0, "Ayudas");
+    qmlRegisterType<Contador>("DOCText", 1, 0, "Contador");
     qmlRegisterType<Emojis>("DOCText", 1, 0, "ListaEmojis");
     qmlRegisterType<Hallador>("DOCText", 1, 0, "Hallador");
     qmlRegisterType<Lectura>("DOCText", 1, 0, "Lectura");
@@ -81,6 +99,7 @@ int main(int argc, char *argv[])
     motor.addImageProvider(QStringLiteral("icono"), new Iconos);
     motor.rootContext()->setContextProperty(QStringLiteral("tema"), &tema);
     motor.rootContext()->setContextProperty(QStringLiteral("prefs"), &prefs);
+    motor.rootContext()->setContextProperty(QStringLiteral("viaje"), &viaje);
     motor.setInitialProperties({{QStringLiteral("boveda"), QVariant::fromValue(&boveda)},
                                 {QStringLiteral("sesion"), QVariant::fromValue(&sesion)},
                                 {QStringLiteral("selector"), QVariant::fromValue(&selector)},
@@ -113,6 +132,7 @@ int main(int argc, char *argv[])
         {
             app.inputMethod()->commit(); // la palabra a medias
             sesion.alSalir();
+            viaje.ya();
         }
     });
 #endif

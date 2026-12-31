@@ -38,6 +38,10 @@ qt_add_executable(doctextplus
     src/diferencias.h
     src/disco.cpp
     src/disco.h
+    src/contador.cpp
+    src/contador.h
+    src/viaje.cpp
+    src/viaje.h
     src/red.cpp
     src/red.h
     src/vigia.cpp
@@ -143,6 +147,9 @@ qt_add_resources(doctextplus recursos
         qml/Enviar.qml
         qml/Icono.qml
         qml/Ajustes.qml
+        qml/Cuenta.qml
+        qml/Cursor.qml
+        qml/Fuentes.qml
         qml/Interruptor.qml
         qml/Filas.qml
         qml/Comandos.qml
@@ -225,7 +232,7 @@ if(PRUEBAS)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     qt_add_executable(sesion pruebas/sesion.cpp ${NUCLEO} src/vigia.cpp src/vigia.h
         externo/md4c/md4c.c src/bloques.cpp src/cambios.cpp src/cursores.cpp src/ordenes.cpp src/hallar.cpp src/hallador.cpp src/hallador.h src/reemplazos.cpp src/reemplazos.h src/lectura.cpp src/lectura.h src/archivos.cpp src/colores.cpp src/arbol.cpp src/arbol.h src/boveda.cpp src/boveda.h src/diferencias.cpp src/editor.cpp src/editor.h src/externos.cpp src/externos.h
-        src/ayudas.cpp src/ayudas.h src/datos.cpp src/datos.h src/formato.cpp src/sugerir.cpp src/listas.cpp src/tablas.cpp src/lista.cpp src/lista.h src/reparto.cpp src/resaltador.cpp src/sesion.cpp src/sesion.h src/tema.cpp src/tema.h src/vistaagenda.cpp src/vistaagenda.h src/vistaprocesos.cpp src/vistaprocesos.h src/preferencias.h)
+        src/ayudas.cpp src/ayudas.h src/datos.cpp src/datos.h src/formato.cpp src/sugerir.cpp src/listas.cpp src/tablas.cpp src/lista.cpp src/lista.h src/reparto.cpp src/resaltador.cpp src/sesion.cpp src/sesion.h src/tema.cpp src/tema.h src/vistaagenda.cpp src/vistaagenda.h src/vistaprocesos.cpp src/vistaprocesos.h src/preferencias.h src/contador.cpp src/contador.h src/viaje.cpp src/viaje.h)
     target_include_directories(sesion PRIVATE src)
     target_link_libraries(sesion PRIVATE Qt6::Quick Qt6::Svg Qt6::Test)
     add_test(NAME sesion COMMAND sesion)

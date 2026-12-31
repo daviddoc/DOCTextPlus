@@ -1,4 +1,5 @@
 #include "bloques.h"
+#include "contador.h"
 #include "listas.h"
 #include "texto.h"
 
@@ -218,6 +219,7 @@ private:
         case MD_BLOCK_CODE: {
             const auto *c = static_cast<MD_BLOCK_CODE_DETAIL *>(d);
             m_lenguaje = deAtributo(c->lang);
+            m_maximo = contador::maximo(deAtributo(c->info).trimmed());
             m_valla = c->fence_char != 0;
             m_enCodigo = true;
             empezar();
@@ -294,6 +296,17 @@ private:
                 b.tipo = Bloque::Codigo;
                 b.plano = i == 0 ? m_codigo : QString();
                 b.html = colorear(l.mid(i, Trozo).join(QLatin1Char('\n')), m_lenguaje, m_l.colores);
+                if (m_maximo >= 0) {
+                    const QString s = l.mid(i, Trozo).join(QLatin1Char('\n'));
+                    const int n = contador::contar(m_codigo), en = l.size() <= Trozo ? contador::corte(s, m_maximo) : int(s.size());
+                    b.html = s.left(en).toHtmlEscaped();
+                    if (en < s.size())
+                        b.html += QStringLiteral("<span style=\"background-color:%1\">").arg(m_l.colores.negativo.name()) + s.mid(en).toHtmlEscaped() + QStringLiteral("</span>");
+                    if (i == 0) {
+                        b.cuenta = QStringLiteral("%1/%2").arg(n).arg(m_maximo);
+                        b.apuro = contador::nivel(n, m_maximo);
+                    }
+                }
                 b.linea = i == 0 && m_valla ? primera - 1 : primera + i;
                 b.fin = qMin(primera + i + Trozo, primera + int(l.size())) - 1;
                 b.nivel = (i == 0 ? 1 : 0) | (i + Trozo >= l.size() ? 2 : 0); // si es la primera y si es la última
@@ -804,6 +817,7 @@ private:
     int m_nivel = 0, m_negrita = 0, m_cursiva = 0, m_tachado = 0;
     bool m_codigoEnLinea = false, m_enCodigo = false, m_valla = false, m_enImagen = false, m_incrustando = false, m_roto = false;
     QString m_destino, m_alias, m_imagen, m_opciones, m_codigo, m_lenguaje;
+    int m_maximo = -1;
     std::shared_ptr<Tabla> m_tabla;
     QStringList m_celdas, m_planas;
 };

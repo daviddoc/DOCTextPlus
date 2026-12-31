@@ -18,7 +18,7 @@ class Lectura : public QAbstractListModel
     Q_PROPERTY(int letra MEMBER m_letra WRITE ponerLetra NOTIFY cambioAncho)
     Q_PROPERTY(int cuantas READ cuantas NOTIFY cambioFilas)
 public:
-    enum Papel { Tipo = Qt::UserRole + 1, Html, Plano, Nivel, Arriba, Capas, Marca, Casilla, Otra, Pliegue, Cerrada, Celdas, Anchos, Lados, Tabla_, Ultima, Tamano };
+    enum Papel { Tipo = Qt::UserRole + 1, Html, Plano, Nivel, Arriba, Capas, Marca, Casilla, Otra, Pliegue, Cerrada, Celdas, Anchos, Lados, Tabla_, Ultima, Tamano, Cuenta, Apuro };
 
     explicit Lectura(QObject *padre = nullptr);
 

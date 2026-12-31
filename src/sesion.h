@@ -194,6 +194,7 @@ public:
     Q_INVOKABLE void mover(int desde, int hasta);
     // Se puede llamar tal cual: si la nota no se deja soltar, no cierra y devuelve falso.
     Q_INVOKABLE bool cerrar(int pestana);
+    Q_INVOKABLE bool sinGuardar(int pestana); // esa nota tiene algo pendiente
     Q_INVOKABLE QStringList rutasDe(const QList<int> &pestanas) const; // las que dejarían de estar abiertas
     // Primera nota (de esas, o de todas) que no se puede dejar sin decidir algo. Vacío si ninguna.
     Q_INVOKABLE QString atascada(const QStringList &rutas = {});

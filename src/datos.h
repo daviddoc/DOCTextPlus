@@ -32,7 +32,8 @@ struct Persona { // para el «@»
 QStringList leerEtiquetas(const QString &texto);
 QList<Snippet> leerSnippets(const QString &texto);
 QString escribirSnippet(const QString &nombre, const QString &texto); // su trozo del archivo
-QString expandir(const QString &texto, const QDate &hoy);             // {{date}}
+QString fechaEscrita(const QDate &f, const QString &formato); // «dd/MM/yyyy»; sin formato, 2026-12-31
+QString expandir(const QString &texto, const QDate &hoy, const QString &formato = {}); // {{date}}
 Personas leerPersonas(const QString &texto);
 Personas leerPersonasCsv(const QString &texto);
 QString escribirPersonas(const Personas &p);

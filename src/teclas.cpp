@@ -16,6 +16,12 @@ Teclas::Teclas(QObject *padre)
 {
 }
 
+void Teclas::releer()
+{
+    m_cambiados = ajustes().value(QStringLiteral("atajos")).toMap();
+    emit cambio();
+}
+
 void Teclas::guardar()
 {
     ajustes().setValue(QStringLiteral("atajos"), m_cambiados);

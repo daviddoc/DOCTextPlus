@@ -682,6 +682,13 @@ void Sesion::mover(int desde, int hasta)
     });
 }
 
+bool Sesion::sinGuardar(int i)
+{
+    if (i < 0 || i >= m_foco->cuantas())
+        return false;
+    const Editor *e = m_documentos.de(m_foco->m_pestanas[i].aqui.ruta);
+    return e && (e->sinGuardar() || e->conflicto() || e->borradaFuera());
+}
 bool Sesion::cerrar(int i)
 {
     Grupo *g = m_foco;

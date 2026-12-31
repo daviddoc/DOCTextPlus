@@ -33,6 +33,7 @@ class Ayudas : public QQuickItem
     Q_PROPERTY(bool guias MEMBER m_guias NOTIFY cambioAjustes)
     Q_PROPERTY(bool numerar MEMBER m_numerar NOTIFY cambioAjustes)     // las listas numeradas, solas
     Q_PROPERTY(QString sangria MEMBER m_sangria NOTIFY cambioAjustes)  // "2", "4" o "tab"
+    Q_PROPERTY(QString fecha MEMBER m_fecha NOTIFY cambioAjustes)      // cómo se escriben
     Q_PROPERTY(QString nivel MEMBER m_nivel NOTIFY cambioAjustes)      // "no", "izquierda" o "final"
     Q_PROPERTY(QColor colorGuia MEMBER m_colorGuia NOTIFY cambioAjustes)
     Q_PROPERTY(QColor colorRama MEMBER m_colorRama NOTIFY cambioAjustes)
@@ -76,6 +77,7 @@ public:
     Q_INVOKABLE bool copiarTabla(); // para Excel: lo seleccionado de la tabla o, si no hay nada, entera
     Q_INVOKABLE bool tablaElegida() const; // si hay una donde el cursor o en lo seleccionado
     Q_INVOKABLE void insertarTabla();
+    Q_INVOKABLE void insertarContador(int maximo); // con las líneas elegidas dentro
     Q_INVOKABLE bool csvEnTabla(); // lo seleccionado
     Q_INVOKABLE void filtrar(const QString &texto);
     Q_INVOKABLE void pegar(bool sinConvertir = false);
@@ -227,6 +229,7 @@ private:
     QPointer<QTextDocument> m_doc;
     bool m_guias = false, m_numerar = true, m_prosa = false;
     QString m_sangria = QStringLiteral("2"), m_nivel = QStringLiteral("no");
+    QString m_fecha;
     QColor m_colorGuia, m_colorRama;
     double m_desde = 0, m_alto = 0;
     double m_hechoDesde = 0, m_hechoHasta = -1; // lo que está dibujado

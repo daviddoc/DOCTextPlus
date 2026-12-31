@@ -24,6 +24,7 @@ struct Contexto {
     int nota = -1;           // en la que se escribe
     QDate hoy = QDate::currentDate();
     QString hora;
+    QString fecha; // cómo se escriben; vacío, 2026-12-31
     QList<Encabezado> titulos; // los de esa nota
 };
 

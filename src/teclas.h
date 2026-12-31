@@ -15,6 +15,7 @@ public:
     Q_INVOKABLE void poner(const QString &orden, const QString &atajo);
     Q_INVOKABLE void restablecer(const QString &orden);
     Q_INVOKABLE void restablecerTodo();
+    Q_INVOKABLE void releer();
     // «Ctrl+Shift+F» a partir de una pulsación; vacío si solo son teclas de función (Ctrl, Mayús…).
     Q_INVOKABLE QString deTecla(int tecla, int modificadores) const;
     // Para enseñarlo: «Ctrl+Mayús+F».

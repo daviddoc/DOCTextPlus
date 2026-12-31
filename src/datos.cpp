@@ -4,6 +4,7 @@
 #include "disco.h"
 #include "texto.h"
 
+#include <QLocale>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -193,9 +194,13 @@ QString escribirSnippet(const QString &nombre, const QString &texto)
     return QStringLiteral("## ") + (n.isEmpty() ? QStringLiteral("Sin nombre") : n) + QStringLiteral("\n\n") + v + QLatin1Char('\n') + texto + QLatin1Char('\n') + v + QLatin1Char('\n');
 }
 
-QString expandir(const QString &texto, const QDate &hoy)
+QString fechaEscrita(const QDate &f, const QString &formato)
 {
-    return QString(texto).replace(QStringLiteral("{{date}}"), hoy.toString(Qt::ISODate));
+    return formato.isEmpty() ? f.toString(Qt::ISODate) : QLocale(QLocale::Spanish, QLocale::Spain).toString(f, formato);
+}
+QString expandir(const QString &texto, const QDate &hoy, const QString &formato)
+{
+    return QString(texto).replace(QStringLiteral("{{date}}"), fechaEscrita(hoy, formato));
 }
 
 Personas leerPersonas(const QString &texto)

@@ -42,9 +42,12 @@ Dialogo {
         } else if (a.opciones) {
             const n = a.opciones.length
             poner(a, (valor(a) + (paso || 1) + n) % n)
+        } else if (a.colores) {
+            const n = a.colores.length, i = a.colores.indexOf(valor(a))
+            poner(a, a.colores[(i + (paso || 1) + n) % n])
         } else if (a.max !== undefined) {
             if (paso !== 0)
-                poner(a, Math.max(a.min, Math.min(a.max, valor(a) + paso)))
+                poner(a, Math.max(a.min, Math.min(a.max, valor(a) + paso * (a.salto || 1))))
         } else {
             poner(a, paso === 0 ? !valor(a) : paso > 0)
         }
@@ -80,11 +83,11 @@ Dialogo {
             required property int index
             required property var modelData
             readonly property bool cabeza: modelData.titulo !== undefined
-            readonly property bool sino: !cabeza && !modelData.abrir && !modelData.opciones && modelData.max === undefined
+            readonly property bool sino: !cabeza && !modelData.abrir && !modelData.opciones && !modelData.colores && modelData.max === undefined
             readonly property var ahora: cabeza ? undefined : dlg.valor(modelData)
             readonly property bool debajo: !!modelData.opciones && (width < 560 || modelData.opciones.length > 3) // las opciones, en su propio renglón
             width: ListView.view.width - 8
-            height: cabeza ? (index === 0 ? 40 : 58) : textos.height + (debajo ? opciones.height + 8 : 0) + (tema.tactil ? 24 : 16)
+            height: cabeza ? (index === 0 ? 40 : 58) : textos.height + (debajo ? opciones.height + 8 : 0) + (modelData.colores ? 44 : 0) + (tema.tactil ? 24 : 16)
             Accessible.role: cabeza ? Accessible.Heading : sino ? Accessible.CheckBox : Accessible.Button
             Accessible.name: cabeza ? modelData.titulo : modelData.nombre + (modelData.opciones ? ", " + modelData.opciones[ahora] : "")
             Accessible.checked: sino && ahora === true
@@ -139,6 +142,32 @@ Dialogo {
                     Boton { text: "−"; enabled: fila.ahora > fila.modelData.min; onClicked: dlg.usar(fila.modelData, -1) }
                     Text { anchors.verticalCenter: parent.verticalCenter; width: 26; horizontalAlignment: Text.AlignHCenter; text: numero.visible ? fila.ahora : ""; font.pixelSize: 15; font.bold: true; color: tema.texto }
                     Boton { text: "+"; enabled: fila.ahora < fila.modelData.max; onClicked: dlg.usar(fila.modelData, 1) }
+                }
+            }
+            Row { // colores: el del texto, unos cuantos y uno propio
+                visible: !!fila.modelData.colores
+                x: 10
+                y: textos.y + textos.height + 8
+                spacing: 8
+                Repeater {
+                    model: fila.modelData.colores || []
+                    Rectangle {
+                        required property string modelData
+                        width: 32; height: 32; radius: 16
+                        color: modelData === "" ? tema.texto : modelData
+                        border.width: fila.ahora === modelData ? 3 : 1
+                        border.color: fila.ahora === modelData ? tema.acento : tema.borde
+                        Accessible.role: Accessible.Button
+                        Accessible.name: modelData === "" ? "El del texto" : "Color " + modelData
+                        MouseArea { anchors.fill: parent; onClicked: { vista.marcada = fila.index; dlg.poner(fila.modelData, parent.modelData) } }
+                    }
+                }
+                Campo {
+                    width: 110
+                    height: 32
+                    placeholderText: "#rrggbb"
+                    text: fila.modelData.colores && !fila.modelData.colores.includes(fila.ahora) ? fila.ahora : ""
+                    onTextEdited: if (/^#[0-9a-f]{6}$/i.test(text)) dlg.poner(fila.modelData, text.toLowerCase())
                 }
             }
             Segmentos {

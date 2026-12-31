@@ -476,8 +476,8 @@ ApplicationWindow {
     }
 
     function cambiarLetra(paso: int) {
-        tema.letra = paso === 0 ? tema.letraNormal : tema.letra + paso
-        avisar("Tamaño de letra: " + tema.letra)
+        tema.letraPuesta = paso === 0 ? tema.letraNormal : tema.letraPuesta + paso
+        avisar("Tamaño de letra: " + tema.letraPuesta)
     }
 
     onClosing: cierre => {
@@ -782,6 +782,7 @@ ApplicationWindow {
                 f("insertar-wikilink", "Enlazar una nota [[ ]]", "wikilink"),
                 f("insertar-etiqueta", "Insertar una etiqueta (#)", "etiqueta"),
                 f("insertar-arroba", "Insertar una persona o una fecha (@)", "arroba"),
+                { id: "insertar-contador", nombre: "Insertar un contador de caracteres", atajo: "Ctrl+Alt+I", cuando: escribiendo, hacer: () => ventana.dlg(cContador).open() },
                 f("menu-barra", "Insertar un bloque o un snippet (/)", "barra"),
                 { id: "sugerir", nombre: "Mostrar qué se puede poner aquí", atajo: "Ctrl+Space", cuando: prosa, hacer: () => ay().mirarSugerencias(true) },
                 f("seleccionar-linea", "Seleccionar el párrafo o la línea entera", "seleccionar-linea", "Alt+L"),
@@ -873,6 +874,7 @@ ApplicationWindow {
                 { id: "duplicar-pestana", nombre: "Duplicar la pestaña", atajo: "Ctrl+Alt+Shift+D", cuando: abierta, hacer: () => s.duplicar() },
                 { id: "cerrar-otras", nombre: "Cerrar las demás pestañas", cuando: () => s.cuantas > 1, hacer: () => ventana.cerrarPestanas(ventana.todasMenos(s.activa)) },
                 { id: "cerrar-derecha", nombre: "Cerrar las pestañas de la derecha", cuando: () => s.activa < s.cuantas - 1, hacer: () => ventana.cerrarPestanas(ventana.todasMenos(-1).filter(i => i > s.activa)) },
+                { id: "cerrar-guardadas", nombre: "Cerrar las pestañas guardadas", cuando: () => s.cuantas > 0, hacer: () => ventana.cerrarGuardadas() },
                 { id: "pestana-siguiente", nombre: "Pestaña siguiente", atajo: "Ctrl+Tab", cuando: () => s.cuantas > 1, hacer: () => s.siguiente(1) },
                 { id: "pestana-anterior", nombre: "Pestaña anterior", atajo: "Ctrl+Shift+Tab", cuando: () => s.cuantas > 1, hacer: () => s.siguiente(-1) },
                 { id: "atras", nombre: "Atrás: nota anterior en esta pestaña", atajo: "Ctrl+Alt+Left", cuando: () => s.puedeAtras, hacer: () => s.navegar(-1) },
@@ -886,9 +888,11 @@ ApplicationWindow {
                 { id: "juntar-paneles", nombre: "Juntar todos los paneles", cuando: () => s.grupos.cuantos > 1, hacer: () => s.juntar() },
                 { id: "cambiar-boveda", nombre: "Cambiar de bóveda", atajo: "Ctrl+Alt+O", cuando: hay, hacer: () => ventana.dlg(cBovedas).open() },
                 { id: "anadir-boveda", nombre: "Abrir otra carpeta como bóveda", cuando: hay, hacer: () => ventana.pedirBoveda() },
+                { id: "cerrar-boveda", nombre: "Cerrar la bóveda (siguen los archivos sueltos)", cuando: () => hay() && !b.suelta, hacer: () => ventana.cerrarBoveda() },
                 { id: "recargar", nombre: "Volver a mirar los archivos de la bóveda", cuando: hay, hacer: () => b.refrescar() },
                 { id: "ajustes", nombre: "Ajustes", atajo: "Ctrl+,", hacer: () => ventana.dlg(cAjustes).open() },
                 { id: "ajustes-escritura", nombre: "Ajustes de escritura: tablas, listas y títulos", hacer: () => ventana.dlg(cAjustes).pedir("Escritura") },
+                { id: "fuente", nombre: "Letra de las notas: elegir otra", hacer: () => ventana.dlg(cFuentes).open() },
                 { id: "tema", nombre: "Cambiar entre tema claro y oscuro", hacer: () => tema.claro = !tema.claro },
                 { id: "licencias", nombre: "Acerca de DOCText Plus y licencias", hacer: () => ventana.dlg(cLicencias).open() },
                 { id: "atajos", nombre: "Atajos de teclado", hacer: () => ventana.dlg(cAtajos).open() }
@@ -905,32 +909,43 @@ ApplicationWindow {
             { grupo: "Guardar", id: "automatico", nombre: "Guardado automático", nota: "Si lo quitas, guarda con Ctrl+S. Al cambiar de nota o cerrar con cambios, te preguntará.", valor: () => ventana.sesion.automatico, poner: v => ventana.sesion.automatico = v },
             { grupo: "Guardar", id: "permitir", nombre: "Permitir guardar en esta bóveda", cuando: () => !b.esEjemplo && !b.suelta, valor: () => b.escribible, poner: v => { if (v) ventana.dlg(cPermiso).open(); else b.permitirEscribir(false) } },
             { grupo: "Aspecto", id: "claro", orden: "tema", nombre: "Tema claro", valor: () => tema.claro, poner: v => tema.claro = v },
-            { grupo: "Aspecto", id: "letra", orden: "letra-mayor", nombre: "Tamaño de letra de las notas", min: 10, max: 32, normal: tema.letraNormal, valor: () => tema.letra, poner: v => tema.letra = v },
+            { grupo: "Aspecto", id: "letra", orden: "letra-mayor", nombre: "Tamaño de letra de las notas", min: 10, max: 32, normal: tema.letraNormal, valor: () => tema.letraPuesta, poner: v => tema.letraPuesta = v },
+            { grupo: "Aspecto", id: "fuente", orden: "fuente", nombre: "Letra de las notas", nota: "Ahora, " + tema.letraEditor + ".", abrir: () => ventana.dlg(cFuentes).open() },
+            { grupo: "Aspecto", id: "ancho", nombre: "Ancho del texto", nota: "Con un máximo, unas 80 letras por línea, al escribir y al leer.", opciones: ["Todo", "Máximo", "Centrado"], valor: () => tema.anchoTexto, poner: v => tema.anchoTexto = v },
+            { grupo: "Aspecto", id: "escala", nombre: "Tamaño de la interfaz (%)", nota: "Menús, paneles y botones. Las notas llevan el suyo aparte. Vale desde la próxima vez que lo abras.", min: 80, max: 160, normal: 100, salto: 10, valor: () => prefs.valor("escala", 100), poner: v => prefs.poner("escala", v) },
             { grupo: "Aspecto", id: "partir", orden: "ajuste-linea", nombre: "Partir las líneas largas", valor: () => ventana.ajustar, poner: v => ventana.ponerAjuste(v) },
             { grupo: "Aspecto", id: "numeros", orden: "numeros-linea", nombre: "Números de línea", valor: () => ventana.numerar, poner: v => ventana.ponerNumeros(v) },
             { grupo: "Aspecto", id: "adjuntos", orden: "ver-adjuntos", nombre: "Ver los adjuntos en el árbol", valor: () => b.arbol.verAdjuntos, poner: v => ventana.ponerAdjuntos(v) },
             { grupo: "Aspecto", id: "grafica", nombre: "Dibujar con la tarjeta gráfica", nota: "Gasta más memoria. Vale desde la próxima vez que lo abras.", cuando: () => Qt.platform.os === "linux", valor: () => prefs.valor("con-grafica", false), poner: v => prefs.poner("con-grafica", v) },
+            { grupo: "Cursor", id: "cursor-forma", nombre: "Forma del cursor", opciones: ["Barra", "Bloque", "Subrayado"], valor: () => tema.cursorForma, poner: v => tema.cursorForma = v },
+            { grupo: "Cursor", id: "cursor-color", nombre: "Color del cursor", nota: "El del texto, uno de estos o el tuyo.", colores: ["", "#3daee9", "#2fd4a0", "#f5a524", "#ff5d8f", "#33ff66"], valor: () => tema.cursorColor, poner: v => tema.cursorColor = v },
+            { grupo: "Cursor", id: "cursor-parpadeo", nombre: "El cursor parpadea", valor: () => tema.cursorParpadeo, poner: v => tema.cursorParpadeo = v },
             { grupo: "Escritura", id: "nivel", orden: "nivel-encabezado", nombre: "Nivel de los títulos (H1, H2…)", opciones: ["No", "A la izquierda", "Al final"], valor: () => ["no", "izquierda", "final"].indexOf(escritura.nivel), poner: v => escritura.poner("nivel", ["no", "izquierda", "final"][v]) },
             { grupo: "Escritura", id: "flechas", orden: "flechas-plegado", nombre: "Flechas para plegar títulos y listas", cuando: () => !ventana.vista || ventana.vista.ayudas.puedePlegar, valor: () => escritura.flechas, poner: v => escritura.poner("flechas", v) },
             { grupo: "Escritura", id: "listas", nombre: "Numerar solas las listas numeradas", valor: () => escritura.listas, poner: v => escritura.poner("listas", v) },
             { grupo: "Escritura", id: "guias", orden: "guias-lista", nombre: "Guías verticales en las listas", valor: () => escritura.guias, poner: v => escritura.poner("guias", v) },
             { grupo: "Escritura", id: "sangria", nombre: "Al pulsar Tab", opciones: ["2 espacios", "4 espacios", "Tabulador"], valor: () => ["2", "4", "tab"].indexOf(escritura.sangria), poner: v => escritura.poner("sangria", ["2", "4", "tab"][v]) },
             { grupo: "Escritura", id: "pdf", nombre: "Al pegar texto que parece de un PDF", opciones: ["Preguntar", "Limpiarlo", "Nada"], valor: () => ventana.alPegarPdf, poner: v => { ventana.alPegarPdf = v; prefs.poner("pegar-pdf", v) } },
-            { grupo: "Escritura", id: "barra", orden: "barra-botones", nombre: "Barra de botones", nota: "Cuáles salen y cuándo.", abrir: () => ventana.dlg(cBarra).open() },
+            { grupo: "Escritura", id: "fecha", nombre: "Cómo se escriben las fechas", nota: "Con / y @. En la agenda y los procesos, siempre 2026-12-31.", opciones: ventana.formatos.map((f, i) => ventana.boveda.fechaDeHoy(i < 3 ? f : "d 'de' MMM")), valor: () => Math.max(0, ventana.formatos.indexOf(escritura.fecha)), poner: v => escritura.poner("fecha", ventana.formatos[v]) },
+            { grupo: "Escritura", id: "exceso", nombre: "Contador: marcar lo que se pasa del máximo", valor: () => escritura.exceso, poner: v => { escritura.exceso = v; prefs.poner("contador-exceso", v) } },
+            { grupo: "Escritura", id: "barra", orden: "barra-botones", nombre: "Barra de botones", nota: "Cuáles salen, cuándo y su tamaño.", abrir: () => ventana.dlg(cBarra).open() },
             { grupo: "Agenda y procesos", id: "bloques", orden: "procesos-ajustes", nombre: "Bloques de Procesos plegados o desplegados", cuando: () => ventana.vista !== null && b.procesos() !== "", abrir: () => ventana.enProcesos(p => p.ajustes()) },
             { grupo: "Bóvedas y datos", id: "bovedas", orden: "cambiar-boveda", nombre: "Bóvedas", nota: "Cambiar de una a otra, añadir u olvidar.", abrir: () => ventana.dlg(cBovedas).open() },
+            { grupo: "Bóvedas y datos", id: "nuevas", nombre: "Dónde se crean las notas nuevas", nota: "Lo puedes cambiar al escribir el nombre.", opciones: ["Bóveda", "Junto a la abierta", "Una carpeta"], valor: () => ventana.nuevas, poner: v => { ventana.nuevas = v; prefs.poner("nuevas", v) } },
+            { grupo: "Bóvedas y datos", id: "nuevas-carpeta", nombre: "Carpeta de las notas nuevas", nota: ventana.nuevasCarpeta === "" ? "Aún no has elegido ninguna." : "Ahora, " + ventana.nuevasCarpeta + ".", cuando: () => ventana.nuevas === 2, abrir: () => ventana.dlg(cNuevasEn).open() },
+            { grupo: "Bóvedas y datos", id: "viajan", nombre: "Llevar los ajustes con la bóveda", nota: "Tema, letra, cursor, escritura y atajos, en «.doctext/ajustes-plus.json». Al abrirla en otro equipo se ponen los mismos. Los de DOCText no se tocan.", cuando: () => b.escribible && !b.esEjemplo && !b.suelta, valor: () => viaje.activo, poner: v => ventana.fallo(viaje.llevar(v)) },
             { grupo: "Bóvedas y datos", id: "datos", orden: "datos-carpeta", nombre: "Snippets, etiquetas y personas", nota: "De qué carpeta se leen.", abrir: () => ventana.dlg(cDatos).open() },
             { grupo: "Bóvedas y datos", id: "selector", nombre: "Abrir archivos con", opciones: ["Preguntar", "Android", "DOCFiles+"], cuando: () => ventana.externos.android && ventana.externos.hayDocfiles(), valor: () => prefs.valor("selector", 0), poner: v => prefs.poner("selector", v) },
             { grupo: "Teclado y programa", id: "atajos", orden: "atajos", nombre: "Atajos de teclado", abrir: () => ventana.dlg(cAtajos).open() },
             { grupo: "Teclado y programa", id: "acerca", orden: "licencias", nombre: "Acerca de DOCText Plus y licencias", abrir: () => ventana.dlg(cLicencias).open() }
         ]
     }
-    function comoEsta(a: var): string { return a.abrir ? "" : a.opciones ? a.opciones[a.valor()] : a.max !== undefined ? String(a.valor()) : a.valor() ? "Sí" : "No" }
+    function comoEsta(a: var): string { return a.abrir ? "" : a.colores ? a.valor() || "el del texto" : a.opciones ? a.opciones[a.valor()] : a.max !== undefined ? String(a.valor()) : a.valor() ? "Sí" : "No" }
     // Desde la paleta: los de sí o no cambian ahí mismo; los demás, en su sitio.
     function usarAjuste(a: var) {
         if (a.abrir) {
             a.abrir()
-        } else if (a.opciones || a.max !== undefined) {
+        } else if (a.opciones || a.colores || a.max !== undefined) {
             dlg(cAjustes).pedir(a.nombre)
         } else {
             a.poner(!a.valor())
@@ -959,7 +974,41 @@ ApplicationWindow {
         property bool guias: prefs.valor("guias", false)
         property bool listas: prefs.valor("listas", true)
         property bool flechas: prefs.valor("flechas", !tema.tactil)
+        property string fecha: prefs.valor("fecha", "")
+        property bool exceso: prefs.valor("contador-exceso", true)
         function poner(cual: string, valor: var) { escritura[cual] = valor; prefs.poner(cual, valor) }
+        function releer() {
+            sangria = prefs.valor("sangria", "2"); nivel = prefs.valor("nivel", "no"); guias = prefs.valor("guias", false); listas = prefs.valor("listas", true)
+            flechas = prefs.valor("flechas", !tema.tactil); fecha = prefs.valor("fecha", ""); exceso = prefs.valor("contador-exceso", true)
+        }
+    }
+    readonly property var formatos: ["", "dd/MM/yyyy", "dd-MM-yyyy", "d 'de' MMMM 'de' yyyy"]
+    property int nuevas: prefs.valor("nuevas", 0) // 0 en la bóveda, 1 junto a la abierta, 2 en una carpeta
+    property string nuevasCarpeta: prefs.valor("nuevas-carpeta", "")
+    Connections { // los ajustes han venido con la bóveda
+        target: viaje
+        function onTraidos() {
+            escritura.releer()
+            ventana.nuevas = prefs.valor("nuevas", 0)
+            ventana.nuevasCarpeta = prefs.valor("nuevas-carpeta", "")
+            ventana.ajustar = prefs.valor("ajustar", true)
+            ventana.alPegarPdf = prefs.valor("pegar-pdf", 0)
+            ventana.boveda.arbol.verAdjuntos = prefs.valor("ver-adjuntos", true)
+            loBuscado.caso = prefs.valor("buscar-caso", false)
+            loBuscado.palabra = prefs.valor("buscar-palabra", false)
+            loBuscado.regex = prefs.valor("buscar-regex", false)
+        }
+    }
+    function dondeNuevas(): string {
+        const r = nuevas === 2 ? nuevasCarpeta : nuevas === 1 && abierta && !nota.externa ? nota.ruta.split("/").slice(0, -1).join("/") : ""
+        return r.replace(/^\/+|\/+$/g, "")
+    }
+    function cerrarBoveda() { dejarYLuego([], () => { cajon.close(); boveda.abrirSinBoveda() }) }
+    function cerrarGuardadas() {
+        const l = Array.from({ length: sesion.cuantas }, (_, k) => k).filter(k => !sesion.sinGuardar(k))
+        cerrarPestanas(l)
+        if (sesion.cuantas > 0)
+            avisar(sesion.cuantas === 1 ? "Queda 1 sin guardar" : "Quedan " + sesion.cuantas + " sin guardar")
     }
     property bool panelVisto: prefs.valor("izquierda-vista", true)
     property bool derechaVista: prefs.valor("derecha-vista", true)
@@ -1288,10 +1337,14 @@ ApplicationWindow {
     }
     property int cuandoBarra: prefs.valor("barra", 0) // 0: en pantallas táctiles, 1: siempre, 2: nunca
     property string botonesBarra: prefs.valor("barra-botones", "")
+    property int altoBarra: prefs.valor("barra-alto", 50)
+    property bool filasBarra: prefs.valor("barra-filas", false)
     BarraMovil {
         id: barraMovil
         anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; bottom: pie.top }
         comandos: ventana.ordenes
+        alto: ventana.altoBarra
+        enFilas: ventana.filasBarra
         ids: (ventana.botonesBarra === "" ? deSiempre : ventana.botonesBarra).split(" ")
         visible: ventana.abierta && !ventana.nota.soloLectura && !!ventana.editor && ventana.editor.activeFocus
                  && (ventana.cuandoBarra === 1 || (ventana.cuandoBarra === 0 && tema.tactil))
@@ -1312,6 +1365,14 @@ ApplicationWindow {
             elide: Text.ElideRight
             font.pixelSize: 12
             color: tema.tenue
+        }
+        Cuenta { // el contador en el que se está, o el más cercano
+            readonly property var suya: ventana.vista ? ventana.vista.contador.actual : null
+            visible: !!suya && suya.texto !== undefined
+            anchors { right: cuentas.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+            opacity: suya && suya.dentro ? 1 : 0.6
+            texto: visible ? suya.texto : ""
+            nivel: visible ? suya.nivel : 0
         }
         Text {
             id: cuentas
@@ -1370,6 +1431,7 @@ ApplicationWindow {
             Opcion { text: "Bóvedas…"; atajo: ventana.teclasDe("cambiar-boveda"); onTriggered: ventana.dlg(cBovedas).open() }
             Opcion { text: "Volver a mirar los archivos"; onTriggered: ventana.boveda.refrescar() }
             Opcion { text: "Plegar todas las carpetas"; onTriggered: ventana.boveda.arbol.plegarTodo() }
+            Opcion { text: "Cerrar la bóveda"; visible: ventana.hayBoveda && !ventana.boveda.suelta; onTriggered: ventana.cerrarBoveda() }
             Opcion { text: "Recuperar una nota borrada…"; enabled: !ventana.boveda.esEjemplo; onTriggered: ventana.dlg(cBorradas).open() }
             Opcion { text: "Ajustes…"; atajo: ventana.teclasDe("ajustes"); onTriggered: ventana.dlg(cAjustes).open() }
         }
@@ -1940,6 +2002,55 @@ ApplicationWindow {
     }
 
     Component {
+        id: cFuentes
+        Fuentes { boveda: ventana.boveda }
+    }
+    Component {
+        id: cContador
+        Dialogo {
+            id: dlgContador
+            titulo: "Contador de caracteres"
+            mensaje: ventana.editor && ventana.editor.selectedText !== "" ? "Las líneas elegidas quedarán dentro." : "Pone un bloque que cuenta lo que escribas en él."
+            function poner() {
+                const n = parseInt(maximo.displayText.replace(/\D/g, ""), 10)
+                if (!(n > 0)) {
+                    problema = "Escribe un número mayor que 0."
+                    return
+                }
+                prefs.poner("contador-maximo", n)
+                close()
+                Qt.callLater(() => { ventana.vista.ayudas.insertarContador(n); ventana.enfocar() })
+            }
+            onAboutToShow: { problema = ""; maximo.text = prefs.valor("contador-maximo", 280) }
+            onOpened: { maximo.forceActiveFocus(); maximo.selectAll() }
+            Campo { id: maximo; width: parent.width; placeholderText: "Máximo de caracteres"; inputMethodHints: Qt.ImhDigitsOnly; onAccepted: dlgContador.poner() }
+            botones: [
+                Boton { text: "Insertar"; relleno: true; onClicked: dlgContador.poner() },
+                Boton { text: "Cancelar"; onClicked: dlgContador.close() }
+            ]
+        }
+    }
+    Component {
+        id: cNuevasEn
+        Dialogo {
+            id: dlgNuevasEn
+            titulo: "Carpeta de las notas nuevas"
+            mensaje: "Una de la bóveda, por ejemplo «01 INBOX» o «Notas/Entrada». Si no existe, se crea con la primera nota."
+            function poner() {
+                ventana.nuevasCarpeta = dondeVan.displayText.trim().replace(/^\/+|\/+$/g, "")
+                prefs.poner("nuevas-carpeta", ventana.nuevasCarpeta)
+                close()
+            }
+            onAboutToShow: dondeVan.text = ventana.nuevasCarpeta
+            onOpened: dondeVan.forceActiveFocus()
+            Campo { id: dondeVan; width: parent.width; placeholderText: "Carpeta dentro de la bóveda"; onAccepted: dlgNuevasEn.poner() }
+            botones: [
+                Boton { text: "Guardar"; relleno: true; onClicked: dlgNuevasEn.poner() },
+                Boton { text: "Cancelar"; onClicked: dlgNuevasEn.close() }
+            ]
+        }
+    }
+    Component {
         id: cBarra
         Dialogo {
             id: dlgBarra
@@ -1972,6 +2083,20 @@ ApplicationWindow {
                 actual: ventana.cuandoBarra
                 onElegida: n => { ventana.cuandoBarra = n; prefs.poner("barra", n) }
             }
+            Item {
+                width: parent.width
+                height: 38
+                Text { anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter } text: "Tamaño"; font.pixelSize: 15; color: tema.texto }
+                Row {
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    function poner(n: int) { ventana.altoBarra = Math.max(36, Math.min(72, n)); prefs.poner("barra-alto", ventana.altoBarra) }
+                    Boton { visible: ventana.altoBarra !== 50; text: "Normal"; onClicked: parent.poner(50) }
+                    Boton { text: "−"; enabled: ventana.altoBarra > 36; onClicked: parent.poner(ventana.altoBarra - 4) }
+                    Text { anchors.verticalCenter: parent.verticalCenter; width: 28; horizontalAlignment: Text.AlignHCenter; text: ventana.altoBarra; font.pixelSize: 15; font.bold: true; color: tema.texto }
+                    Boton { text: "+"; enabled: ventana.altoBarra < 72; onClicked: parent.poner(ventana.altoBarra + 4) }
+                }
+            }
+            Interruptor { width: parent.width; text: "Todos a la vista, en varias filas"; checked: ventana.filasBarra; onToggled: { ventana.filasBarra = checked; prefs.poner("barra-filas", checked) } }
             ListView {
                 id: listaBarra
                 width: parent.width
@@ -2104,6 +2229,8 @@ ApplicationWindow {
             function pedir(donde: string, esCarpeta: bool) {
                 carpeta = esCarpeta
                 problema = ""
+                if (donde === "" && !esCarpeta)
+                    donde = ventana.dondeNuevas()
                 nombreNueva.text = donde === "" ? "" : donde + "/"
                 open()
             }

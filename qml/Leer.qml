@@ -9,7 +9,8 @@ FocusScope {
     property var boveda
     property var documento
     readonly property int margen: width < 500 ? 16 : 28
-    readonly property real util: Math.min(width - margen * 2, 1000)
+    readonly property real util: Math.min(width - margen * 2, tema.anchoTexto > 0 ? letra * 46 : 1000) // unas ochenta letras
+    readonly property real lado: tema.anchoTexto === 1 ? margen : (width - util) / 2
     readonly property int letra: tema.letra + (tema.tactil ? 0 : 1)
     property real arriba: 0           // por qué línea de la nota se va, con decimales
     property int primera: 0           // la línea que se ve arriba del todo
@@ -127,7 +128,7 @@ FocusScope {
         }
 
         header: Text {
-            x: (lista.width - raiz.util) / 2
+            x: raiz.lado
             width: raiz.util
             topPadding: 18
             bottomPadding: 12
@@ -186,6 +187,8 @@ FocusScope {
             required property int arriba
             required property var capas
             required property string marca
+            required property string cuenta
+            required property int apuro
             required property int casilla
             required property bool otra
             required property bool pliegue
@@ -206,7 +209,7 @@ FocusScope {
 
             Item {
                 id: columna
-                x: (parent.width - raiz.util) / 2
+                x: raiz.lado
                 width: raiz.util
                 height: parent.height
 
@@ -314,19 +317,21 @@ FocusScope {
                         font.family: tema.letraEditor
                         font.pixelSize: raiz.letra - 2
                         leftPadding: 12
-                        rightPadding: fila.nivel & 1 ? 36 : 12
+                        rightPadding: fila.cuenta !== "" ? 110 : fila.nivel & 1 ? 36 : 12
                         topPadding: fila.nivel & 1 ? 10 : 0
                         bottomPadding: fila.nivel & 2 ? 10 : 0
                     }
                     HoverHandler { id: encima }
                     Boton {
                         anchors { right: parent.right; top: parent.top; margins: 2 }
-                        visible: (fila.nivel & 1) && (encima.hovered || tema.tactil)
-                        text: "Copiar el código"
+                        id: copiarlo
+                        visible: (fila.nivel & 1) && (encima.hovered || tema.tactil || fila.cuenta !== "")
+                        text: fila.cuenta !== "" ? "Copiar el texto" : "Copiar el código"
                         icono: "edit-copy"
                         soloIcono: true
                         onClicked: modelo.copiar(fila.plano)
                     }
+                    Cuenta { visible: texto !== ""; anchors { right: copiarlo.left; rightMargin: 6; verticalCenter: copiarlo.verticalCenter } texto: fila.cuenta; nivel: fila.apuro }
                 }
             }
             Component {

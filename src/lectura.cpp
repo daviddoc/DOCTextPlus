@@ -213,6 +213,8 @@ QVariant Lectura::data(const QModelIndex &i, int papel) const
         return QVariantMap{{QStringLiteral("ancho"), x}, {QStringLiteral("rayas"), l}};
     }
     case Marca: return b.marca;
+    case Cuenta: return b.cuenta;
+    case Apuro: return b.apuro;
     case Casilla: return b.casilla;
     case Otra: return b.deOtra;
     case Pliegue: return b.pliegue >= 0;
@@ -241,7 +243,7 @@ QVariant Lectura::data(const QModelIndex &i, int papel) const
 QHash<int, QByteArray> Lectura::roleNames() const
 {
     return {{Tipo, "tipo"}, {Html, "html"}, {Plano, "plano"}, {Nivel, "nivel"}, {Arriba, "arriba"}, {Capas, "capas"}, {Marca, "marca"}, {Casilla, "casilla"}, {Otra, "otra"},
-            {Pliegue, "pliegue"}, {Cerrada, "cerrada"}, {Celdas, "celdas"}, {Anchos, "anchos"}, {Lados, "lados"}, {Tabla_, "tabla"}, {Ultima, "ultima"}, {Tamano, "tamano"}};
+            {Pliegue, "pliegue"}, {Cerrada, "cerrada"}, {Celdas, "celdas"}, {Anchos, "anchos"}, {Lados, "lados"}, {Tabla_, "tabla"}, {Ultima, "ultima"}, {Tamano, "tamano"}, {Cuenta, "cuenta"}, {Apuro, "apuro"}};
 }
 
 double Lectura::lineaDe(int fila, double parte) const

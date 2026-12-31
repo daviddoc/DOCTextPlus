@@ -17,7 +17,11 @@ public:
         return v;
     }
     Q_INVOKABLE QString versionQt() const { return QString::fromLatin1(qVersion()); }
-    Q_INVOKABLE void poner(const QString &clave, const QVariant &valor) { ajustes().setValue(QStringLiteral("interfaz/") + clave, valor); }
+    Q_INVOKABLE void poner(const QString &clave, const QVariant &valor) 
+    {
+        ajustes().setValue(QStringLiteral("interfaz/") + clave, valor);
+        emit cambiado();
+    }
 
     // Con sus dos nombres: sin el de la organización, en Windows no se guarda nada.
     static QSettings ajustes() { return QSettings(QStringLiteral("DOCTextPlus"), QStringLiteral("DOCTextPlus")); }
@@ -29,4 +33,7 @@ public:
             if ((k == QLatin1String("agendaVista") || k.startsWith(QLatin1String("procesos/"))) && !s.contains(k))
                 s.setValue(k, antes.value(k));
     }
+
+signals:
+    void cambiado();
 };

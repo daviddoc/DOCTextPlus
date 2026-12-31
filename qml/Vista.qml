@@ -243,10 +243,24 @@ Item {
         const n = giro > 0 ? Math.floor(giro) : Math.ceil(giro)
         giro -= n
         if (n !== 0)
-            tema.letra += n
+            tema.letraPuesta += n
         return true
     }
     onPartirChanged: carril.contentX = 0
+
+    // Con un ancho máximo (unas ochenta letras), lo que queda libre a los lados. Al medio de una tabla o de un código no se le quita.
+    readonly property real sobra: tema.anchoTexto > 0 && partir && ayudas.prosa && !tienePropia ? Math.max(0, carril.width - tema.letra * 49 - 32) : 0
+    readonly property alias contador: contador
+    Contador {
+        id: contador
+        editor: raiz.texto
+        exceso: !raiz.opciones || raiz.opciones.exceso !== false
+    }
+    Connections {
+        target: editor
+        function onContentSizeChanged() { Qt.callLater(contador.recolocar) }
+        function onLeftPaddingChanged() { Qt.callLater(contador.recolocar) }
+    }
 
     // ---------- El texto y la agenda o los procesos, a la par ----------
 
@@ -511,7 +525,7 @@ Item {
                 width: carril.width
                 height: visible ? implicitHeight : 0
                 leftPadding: editor.leftPadding
-                rightPadding: 16
+                rightPadding: editor.rightPadding
                 topPadding: 18
                 bottomPadding: 6
                 text: raiz.documento.titulo
@@ -573,12 +587,18 @@ Item {
                 alto: carril.height
                 sangria: raiz.opciones ? raiz.opciones.sangria : "2"
                 nivel: raiz.opciones ? raiz.opciones.nivel : "no"
+                fecha: raiz.opciones && !raiz.tienePropia ? (raiz.opciones.fecha || "") : "" // la agenda y los procesos necesitan la de siempre
                 guias: !!raiz.opciones && raiz.opciones.guias
                 numerar: !raiz.opciones || raiz.opciones.listas
                 colorGuia: tema.borde
                 colorRama: tema.acento
                 onCambioPliegues: numeros.recolocar()
                 onTocandoChanged: if (!tocando) raiz.seguirCursor()
+            }
+
+            Repeater { // lo que pasa del máximo de un contador
+                model: contador.sobra
+                Rectangle { required property rect modelData; x: modelData.x; y: editor.y + modelData.y; width: modelData.width; height: modelData.height; color: tema.negativo; opacity: 0.35 }
             }
 
             Loader { // marca lo que se busca, detrás del texto
@@ -623,11 +643,13 @@ Item {
                 color: tema.texto
                 selectionColor: tema.seleccion
                 selectedTextColor: tema.texto
-                leftPadding: raiz.opciones && raiz.opciones.nivel === "izquierda" ? 22 : 16
-                rightPadding: 16
+                leftPadding: (raiz.opciones && raiz.opciones.nivel === "izquierda" ? 22 : 16) + (tema.anchoTexto === 2 ? Math.floor(raiz.sobra / 2) : 0)
+                rightPadding: 16 + (tema.anchoTexto === 2 ? Math.ceil(raiz.sobra / 2) : raiz.sobra)
+                cursorDelegate: tema.cursorForma !== 0 || tema.cursorColor !== "" || !tema.cursorParpadeo ? elCursor : null
                 topPadding: 6
                 bottomPadding: 40
                 tabStopDistance: medida.advanceWidth * 4
+                Component { id: elCursor; Cursor { editor: raiz.texto } }
                 TextMetrics { id: medida; font: editor.font; text: " " }
                 onActiveFocusChanged: if (activeFocus) { raiz.enElTexto = true; raiz.enfocada(); if (raiz.juntas) sigueTexto.restart() }
                 onCursorRectangleChanged: raiz.seguirCursor()
@@ -643,6 +665,19 @@ Item {
                     acceptedButtons: Qt.RightButton
                     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                     onTapped: { raiz.enfocada(); editor.forceActiveFocus(); raiz.menuPedido() }
+                }
+            }
+
+            Repeater { // «120/280»
+                model: contador.etiquetas
+                Row {
+                    required property int index
+                    required property var modelData
+                    x: modelData.x
+                    y: editor.y + modelData.y + (modelData.alto - height) / 2
+                    spacing: 6
+                    Cuenta { texto: modelData.texto; nivel: modelData.nivel; anchors.verticalCenter: parent.verticalCenter }
+                    Boton { text: "Copiar el texto"; icono: "edit-copy"; soloIcono: true; implicitHeight: 24; implicitWidth: 28; anchors.verticalCenter: parent.verticalCenter; onClicked: { contador.copiar(index); raiz.aviso("Copiado", false, false) } }
                 }
             }
 

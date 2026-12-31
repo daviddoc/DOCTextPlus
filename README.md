@@ -97,7 +97,8 @@ Una nota es una agenda si tiene dos de estas tres cosas: `proyectos:` en sus pro
 - Las etiquetas y las personas son las de la bóveda (`.doctext`).
 - Varias a la vez: **Ctrl+clic** o **Espacio** las elige (en el móvil, «Elegir varias» del menú), y abajo se cambian de día o se borran.
 - **/** o **Ctrl+Mayús+F** busca a la vez en la agenda, en los procesos y en las notas, con `#etiqueta` y `@persona`. En la agenda queda solo lo que coincide, en la vista que sea: una franja lo avisa, con el recuento, flechas para ir de uno a otro y una × (o **Esc**) para quitarlo.
-- **Ctrl+E**, o el lápiz y el calendario de arriba, cambian entre el texto y la agenda (o los procesos). Se recuerda lo último.
+- **Ctrl+E**, o los tres botones de arriba, como en las demás notas: el texto, los dos a la par, o solo la agenda (o los procesos). Se recuerda lo último.
+- A la par, lo que se cambia en un lado se ve en el otro. Al tocar una tarea o una casilla, el texto va a su línea o a su celda y la marca; el cursor del texto señala la suya. La línea del centro se arrastra.
 - En la lista, al tocar un día del calendario se ve ese día, aunque haya pasado o no tenga nada.
 
 ## Procesos
@@ -123,6 +124,15 @@ Una nota de procesos lleva tablas con un paso en cada fila y un centro o una act
 - CSV, HTML, XML, CSS, JSON, YAML, INI, Python, JavaScript, SQL y guiones de terminal salen con colores.
 - **Ctrl+Mayús+S**: guardar como. **Ctrl+Alt+N**: nota suelta, un borrador sin nombre. Con bóveda va a «Borradores»; sin ella la guarda el programa hasta que se elija sitio («Notas sueltas»).
 - En Android, «Compartir» manda el texto o el archivo a otra app.
+
+## Contador de caracteres
+
+Un bloque ```` ```contador:280 ```` cuenta lo que lleva dentro, al escribir, al leer y en la barra de abajo. Pasa de verde a rojo según se acerca al máximo, y marca lo que sobra. **Ctrl+Alt+I** o `/contador` lo ponen; con líneas elegidas, quedan dentro.
+
+## Aspecto y ajustes
+
+- Letra, ancho del texto, tamaño de la interfaz, y forma, color y parpadeo del cursor: en Ajustes (**Ctrl+,**) o con **Ctrl+K**.
+- «Llevar los ajustes con la bóveda» los guarda en `.doctext/ajustes-plus.json` y los pone al abrirla en otro equipo. No viajan los tamaños, los paneles ni la barra del móvil. Los de DOCText no se tocan.
 
 ## Archivos de fuera de la bóveda
 

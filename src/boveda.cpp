@@ -1,4 +1,5 @@
 #include "boveda.h"
+#include "preferencias.h"
 #include "red.h"
 
 #include "agenda.h"
@@ -1144,7 +1145,7 @@ QString Boveda::abrirDatos(const QString &archivo)
 
 QVariantMap Boveda::snippet(int cual) const
 {
-    QString t = datos::expandir(m_datos.snippets().value(cual).texto, QDate::currentDate());
+    QString t = datos::expandir(m_datos.snippets().value(cual).texto, QDate::currentDate(), Preferencias().valor(QStringLiteral("fecha"), QString()).toString());
     const auto i = t.indexOf(QLatin1String("{{cursor}}"));
     if (i >= 0)
         t.remove(i, 10);

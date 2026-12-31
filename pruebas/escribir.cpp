@@ -1,5 +1,8 @@
 // Lo que pasa al escribir, con la vista de verdad y pulsando teclas: tablas, listas, plegado y deshacer.
 #include "ayudas.h"
+#include "contador.h"
+#include "viaje.h"
+#include "preferencias.h"
 #include "boveda.h"
 #include "colores.h"
 #include "externos.h"
@@ -1068,6 +1071,47 @@ static void enLosProcesos(Vistas &s, bool dedo)
     s.t(Qt::Key_Escape);
     QTest::qWait(150);
     // El texto, y volver.
+    if (!dedo) { // El texto y los procesos a la par.
+        s.una()->setProperty("pedido", 1);
+        QTest::qWait(80);
+        VER(s.una()->property("juntas").toBool() && !s.una()->property("enPropia").toBool() && !s.una()->property("partir").toBool());
+        QQuickItem *q = s.una()->property("procesosVista").value<QQuickItem *>();
+        QQuickItem *ed = s.una()->property("texto").value<QQuickItem *>();
+        VER(q && q->width() < s.una()->width() * 0.6 && ed && ed->isVisible());
+        // Cada celda, donde está en el texto, y al revés.
+        int cuantas = 0;
+        for (const QString hoja : {"cen", "act"}) {
+            modelo->ponerHoja(hoja);
+            const QString cols = modelo->columnas();
+            for (int f = 0; f < 60; ++f)
+                for (int c = 0; c < cols.size(); ++c) {
+                    const QVariantMap z = modelo->zonaDe(f, c);
+                    if (z["desde"].toInt() < 0 || cols[c] == 'g')
+                        continue;
+                    const QVariantMap e = modelo->celdaEn(z["desde"].toInt() + 1);
+                    if (e["hoja"] != hoja || e["fila"].toInt() != f || e["col"].toInt() != c)
+                        VER(!"celda cambiada de sitio");
+                    ++cuantas;
+                }
+        }
+        VER(cuantas > 40);
+        modelo->ponerHoja("cen");
+        // El cursor del texto lleva a su casilla.
+        ed->forceActiveFocus();
+        const QVariantMap z = modelo->zonaDe(modelo->data(modelo->index(modelo->rowCount() - 1), VistaProcesos::FilaT).toInt(), 0);
+        ed->setProperty("cursorPosition", z["desde"].toInt() + 2);
+        QTest::qWait(250);
+        VER(q->property("fila").toInt() >= 0 && q->property("col").toInt() == 0 && !s.una()->property("sitioTexto").toString().isEmpty());
+        VER(ed->hasActiveFocus());
+        // Un cambio en los procesos se ve en el texto, y se deshace.
+        QMetaObject::invokeMethod(q, "enfocar");
+        const QString antes = s.texto();
+        const int f = q->property("fila").toInt();
+        modelo->marcarUna(f, 0, "n");
+        VER(s.texto() != antes && s.texto().size() == antes.size());
+        modelo->deshacer();
+        VER(s.texto() == antes);
+    }
     s.una()->setProperty("pedido", 0);
     QTest::qWait(30);
     VER(s.ed()->isVisible());
@@ -1092,6 +1136,7 @@ int main(int argc, char *argv[])
     QFontDatabase::addApplicationFont(QML "/../recursos/fuentes/DejaVuSansMono.ttf");
     QFile(caja.filePath("z.md")).open(QIODevice::WriteOnly);
     qmlRegisterType<Ayudas>("DOCText", 1, 0, "Ayudas");
+    qmlRegisterType<Contador>("DOCText", 1, 0, "Contador");
     qmlRegisterType<Hallador>("DOCText", 1, 0, "Hallador");
     qmlRegisterType<Lectura>("DOCText", 1, 0, "Lectura");
     qmlRegisterType<Numeros>("DOCText", 1, 0, "Numeros");
@@ -2289,6 +2334,84 @@ int main(int argc, char *argv[])
             s.ay()->formato(orden);
             VER(s.texto() == QStringLiteral("uno dos\n\n%1\ncinco").arg(queda));
         }
+    }
+    { // Contador de caracteres.
+        using namespace contador;
+        VER(maximo("contador:280") == 280 && maximo("contador: 60") == 60 && maximo("contador") < 0 && maximo("python") < 0);
+        VER(contar(QString::fromUtf8("añ🎉")) == 3 && corte(QString::fromUtf8("a🎉b"), 2) == 3);
+        VER(nivel(59, 100) == 0 && nivel(60, 100) == 1 && nivel(80, 100) == 2 && nivel(90, 100) == 3 && nivel(100, 100) == 3 && nivel(101, 100) == 4);
+        QTextDocument d(QString::fromUtf8("a\n```contador:5\nuno\ndos\n```\n~~~contador:9\n```\n~~~\n```js\n```contador:3\n```\n```contador:2\nsin cerrar"));
+        const auto b = bloques(&d);
+        VER(b.size() == 3);
+        VER(b.value(0).n == 7 && b.value(0).max == 5 && b.value(0).abre == 1 && b.value(0).cierra == 4);
+        VER(b.value(1).n == 3 && b.value(1).max == 9);
+        VER(b.value(2).n == 10 && b.value(2).cierra == 12);
+        QTextDocument vacio(QStringLiteral("```contador:5\n```"));
+        VER(bloques(&vacio).value(0).n == 0 && bloques(&vacio).size() == 1);
+        s.nota("uno\ndos\ntres");
+        s.tras("un");
+        s.ay()->insertarContador(280);
+        VER(s.texto() == "uno\n```contador:280\n\n```\ndos\ntres");
+        s.nota("uno\ndos\ntres");
+        s.ay()->elegirTrozo(1, 6);
+        s.ay()->insertarContador(60);
+        VER(s.texto() == "```contador:60\nuno\ndos\n```\ntres");
+        s.ay()->deshacer();
+        VER(s.texto() == "uno\ndos\ntres");
+        s.nota("");
+        s.ay()->insertarContador(60);
+        VER(s.texto() == "```contador:60\n\n```");
+    }
+    { // Las fechas, como se elijan.
+        const QDate f(2026, 12, 31);
+        VER(datos::fechaEscrita(f, {}) == "2026-12-31" && datos::fechaEscrita(f, "dd/MM/yyyy") == "31/12/2026" && datos::fechaEscrita(f, "d 'de' MMMM 'de' yyyy") == "31 de diciembre de 2026");
+        VER(datos::expandir("a {{date}} b", f, "dd-MM-yyyy") == "a 31-12-2026 b");
+    }
+    { // Ajustes que van con la bóveda.
+        QTemporaryDir t;
+        QSettings a = Preferencias::ajustes();
+        const auto antes = Viaje::reunir();
+        a.setValue("cursorForma", 1);
+        a.setValue("letra", 22);
+        a.setValue("atajos", QVariantMap{{"negrita", "Ctrl+J"}, {"cita", ""}});
+        a.sync();
+        const QString archivo = t.path() + "/.doctext/ajustes-plus.json";
+        {
+            Viaje v;
+            v.ponerBoveda(t.path(), false);
+            VER(!v.activo() && !v.llevar(true).isEmpty() && !QFile::exists(archivo));
+            v.ponerBoveda(t.path(), true);
+            VER(v.llevar(true).isEmpty() && v.activo() && QFile::exists(archivo));
+            a.setValue("cursorForma", 2);
+            a.sync();
+            v.tocar();
+        } // al cerrar, lo pendiente se apunta
+        a.setValue("cursorForma", 0);
+        a.setValue("letra", 12);
+        a.remove("atajos");
+        a.setValue("anchoTexto", 2); // en el otro equipo estaba como de fábrica
+        a.sync();
+        Viaje v;
+        int veces = 0;
+        QObject::connect(&v, &Viaje::traidos, [&] { ++veces; });
+        v.ponerBoveda(t.path(), true);
+        a.sync();
+        VER(veces == 1 && a.value("cursorForma").toInt() == 2 && a.value("letra").toInt() == 12 && !a.contains("anchoTexto"));
+        VER(a.value("atajos").toMap().value("negrita") == "Ctrl+J" && a.value("atajos").toMap().contains("cita"));
+        VER(v.llevar(false).isEmpty() && !QFile::exists(archivo) && !v.activo());
+        { // uno estropeado no se aplica ni se pisa
+            QFile f(archivo);
+            VER(f.open(QIODevice::WriteOnly));
+            f.write("{ roto");
+            f.close();
+            Viaje otro;
+            otro.ponerBoveda(t.path(), true);
+            VER(!otro.activo());
+        }
+        a.remove("atajos");
+        a.remove("cursorForma");
+        a.remove("letra");
+        Viaje::aplicar(antes);
     }
     enLaAgenda(s, false);
     enLosProcesos(s, false);
