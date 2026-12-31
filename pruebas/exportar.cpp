@@ -142,6 +142,19 @@ int main(int argc, char *argv[])
         VER(sacar(QStringLiteral("a.md"), w, {{QStringLiteral("numeros"), false}}) && !enZip(ver(w)).contains(QStringLiteral("word/footer1.xml")));
         VER(sacar(QStringLiteral("vacia.md"), w) && sacar(QStringLiteral("ancha.md"), w) && enZip(ver(w)).size() == 9);
     }
+    { // EPUB: una nota, una carpeta con otras dentro, y una sin notas. Lo de dentro lo mira epubcheck, aparte.
+        const QString w = s.filePath(QStringLiteral("a.epub"));
+        VER(sacar(QStringLiteral("a.md"), w));
+        QStringList l = enZip(ver(w));
+        VER(l.value(0) == QLatin1String("mimetype") && ver(w).mid(38, 20) == "application/epub+zip" && l.contains(QStringLiteral("OEBPS/nav.xhtml")) && l.contains(QStringLiteral("OEBPS/img/f1.png")));
+        VER(l.filter(QStringLiteral("OEBPS/c")).filter(QStringLiteral(".xhtml")).size() == 2); // «Uno» y «Tres»
+        VER(sacar({}, w, {{QStringLiteral("carpeta"), true}, {QStringLiteral("titulo"), QStringLiteral("Todo")}, {QStringLiteral("idioma"), QStringLiteral("no vale")}}));
+        VER(enZip(ver(w)).filter(QStringLiteral("OEBPS/c")).filter(QStringLiteral(".xhtml")).size() == 5);
+        QFile::rename(t.filePath(QStringLiteral("b.md")), t.filePath(QStringLiteral("b.quitada")));
+        VER(!sacar({}, w, {{QStringLiteral("carpeta"), true}}) && error.contains(QStringLiteral("«b»"))); // no se deja nada sin decirlo
+        QFile::rename(t.filePath(QStringLiteral("b.quitada")), t.filePath(QStringLiteral("b.md")));
+        VER(!sacar(QStringLiteral("nohay"), w, {{QStringLiteral("carpeta"), true}}) && !error.isEmpty() && !e.ocupado());
+    }
     { // PDF: páginas, tabla que no cabe, nota vacía y un destino imposible
         VER(sacar(QStringLiteral("larga.md"), s.filePath(QStringLiteral("larga.pdf"))) && paginas(ver(s.filePath(QStringLiteral("larga.pdf")))) > 10);
         VER(sacar(QStringLiteral("ancha.md"), s.filePath(QStringLiteral("ancha.pdf"))));

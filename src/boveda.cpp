@@ -11,6 +11,7 @@
 #include "texto.h"
 
 #include <QDateTime>
+#include <QCollator>
 #include <QDir>
 #include <QDirIterator>
 #include <QLocale>
@@ -1672,6 +1673,44 @@ Leyente Boveda::leyente() const
     };
     l.texto = [this](const QString &ruta) { return textoDe(m_indice->numeroDe(ruta)); };
     return l;
+}
+
+Leyente Boveda::leyenteAparte() const
+{
+    Leyente l = leyente();
+    QHash<QString, QString> abiertas;
+    for (const Editor *e : m_sesion->documentos()->lista())
+        abiertas.insert(e->ruta(), e->texto());
+    l.texto = [indice = m_indice, abiertas](const QString &ruta) {
+        if (const auto i = abiertas.constFind(ruta); i != abiertas.cend())
+            return *i;
+        const int n = indice ? indice->numeroDe(ruta) : -1;
+        return n < 0 ? QString() : leerTexto(indice->archivo(n));
+    };
+    return l;
+}
+
+QStringList Boveda::notasDentro(const QString &carpeta) const
+{
+    QStringList r;
+    if (m_indice)
+        for (const Nota &n : m_indice->notas)
+            if (carpeta.isEmpty() || n.ruta.startsWith(carpeta + QLatin1Char('/')))
+                r += n.ruta;
+    QCollator c(QLocale(QLocale::Spanish));
+    c.setNumericMode(true);
+    c.setCaseSensitivity(Qt::CaseInsensitive);
+    std::sort(r.begin(), r.end(), [&](const QString &a, const QString &b) {
+        const QStringList x = a.split(QLatin1Char('/')), y = b.split(QLatin1Char('/'));
+        qsizetype i = 0;
+        while (i + 1 < x.size() && i + 1 < y.size() && x[i] == y[i])
+            ++i;
+        if ((i + 1 < x.size()) != (i + 1 < y.size()))
+            return i + 1 < x.size(); // las carpetas, antes
+        const int n = c.compare(x[i], y[i]);
+        return n ? n < 0 : a < b;
+    });
+    return r;
 }
 
 QString Boveda::enlaceEscrito(const QString &texto, int posicion) const

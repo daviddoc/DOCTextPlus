@@ -1,14 +1,8 @@
 #include "exportar_dentro.h"
 #include "zip.h"
 
-#include <QBuffer>
 #include <QDateTime>
-#include <QFile>
-#include <QImageReader>
-#include <QPainter>
 #include <QSaveFile>
-#include <QSet>
-#include <QSvgRenderer>
 #include <QTextBlock>
 #include <QTextDocument>
 
@@ -460,19 +454,7 @@ private:
     {
         const QString nombre = b.html.section(QLatin1Char('/'), -1);
         const auto nada = [&] { return tirada(QStringLiteral("No se puede enseñar «%1»").arg(nombre), QStringLiteral("<w:i/>")); };
-        const bool svg = b.html.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive);
-        QImageReader lee(b.html);
-        lee.setAutoTransform(true);
-        QSvgRenderer dibujo;
-        QSizeF s;
-        if (svg) {
-            dibujo.load(b.html);
-            s = dibujo.isValid() ? QSizeF(dibujo.defaultSize()) : QSizeF();
-        } else {
-            s = lee.size();
-            if (lee.transformation() & QImageIOHandler::TransformationRotate90)
-                s.transpose();
-        }
+        const QSizeF s = medidaDe(b.html);
         if (s.isEmpty())
             return nada();
         double w = qMin(b.nivel > 0 ? double(b.nivel) : s.width(), sitio()), h = w * s.height() / s.width();
@@ -485,34 +467,8 @@ private:
         const QString clave = b.html + QLatin1Char('|') + QString::number(int(px));
         int cual = m_puestas.value(clave, -1);
         if (cual < 0) {
-            QByteArray d;
-            QString ext = QString::fromLatin1(lee.format()).toLower();
-            if (ext == QLatin1String("jpeg"))
-                ext = QStringLiteral("jpg");
-            const bool vale = !svg && (ext == QLatin1String("jpg") || ext == QLatin1String("png") || ext == QLatin1String("gif"));
-            if (vale && (ext == QLatin1String("gif") || (s.width() <= px * 1.5 && lee.transformation() == QImageIOHandler::TransformationNone))) {
-                QFile f(b.html);
-                if (f.open(QIODevice::ReadOnly))
-                    d = f.readAll();
-            } else {
-                QImage i;
-                if (svg) {
-                    i = QImage(QSizeF(px, px * s.height() / s.width()).toSize().expandedTo({1, 1}), QImage::Format_ARGB32_Premultiplied);
-                    i.fill(Qt::transparent);
-                    QPainter q(&i);
-                    dibujo.render(&q);
-                } else {
-                    if (s.width() > px * 1.2)
-                        lee.setScaledSize((QSizeF(lee.size()) * (px / s.width())).toSize().expandedTo({1, 1}));
-                    i = lee.read();
-                }
-                if (ext != QLatin1String("jpg"))
-                    ext = QStringLiteral("png");
-                QBuffer buf(&d);
-                buf.open(QIODevice::WriteOnly);
-                if (i.isNull() || !i.save(&buf, ext == QLatin1String("jpg") ? "JPG" : "PNG", ext == QLatin1String("jpg") ? 90 : -1))
-                    return nada();
-            }
+            QString ext;
+            const QByteArray d = prepararFoto(b.html, px, false, &ext);
             if (d.isEmpty())
                 return nada();
             cual = int(m_fotos.size());

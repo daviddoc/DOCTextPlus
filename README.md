@@ -11,7 +11,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 3. **Escribir** (hecha): tablas, listas, títulos, llamadas, plegado, snippets, personas, etiquetas (también renombrarlas en todas las notas) y autocompletado.
 4. **Agenda y Procesos** (en marcha): la agenda y los procesos están hechos, con el buscador único.
 5. **Android** (primera versión hecha): archivos sueltos de otras apps y bóveda en una carpeta del dispositivo. También la barra de botones sobre el teclado.
-6. **El resto** (exportar a PDF, Word y HTML, hecho): EPUB, ver PDF, audio, tarjetas, temas y actualizaciones.
+6. **El resto** (exportar, hecho): ver PDF, audio, tarjetas, temas y actualizaciones.
 
 ## Cómo cuida las notas
 
@@ -86,9 +86,10 @@ Aquí la búsqueda es exacta: ni letras salteadas ni tildes de más.
 
 ## Exportar
 
-- **Exportar…** (menú de la nota, botón derecho en el árbol o Ctrl+K): **PDF**, **Word** o **HTML**. EPUB llegará después. Se recuerda lo último que se eligió.
+- **Exportar…** (menú de la nota, botón derecho en el árbol o Ctrl+K): **PDF**, **Word**, **EPUB** o **HTML**. Se recuerda lo último que se eligió.
 - **PDF**: hoja A4 vertical u horizontal, márgenes y letra; con índice, enlaces y número de página. Una tabla ancha encoge un poco; si no basta, va en una hoja horizontal; y si tampoco, se reparte en varias repitiendo la columna que dice qué es cada fila.
 - **Word** (.docx): para seguir editándolo. Títulos, listas y tablas propios de Word, casillas que se marcan, imágenes y enlaces. Las tablas anchas, como en el PDF.
+- **EPUB**: para un lector de libros. De una nota, con un capítulo por cada título grande; o de una **carpeta entera** (botón derecho en el árbol, o Ctrl+K), con un capítulo por nota, el índice por carpetas y los enlaces entre ellas. Si se vuelve a exportar, el lector lo toma por el mismo libro.
 - **HTML**: un solo archivo, con las imágenes dentro.
 - Siempre en claro. Los enlaces a otras notas y las etiquetas quedan como texto.
 

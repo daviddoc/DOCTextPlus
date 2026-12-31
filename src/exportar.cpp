@@ -1,12 +1,16 @@
-#include "exportar_dentro.h"
+#include "exportar_html.h"
 #include "boveda.h"
 #include "texto.h"
 
+#include <QBuffer>
 #include <QDir>
 #include <QFile>
 #include <QFontMetricsF>
 #include <QGuiApplication>
+#include <QImageReader>
 #include <QMimeDatabase>
+#include <QPainter>
+#include <QSvgRenderer>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -14,6 +18,8 @@
 #include <QThread>
 
 #include <algorithm>
+#include <cctype>
+#include <cstring>
 
 namespace exportar {
 
@@ -44,8 +50,23 @@ QString ancla(const QString &titulo)
     return claveDeEncabezado(titulo).simplified().replace(QLatin1Char(' '), QLatin1Char('-'));
 }
 
-// Fuera del programa, los enlaces a otras notas y las etiquetas no llevan a ninguna parte: se queda el texto.
-QString sinPropios(const QString &html, bool anclas)
+// Los caracteres que una dirección no puede llevar tal cual. Word, si los ve, da el archivo por dañado.
+static QString direccion(const QString &html)
+{
+    QString a = html, r;
+    a.replace(QLatin1String("&quot;"), QLatin1String("\"")).replace(QLatin1String("&lt;"), QLatin1String("<")).replace(QLatin1String("&gt;"), QLatin1String(">")).replace(QLatin1String("&amp;"), QLatin1String("&"));
+    const auto hexa = [&](qsizetype i) { return i < a.size() && a[i].unicode() < 128 && std::isxdigit(a[i].unicode()); };
+    for (qsizetype i = 0; i < a.size(); ++i) {
+        const ushort c = a[i].unicode();
+        if (c <= 0x20 || c == 0x7F || (c < 128 && std::strchr("\"<>\\^`{|}[]", c)) || (c == '%' && !(hexa(i + 1) && hexa(i + 2))) || (c == '#' && a.indexOf(QLatin1Char('#')) < i))
+            r += QStringLiteral("%%1").arg(c, 2, 16, QLatin1Char('0')).toUpper();
+        else
+            r += a[i];
+    }
+    return r.toHtmlEscaped();
+}
+
+QString sinPropios(const QString &html, const Lleva &lleva)
 {
     static const RE re(QStringLiteral("<a href=\"([^\"]*)\"([^>]*)>(.*?)</a>"), RE::DotMatchesEverythingOption);
     static const RE malo(QStringLiteral("^\\s*(?:nota|etiqueta|archivo|javascript|vbscript|data):"), RE::CaseInsensitiveOption);
@@ -55,16 +76,84 @@ QString sinPropios(const QString &html, bool anclas)
         const auto m = it.next();
         r += QStringView(html).mid(p, m.capturedStart() - p);
         p = m.capturedEnd();
-        const QString a = m.captured(1);
-        if (!malo.match(a).hasMatch())
-            r += m.captured();
-        else if (anclas && a.startsWith(QLatin1String("nota:#")))
-            r += QStringLiteral("<a href=\"#") + ancla(a.section(QLatin1Char('#'), -1).replace(QLatin1String("&quot;"), QLatin1String("\"")).replace(QLatin1String("&amp;"), QLatin1String("&"))).toHtmlEscaped() + QStringLiteral("\"") + m.captured(2) + QLatin1Char('>') + m.captured(3) + QStringLiteral("</a>");
-        else
-            r += QStringLiteral("<span") + m.captured(2) + QLatin1Char('>') + m.captured(3) + QStringLiteral("</span>");
+        QString a = m.captured(1);
+        if (!malo.match(a).hasMatch()) {
+            r += QStringLiteral("<a href=\"") + direccion(a) + QStringLiteral("\"") + m.captured(2) + QLatin1Char('>') + m.captured(3) + QStringLiteral("</a>");
+            continue;
+        }
+        a = lleva && a.startsWith(QLatin1String("nota:")) ? lleva(a.mid(5).replace(QLatin1String("&quot;"), QLatin1String("\"")).replace(QLatin1String("&lt;"), QLatin1String("<")).replace(QLatin1String("&gt;"), QLatin1String(">")).replace(QLatin1String("&amp;"), QLatin1String("&"))) : QString();
+        r += a.isEmpty() ? QStringLiteral("<span") + m.captured(2) + QLatin1Char('>') + m.captured(3) + QStringLiteral("</span>")
+                         : QStringLiteral("<a href=\"") + a.toHtmlEscaped() + QStringLiteral("\"") + m.captured(2) + QLatin1Char('>') + m.captured(3) + QStringLiteral("</a>");
     }
     r += QStringView(html).mid(p);
     return r;
+}
+QString sinPropios(const QString &html, bool anclas)
+{
+    if (!anclas)
+        return sinPropios(html, Lleva());
+    return sinPropios(html, Lleva([](const QString &d) { return d.startsWith(QLatin1Char('#')) ? QLatin1Char('#') + ancla(d.section(QLatin1Char('#'), -1)) : QString(); }));
+}
+
+// ---------- Imágenes ----------
+
+static bool esSvg(const QString &archivo) { return archivo.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive); }
+
+QSizeF medidaDe(const QString &archivo)
+{
+    if (esSvg(archivo)) {
+        QSvgRenderer r(archivo);
+        return r.isValid() ? QSizeF(r.defaultSize()) : QSizeF();
+    }
+    QImageReader r(archivo);
+    r.setAutoTransform(true);
+    QSizeF s = r.size();
+    if (r.transformation() & QImageIOHandler::TransformationRotate90)
+        s.transpose();
+    return s;
+}
+
+QByteArray prepararFoto(const QString &archivo, double px, bool conSvg, QString *extension)
+{
+    const auto entera = [&]() -> QByteArray {
+        QFile f(archivo);
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    };
+    const bool svg = esSvg(archivo);
+    if (svg && conSvg) {
+        *extension = QStringLiteral("svg");
+        return entera();
+    }
+    const QSizeF s = medidaDe(archivo);
+    if (s.isEmpty())
+        return {};
+    QImageReader lee(archivo);
+    lee.setAutoTransform(true);
+    QString ext = svg ? QString() : QString::fromLatin1(lee.format()).toLower();
+    if (ext == QLatin1String("jpeg"))
+        ext = QStringLiteral("jpg");
+    if (ext == QLatin1String("gif") || ((ext == QLatin1String("jpg") || ext == QLatin1String("png")) && s.width() <= px * 1.5 && lee.transformation() == QImageIOHandler::TransformationNone)) {
+        *extension = ext;
+        return entera();
+    }
+    QImage i;
+    if (svg) {
+        i = QImage(QSizeF(px, px * s.height() / s.width()).toSize().expandedTo({1, 1}), QImage::Format_ARGB32_Premultiplied);
+        i.fill(Qt::transparent);
+        QSvgRenderer r(archivo);
+        QPainter q(&i);
+        r.render(&q);
+    } else {
+        if (s.width() > px * 1.2)
+            lee.setScaledSize((QSizeF(lee.size()) * (px / s.width())).toSize().expandedTo({1, 1}));
+        i = lee.read();
+    }
+    const bool jpg = ext == QLatin1String("jpg");
+    *extension = jpg ? ext : QStringLiteral("png");
+    QByteArray d;
+    QBuffer b(&d);
+    b.open(QIODevice::WriteOnly);
+    return !i.isNull() && i.save(&b, jpg ? "JPG" : "PNG", jpg ? 90 : -1) ? d : QByteArray();
 }
 
 // ---------- HTML ----------
@@ -78,151 +167,27 @@ p { margin: .7em 0; } ul, ol { margin: .7em 0; padding-left: 1.7em; } li > p { m
 li.tarea { list-style: none; } li.tarea > input { float: left; margin: .35em 0 0 -1.4em; } li.hecha > p { color: #6a737d; }
 code, pre { font-family: 'DejaVu Sans Mono', Consolas, monospace; } pre { background: #f1f3f5; border-radius: 6px; padding: .8em 1em; white-space: pre-wrap; font-size: .87em; }
 blockquote, .incrustada, .propiedades { margin: 1em 0; padding: .05em 1em; border-left: 3px solid #b8bec4; } .incrustada { border-color: #1d78b5; } .cabecera { font-size: .87em; font-weight: bold; color: #6a737d; }
-.llamada { margin: 1em 0; padding: .1em 1em .3em; border-left: 4px solid var(--c); background: color-mix(in srgb, var(--c) 10%, #fff); border-radius: 0 6px 6px 0; } .llamada > .titulo { font-weight: bold; color: var(--c); }
+.llamada { margin: 1em 0; padding: .1em 1em .3em; border-left: 4px solid #1d78b5; border-radius: 0 6px 6px 0; } .llamada > .titulo { font-weight: bold; }
 .tabla { overflow-x: auto; margin: 1em 0; } table { border-collapse: collapse; font-size: .94em; } th, td { border: 1px solid #c8ccd0; padding: .35em .6em; text-align: left; vertical-align: top; } th { background: #f1f3f5; } tr:nth-child(even) td { background: #f8f9fa; }
 .falta { color: #6a737d; font-style: italic; } .cuenta { float: right; font-size: .8em; color: #6a737d; }
 @media print { body { margin: 0; max-width: none; } pre, img, tr, .llamada { break-inside: avoid; } h1, h2, h3 { break-after: avoid; } .tabla { overflow: visible; } }
 @page { margin: 18mm; })";
 
-// De los trozos, cada uno con lo que lleva alrededor, a listas y citas unas dentro de otras.
-class Html
-{
-public:
-    Html(QIODevice &s, const Opciones &o) : m_s(s), m_o(o) {}
-
-    void entero(const QList<Bloque> &b)
-    {
-        poner(QStringLiteral("<!DOCTYPE html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>") + m_o.titulo.toHtmlEscaped() + QStringLiteral("</title>\n"));
-        if (!m_o.autor.isEmpty())
-            poner(QStringLiteral("<meta name=\"author\" content=\"") + m_o.autor.toHtmlEscaped() + QStringLiteral("\">\n"));
-        poner(QStringLiteral("<style>\n") + QLatin1String(Estilo) + QStringLiteral("\n</style>\n</head>\n<body>\n"));
-        if (m_o.conTitulo && (b.isEmpty() || b.first().tipo != Bloque::Titulo || b.first().nivel != 1))
-            poner(QStringLiteral("<h1>") + m_o.titulo.toHtmlEscaped() + QStringLiteral("</h1>\n"));
-        for (const Bloque &x : b) {
-            if (cancelado(m_o))
-                return;
-            capas(x);
-            trozo(x);
-        }
-        cerrarHasta(0);
-        poner(QStringLiteral("</body>\n</html>\n"));
-    }
-
-private:
-    struct Abierta {
-        bool lista, numerada;
-        int id;
-        int numero;
-        bool cita;
-    };
-    void poner(const QString &s) { m_s.write(s.toUtf8()); }
-    void cerrarHasta(qsizetype n)
-    {
-        while (m_abiertas.size() > n) {
-            const Abierta a = m_abiertas.takeLast();
-            poner(a.cita ? QStringLiteral("</blockquote>\n") : !a.lista ? QStringLiteral("</div>\n") : a.numerada ? QStringLiteral("</li>\n</ol>\n") : QStringLiteral("</li>\n</ul>\n"));
-        }
-    }
-    void capas(const Bloque &b)
-    {
-        const bool punto = !b.marca.isEmpty() || b.casilla >= 0;
-        qsizetype suyo = -1; // la lista de la que es el punto
-        for (qsizetype i = b.capas.size() - 1; punto && suyo < 0 && i >= 0; --i)
-            if (!b.capas[i].id)
-                suyo = i;
-        qsizetype n = 0;
-        while (n < m_abiertas.size() && n < b.capas.size() && n != suyo && m_abiertas[n].id == b.capas[n].id && (b.capas[n].id || m_abiertas[n].numerada == (b.capas[n].ancho == 30)))
-            ++n;
-        const int numero = b.marca.isEmpty() ? 0 : b.marca.left(b.marca.size() - 1).toInt();
-        const QString li = b.casilla < 0 ? QStringLiteral("<li>") : QStringLiteral("<li class=\"tarea%1\"><input type=\"checkbox\" disabled%2>").arg(b.casilla ? QStringLiteral(" hecha") : QString(), b.casilla ? QStringLiteral(" checked") : QString());
-        if (n == suyo && n < m_abiertas.size() && m_abiertas[n].lista && m_abiertas[n].numerada == (b.capas[n].ancho == 30) && (!m_abiertas[n].numerada || numero == m_abiertas[n].numero + 1)) {
-            cerrarHasta(n + 1);
-            poner(QStringLiteral("</li>\n") + li);
-            m_abiertas[n].numero = numero;
-            ++n;
-        } else {
-            cerrarHasta(n);
-        }
-        for (; n < b.capas.size(); ++n) {
-            const Capa &c = b.capas[n];
-            const bool numerada = !c.id && c.ancho == 30;
-            if (c.id)
-                poner(c.fondo ? QStringLiteral("<div class=\"llamada\" style=\"--c:%1\">\n").arg(c.color.name())
-                              : b.tipo == Bloque::Nota ? QStringLiteral("<div class=\"incrustada\">\n") : b.tipo == Bloque::Propiedad ? QStringLiteral("<div class=\"propiedades\">\n") : QStringLiteral("<blockquote>\n"));
-            else
-                poner((numerada ? numero > 1 && n == suyo ? QStringLiteral("<ol start=\"%1\">\n").arg(numero) : QStringLiteral("<ol>\n") : QStringLiteral("<ul>\n")) + (n == suyo ? li : QStringLiteral("<li>")));
-            m_abiertas += Abierta{!c.id, numerada, c.id, n == suyo ? numero : 0, c.id && !c.fondo && b.tipo != Bloque::Nota && b.tipo != Bloque::Propiedad};
-        }
-    }
-    void trozo(const Bloque &b)
-    {
-        const QString h = sinPropios(b.html, true);
-        switch (b.tipo) {
-        case Bloque::Texto:
-        case Bloque::Propiedad:
-            poner(QStringLiteral("<p>") + h + QStringLiteral("</p>\n"));
-            break;
-        case Bloque::Titulo: {
-            QString id = ancla(b.plano);
-            if (const int n = m_ids[id]++; n > 0)
-                id += QStringLiteral("-%1").arg(n + 1);
-            poner(QStringLiteral("<h%1 id=\"%2\">%3</h%1>\n").arg(QString::number(b.nivel), id.toHtmlEscaped(), h));
-            break;
-        }
-        case Bloque::Codigo:
-            if (b.nivel & 1)
-                poner((b.cuenta.isEmpty() ? QString() : QStringLiteral("<div class=\"cuenta\">%1</div>").arg(b.cuenta)) + QStringLiteral("<pre><code>"));
-            poner(h + (b.nivel & 2 ? QStringLiteral("</code></pre>\n") : QStringLiteral("\n")));
-            break;
-        case Bloque::Fila: {
-            if (b.nivel == 0)
-                poner(QStringLiteral("<div class=\"tabla\"><table>\n<thead>\n"));
-            QString f = QStringLiteral("<tr>");
-            const QString t = b.nivel ? QStringLiteral("td") : QStringLiteral("th");
-            for (int i = 0; i < b.tabla->lados.size(); ++i) {
-                const QString &l = b.tabla->lados[i];
-                f += QLatin1Char('<') + t + (l == QLatin1String("left") ? QString() : QStringLiteral(" style=\"text-align:%1\"").arg(l)) + QLatin1Char('>') + sinPropios(b.celdas.value(i), true) + QStringLiteral("</") + t + QLatin1Char('>');
-            }
-            poner(f + QStringLiteral("</tr>\n") + (b.nivel ? QString() : QStringLiteral("</thead>\n<tbody>\n")));
-            if (b.nivel == b.tabla->filas - 1)
-                poner(QStringLiteral("</tbody>\n</table></div>\n"));
-            break;
-        }
-        case Bloque::Raya:
-            poner(QStringLiteral("<hr>\n"));
-            break;
-        case Bloque::Imagen: {
-            QFile f(b.html);
-            const QString nombre = b.html.section(QLatin1Char('/'), -1);
-            if (!f.open(QIODevice::ReadOnly)) {
-                poner(QStringLiteral("<p class=\"falta\">No se puede leer «%1»</p>\n").arg(nombre.toHtmlEscaped()));
-                break;
-            }
-            poner(QStringLiteral("<p><img alt=\"%1\"%2 src=\"data:%3;base64,").arg(nombre.toHtmlEscaped(), b.nivel > 0 ? QStringLiteral(" width=\"%1\"").arg(b.nivel) : QString(), QMimeDatabase().mimeTypeForFile(b.html, QMimeDatabase::MatchExtension).name()));
-            while (!f.atEnd()) // de tres en tres: así los trozos encajan
-                m_s.write(f.read(3 * 64 * 1024).toBase64());
-            poner(QStringLiteral("\"></p>\n"));
-            break;
-        }
-        case Bloque::Falta:
-            poner(QStringLiteral("<p class=\"falta\">") + h + QStringLiteral("</p>\n"));
-            break;
-        case Bloque::Llamada:
-            poner(QStringLiteral("<p class=\"titulo\">") + h + QStringLiteral("</p>\n"));
-            break;
-        case Bloque::Nota:
-            poner(QStringLiteral("<p class=\"cabecera\">") + h + QStringLiteral("</p>\n"));
-            break;
-        }
-    }
-
-    QIODevice &m_s;
-    const Opciones &m_o;
-    QList<Abierta> m_abiertas;
-    QHash<QString, int> m_ids;
-};
-
 } // namespace
+
+// Una página suelta, con todo dentro.
+static void pagina(QIODevice &s, const QList<Bloque> &b, const Opciones &o)
+{
+    const auto poner = [&](const QString &x) { s.write(x.toUtf8()); };
+    poner(QStringLiteral("<!DOCTYPE html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>") + o.titulo.toHtmlEscaped() + QStringLiteral("</title>\n"));
+    if (!o.autor.isEmpty())
+        poner(QStringLiteral("<meta name=\"author\" content=\"") + o.autor.toHtmlEscaped() + QStringLiteral("\">\n"));
+    poner(QStringLiteral("<style>\n") + QLatin1String(Estilo) + QStringLiteral("\n</style>\n</head>\n<body>\n"));
+    if (Html::ponerTitulo(b, o))
+        poner(QStringLiteral("<h1>") + o.titulo.toHtmlEscaped() + QStringLiteral("</h1>\n"));
+    Html(s, o).cuerpo(b, 0, b.size());
+    poner(QStringLiteral("</body>\n</html>\n"));
+}
 
 QString aHtml(const QList<Bloque> &b, const Opciones &o, const QString &archivo)
 {
@@ -230,7 +195,7 @@ QString aHtml(const QList<Bloque> &b, const Opciones &o, const QString &archivo)
     f.setDirectWriteFallback(true);
     if (!f.open(QIODevice::WriteOnly))
         return f.errorString();
-    Html(f, o).entero(b);
+    pagina(f, b, o);
     if (cancelado(o)) {
         f.cancelWriting();
         return QStringLiteral("Cancelado.");
@@ -286,11 +251,34 @@ void Exportador::exportar(const QVariantMap &d, const QString &destino)
     o.letra = qBound(7.0, d.value(QStringLiteral("letra"), 11).toDouble(), 20.0);
     o.familia = QGuiApplication::font().family();
     o.cancelar = m_cancelar = std::make_shared<std::atomic_bool>(false);
-    const QString formato = d.value(QStringLiteral("formato")).toString();
-    const auto sacar = formato == QLatin1String("html") ? &exportar::aHtml : formato == QLatin1String("docx") ? &exportar::aWord : &exportar::aPdf;
-    const QList<Bloque> b = exportar::trozos(d.value(QStringLiteral("texto")).toString(), d.value(QStringLiteral("ruta")).toString(), m_boveda->leyente(), o);
+    o.idioma = d.value(QStringLiteral("idioma")).toString().trimmed();
+    static const QRegularExpression idioma(QStringLiteral("^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$"));
+    if (!idioma.match(o.idioma).hasMatch())
+        o.idioma = QStringLiteral("es");
+    const QString formato = d.value(QStringLiteral("formato")).toString(), ruta = d.value(QStringLiteral("ruta")).toString(), texto = d.value(QStringLiteral("texto")).toString();
     const auto error = std::make_shared<QString>();
-    m_hilo = QThread::create([b, o, destino, sacar, error] { *error = sacar(b, o, destino); });
+    if (formato == QLatin1String("epub")) {
+        QList<exportar::Capitulo> notas;
+        const bool carpeta = d.value(QStringLiteral("carpeta")).toBool();
+        if (carpeta)
+            for (const QString &r : m_boveda->notasDentro(ruta)) {
+                QStringList donde = (ruta.isEmpty() ? r : r.mid(ruta.size() + 1)).split(QLatin1Char('/'));
+                const QString nombre = donde.takeLast();
+                notas += exportar::Capitulo{r, nombre.left(nombre.lastIndexOf(QLatin1Char('.'))), donde, {}, false, m_boveda->esEjemplo() ? QString() : m_boveda->ruta() + QLatin1Char('/') + r};
+            }
+        else
+            notas += exportar::Capitulo{ruta, o.titulo, {}, texto, true, {}};
+        if (notas.isEmpty()) {
+            emit hecho(destino, tr("Esa carpeta no tiene notas."));
+            return;
+        }
+        o.clave = m_boveda->ruta() + QLatin1Char('|') + ruta;
+        m_hilo = QThread::create([notas, l = m_boveda->leyenteAparte(), o, destino, error] { *error = exportar::aEpub(notas, l, o, destino); });
+    } else {
+        const auto sacar = formato == QLatin1String("html") ? &exportar::aHtml : formato == QLatin1String("docx") ? &exportar::aWord : &exportar::aPdf;
+        const QList<Bloque> b = exportar::trozos(texto, ruta, m_boveda->leyente(), o);
+        m_hilo = QThread::create([b, o, destino, sacar, error] { *error = sacar(b, o, destino); });
+    }
     connect(m_hilo, &QThread::finished, this, [this, destino, error] {
         m_hilo->deleteLater();
         m_hilo = nullptr;

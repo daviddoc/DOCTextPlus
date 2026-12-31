@@ -625,8 +625,9 @@ ApplicationWindow {
         if (tema.tactil)
             Qt.inputMethod.commit()
         const esta = ventana.abierta && nota.ruta === ruta
-        dlg(cExportar).pedir(ruta, esta ? nota.texto() : boveda.textoDeNota(ruta), corto(esta && (nota.externa || boveda.esSuelta(ruta)) ? externos.titulo(ruta) : ruta))
+        dlg(cExportar).pedir(ruta, esta ? nota.texto() : boveda.textoDeNota(ruta), corto(esta && (nota.externa || boveda.esSuelta(ruta)) ? externos.titulo(ruta) : ruta), false)
     }
+    function pedirExportarCarpeta(ruta: string) { dlg(cExportar).pedir(ruta, "", ruta === "" ? nombreDeCarpeta(boveda.ruta) : ruta.slice(ruta.lastIndexOf("/") + 1), true) }
     function exportar(datos: var, compartir: bool) {
         exportando = datos
         exportando.compartir = compartir
@@ -789,7 +790,8 @@ ApplicationWindow {
                 { id: "nueva-nota", nombre: "Nueva nota", atajo: "Ctrl+N", cuando: escribe, hacer: () => ventana.dlg(cNueva).pedir("", false) },
                 { id: "nueva-carpeta", nombre: "Nueva carpeta", cuando: escribe, hacer: () => ventana.dlg(cNueva).pedir("", true) },
                 { id: "guardar", nombre: "Guardar", atajo: "Ctrl+S", cuando: abierta, hacer: () => ventana.guardar() },
-                { id: "exportar", nombre: "Exportar la nota (PDF, Word, HTML)", cuando: () => ventana.abierta && !exportador.ocupado, hacer: () => ventana.pedirExportar(ventana.nota.ruta) },
+                { id: "exportar", nombre: "Exportar la nota (PDF, Word, EPUB, HTML)", cuando: () => ventana.abierta && !exportador.ocupado, hacer: () => ventana.pedirExportar(ventana.nota.ruta) },
+                { id: "exportar-carpeta", nombre: "Exportar a un libro (EPUB) la carpeta de esta nota", cuando: () => hay() && ventana.abierta && !ventana.nota.externa && !exportador.ocupado, hacer: () => { const r = ventana.nota.ruta; ventana.pedirExportarCarpeta(r.includes("/") ? r.slice(0, r.lastIndexOf("/")) : "") } },
                 { id: "guardar-como", nombre: "Guardar como (en otro sitio)", atajo: "Ctrl+Shift+S", cuando: abierta, hacer: () => ventana.guardarComo() },
                 { id: "nota-suelta", nombre: "Nota suelta nueva (borrador)", atajo: "Ctrl+Alt+N", hacer: () => ventana.notaSuelta() },
                 { id: "notas-sueltas", nombre: "Notas sueltas guardadas en el programa", hacer: () => ventana.dlg(cSueltas).open() },
@@ -1700,6 +1702,7 @@ ApplicationWindow {
             Opcion { text: "Abrir con otro programa"; visible: !menuArbol.esCarpeta && !ventana.boveda.esEjemplo; onTriggered: ventana.abrirFuera(menuArbol.entera) }
             Opcion { text: "Copiar el enlace"; visible: !menuArbol.esCarpeta; onTriggered: ventana.copiarEnlace(menuArbol.ruta) }
             Opcion { text: "Compartir…"; visible: !menuArbol.esCarpeta && ventana.externos.android && !ventana.boveda.esEjemplo; onTriggered: ventana.externos.compartirArchivo(menuArbol.entera) }
+            Opcion { text: "Exportar a un libro (EPUB)…"; visible: menuArbol.esCarpeta; enabled: !exportador.ocupado; onTriggered: ventana.pedirExportarCarpeta(menuArbol.ruta) }
             Opcion { text: "Exportar…"; visible: menuArbol.clase === "nota"; enabled: !exportador.ocupado; onTriggered: ventana.pedirExportar(menuArbol.ruta) }
             Opcion { text: "Nueva nota aquí…"; enabled: ventana.boveda.escribible; onTriggered: ventana.dlg(cNueva).pedir(menuArbol.dentro, false) }
             Opcion { text: "Nueva carpeta aquí…"; enabled: ventana.boveda.escribible; onTriggered: ventana.dlg(cNueva).pedir(menuArbol.dentro, true) }

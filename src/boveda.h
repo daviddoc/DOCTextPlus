@@ -146,6 +146,8 @@ public:
     // A dónde lleva un enlace de la vista de lectura: { nota, linea }, { archivo } o nada.
     Q_INVOKABLE QVariantMap destinoDe(const QString &enlace, const QString &desde) const;
     Leyente leyente() const; // para la vista de lectura
+    Leyente leyenteAparte() const; // para otro hilo: con lo que hay escrito ahora
+    QStringList notasDentro(const QString &carpeta) const; // en el orden del árbol; vacía, todas
     Q_INVOKABLE void refrescar();
 
     // Puntos de parecido entre lo escrito y un texto; -1 si no se parecen (para la paleta de comandos).
