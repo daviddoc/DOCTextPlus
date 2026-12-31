@@ -45,6 +45,8 @@ class Editor : public QObject
     Q_PROPERTY(bool direccion READ direccion NOTIFY cambioNota) // de otra app de Android
     Q_PROPERTY(bool lineaEnorme READ lineaEnorme NOTIFY cambioNota)
     Q_PROPERTY(bool soloLectura READ soloLectura NOTIFY cambioNota)
+    Q_PROPERTY(bool pdf READ pdf NOTIFY cambioNota) // se ve en el visor; no hay texto
+    Q_PROPERTY(QString archivo READ archivo NOTIFY cambioNota) // dónde está en el disco
     Q_PROPERTY(bool sinGuardar READ sinGuardar NOTIFY cambioEstado)
     Q_PROPERTY(bool conflicto READ conflicto NOTIFY cambioEstado)
     Q_PROPERTY(bool borradaFuera READ borradaFuera NOTIFY cambioEstado)
@@ -81,6 +83,7 @@ public:
     bool externa() const;
     bool direccion() const;
     bool soloLectura() const { return m_soloLectura; }
+    bool pdf() const { return m_ruta.endsWith(QLatin1String(".pdf"), Qt::CaseInsensitive); }
     bool lineaEnorme() const { return m_lineaEnorme; } // más de medio millón de letras seguidas
     bool sinGuardar() const { return m_sinGuardar; }
     bool conflicto() const { return m_conflicto; }

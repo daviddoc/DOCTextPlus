@@ -1,0 +1,395 @@
+import QtQuick
+import QtQuick.Controls.Basic
+import DOCTextPdf
+
+// Un PDF: leerlo, ampliarlo, buscar, el índice y copiar texto. Todo se puede hacer con el teclado.
+FocusScope {
+    id: raiz
+
+    required property string archivo
+    signal enfocada()
+    signal aviso(string texto, bool conDeshacer, bool grave)
+
+    // ---------- Tamaño ----------
+
+    property double zoom: 1       // puntos de la página por punto de pantalla
+    property bool alAncho: true   // sigue al ancho
+    readonly property double anchoMayor: { let w = 1; for (const t of doc.tamanos) w = Math.max(w, t.width); return w }
+    readonly property double escala: alAncho ? Math.max(0.1, (horizontal.width - 16) / anchoMayor) : zoom * 96 / 72
+    function ampliar(por: real) {
+        const de = escala, donde = lugar()
+        zoom = Math.max(0.25, Math.min(6, de * 72 / 96 * por))
+        alAncho = false
+        ir(donde.pagina, donde.parte)
+    }
+    function ajustar() { const d = lugar(); alAncho = true; ir(d.pagina, d.parte) }
+
+    // ---------- Dónde se está ----------
+
+    property int pagina: 0
+    function lugar(): var {
+        const i = paginas.indexAt(1, paginas.contentY + 1)
+        const p = i >= 0 ? i : pagina, f = paginas.itemAtIndex(p)
+        return { pagina: p, parte: f ? Math.max(0, Math.min(1, (paginas.contentY - f.y) / f.height)) : 0 }
+    }
+    function ir(p: int, parte: real) {
+        if (doc.paginas === 0)
+            return
+        p = Math.max(0, Math.min(doc.paginas - 1, p))
+        paginas.forceLayout()
+        paginas.positionViewAtIndex(p, ListView.Beginning)
+        paginas.forceLayout()
+        const f = paginas.itemAtIndex(p)
+        if (f && parte > 0)
+            paginas.contentY = f.y + parte * f.height
+        paginas.returnToBounds()
+        pagina = p
+    }
+    function desplazar(cuanto: real) {
+        paginas.contentY = Math.max(paginas.originY, Math.min(paginas.contentY + cuanto, paginas.originY + Math.max(0, paginas.contentHeight - paginas.height)))
+    }
+    function apuntar() {
+        const d = lugar()
+        doc.apuntarLugar(d.pagina, d.parte, alAncho ? 0 : zoom)
+    }
+    function volver() { // a donde se iba
+        const l = doc.lugar()
+        alAncho = !(l.zoom > 0)
+        if (l.zoom > 0)
+            zoom = l.zoom
+        Qt.callLater(() => ir(l.pagina || 0, l.parte || 0))
+        Qt.callLater(irALaPedida)
+    }
+    function irALaPedida() {
+        const n = visorPdf.recoger(archivo)
+        if (n > 0)
+            ir(n - 1, 0)
+    }
+    Connections { target: visorPdf; function onPedida() { Qt.callLater(raiz.irALaPedida) } }
+    function enfocar() { (doc.pideClave ? clave : paginas).forceActiveFocus() }
+    onActiveFocusChanged: if (activeFocus) enfocada()
+
+    // ---------- Buscar ----------
+
+    property bool conBuscador: false
+    property int cual: -1
+    function buscar() { conBuscador = true; conIndice = false; Qt.callLater(() => campo.enfocarTodo()) }
+    function cerrarBuscador() { conBuscador = false; campo.clear(); doc.buscar(""); cual = -1; paginas.forceActiveFocus() }
+    function hallado(paso: int) {
+        if (doc.hallados === 0)
+            return
+        cual = (cual + paso + doc.hallados) % doc.hallados
+        const p = doc.paginaDe(cual), m = doc.marcasDe(p).find(x => x.n === cual)
+        ir(p, 0)
+        if (m)
+            desplazar(m.y * escala - paginas.height / 3)
+    }
+
+    // ---------- Índice ----------
+
+    property bool conIndice: false
+    function indice() {
+        if (doc.indice.length === 0) {
+            aviso("Este PDF no tiene índice.", false, false)
+            return
+        }
+        conIndice = !conIndice
+        if (conIndice) {
+            let i = 0
+            while (i + 1 < doc.indice.length && doc.indice[i + 1].pagina <= pagina)
+                ++i
+            lista.currentIndex = i
+            lista.positionViewAtIndex(i, ListView.Center)
+            lista.forceActiveFocus()
+        } else {
+            paginas.forceActiveFocus()
+        }
+    }
+    function irAlIndice(i: int) {
+        ir(doc.indice[i].pagina, 0)
+        conIndice = false
+        paginas.forceActiveFocus()
+    }
+    function pedirPagina() { numero.forceActiveFocus(); numero.selectAll() }
+    function copiar() { if (doc.copiar()) aviso("Copiado", false, false) }
+
+    // ---------- Selección ----------
+
+    property int elegida: -1 // la página
+    property var cajas: []
+    function soltar() { elegida = -1; cajas = [] }
+
+    DocumentoPdf {
+        id: doc
+        objectName: "documentoPdf"
+        archivo: raiz.archivo
+        onArchivoChanged: raiz.volver()
+        onCambio: { raiz.soltar(); if (pideClave) Qt.callLater(raiz.enfocar) }
+        onCambioBusqueda: if (raiz.cual < 0 && hallados > 0) raiz.hallado(1)
+    }
+    Component.onDestruction: apuntar()
+
+    Rectangle { anchors.fill: parent; color: tema.ventana }
+
+    // ---------- Barra ----------
+
+    Item {
+        id: barra
+        width: parent.width
+        height: tema.tactil ? 50 : 40
+        visible: doc.paginas > 0
+        Row {
+            anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
+            spacing: 2
+            Boton { visible: doc.indice.length > 0; soloIcono: true; icono: "view-list-tree"; text: "Índice"; atajo: "I"; elegido: raiz.conIndice; onClicked: raiz.indice() }
+            Boton { text: "−"; Accessible.name: "Alejar"; onClicked: raiz.ampliar(1 / 1.2) }
+            Boton { text: "+"; Accessible.name: "Acercar"; onClicked: raiz.ampliar(1.2) }
+            Boton { soloIcono: true; icono: "zoom-fit-width"; text: "Ajustar al ancho"; atajo: "0"; elegido: raiz.alAncho; onClicked: raiz.ajustar() }
+        }
+        Row {
+            anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+            spacing: 4
+            Campo {
+                id: numero
+                objectName: "numeroPagina"
+                width: 56
+                horizontalAlignment: TextInput.AlignRight
+                inputMethodHints: Qt.ImhDigitsOnly
+                Accessible.name: "Página"
+                Binding on text { value: raiz.pagina + 1; when: !numero.activeFocus }
+                onAccepted: { raiz.ir((parseInt(text) || 1) - 1, 0); paginas.forceActiveFocus() }
+                onSalir: paginas.forceActiveFocus()
+            }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: "/ " + doc.paginas; font.pixelSize: 14; color: tema.tenue; rightPadding: 4 }
+            Boton { soloIcono: true; icono: "edit-find"; text: "Buscar"; atajo: "Ctrl+F"; elegido: raiz.conBuscador; onClicked: raiz.conBuscador ? raiz.cerrarBuscador() : raiz.buscar() }
+        }
+    }
+    Item {
+        id: fila
+        anchors.top: barra.bottom
+        width: parent.width
+        height: visible ? campo.implicitHeight + 8 : 0
+        visible: raiz.conBuscador
+        Campo {
+            id: campo
+            objectName: "buscarPdf"
+            busca: true
+            anchors { left: parent.left; leftMargin: 8; right: cuantos.left; rightMargin: 8 }
+            placeholderText: "Buscar en el PDF"
+            onDisplayTextChanged: { raiz.cual = -1; doc.buscar(displayText) }
+            Keys.onPressed: e => {
+                if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Down || e.key === Qt.Key_Up) {
+                    e.accepted = true
+                    raiz.hallado(e.key === Qt.Key_Up || e.modifiers & Qt.ShiftModifier ? -1 : 1)
+                }
+            }
+            Keys.onEscapePressed: raiz.cerrarBuscador()
+        }
+        Row {
+            id: cuantos
+            anchors { right: parent.right; rightMargin: 6; verticalCenter: campo.verticalCenter }
+            spacing: 2
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                rightPadding: 6
+                text: doc.hallados > 0 ? (raiz.cual + 1) + " de " + doc.hallados + (doc.buscando ? "…" : "") : campo.displayText.trim().length < 2 ? "" : doc.buscando ? "Buscando…" : "Nada"
+                font.pixelSize: 13
+                color: tema.tenue
+            }
+            Boton { soloIcono: true; icono: "go-up"; text: "Anterior"; onClicked: raiz.hallado(-1) }
+            Boton { soloIcono: true; icono: "go-down"; text: "Siguiente"; onClicked: raiz.hallado(1) }
+        }
+    }
+
+    // ---------- Páginas ----------
+
+    Flickable {
+        id: horizontal // con mucho zoom, también a lo ancho
+        anchors { top: fila.bottom; bottom: parent.bottom; left: parent.left; right: parent.right }
+        contentWidth: Math.max(width, raiz.anchoMayor * raiz.escala + 16)
+        contentHeight: height
+        flickableDirection: Flickable.HorizontalFlick
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+        interactive: contentWidth > width
+        ScrollBar.horizontal: ScrollBar {}
+
+        ListView {
+            id: paginas
+            objectName: "paginasPdf"
+            width: horizontal.contentWidth
+            height: horizontal.height
+            model: doc.paginas
+            spacing: 8
+            topMargin: 8
+            bottomMargin: 8
+            focus: true
+            clip: true
+            cacheBuffer: 0 // cada página pintada ocupa varios MB
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar { parent: raiz; anchors { right: parent.right; top: horizontal.top; bottom: parent.bottom } }
+            onContentYChanged: { const i = indexAt(1, contentY + height / 3); if (i >= 0) raiz.pagina = i; reposo.restart() }
+            Timer { id: reposo; interval: 800; onTriggered: raiz.apuntar() }
+
+            Keys.onPressed: e => {
+                const ctrl = e.modifiers & Qt.ControlModifier, k = e.key
+                e.accepted = true
+                if (ctrl && k === Qt.Key_C) raiz.copiar()
+                else if (ctrl && k === Qt.Key_F) raiz.buscar()
+                else if (ctrl && k === Qt.Key_G) raiz.pedirPagina()
+                else if (k === Qt.Key_Plus || k === Qt.Key_Equal) raiz.ampliar(1.2)
+                else if (k === Qt.Key_Minus) raiz.ampliar(1 / 1.2)
+                else if (ctrl) e.accepted = false
+                else if (k === Qt.Key_0) raiz.ajustar()
+                else if (k === Qt.Key_I) raiz.indice()
+                else if (k === Qt.Key_Down) raiz.desplazar(60)
+                else if (k === Qt.Key_Up) raiz.desplazar(-60)
+                else if (k === Qt.Key_PageDown || k === Qt.Key_Space && !(e.modifiers & Qt.ShiftModifier)) raiz.desplazar(height * 0.9)
+                else if (k === Qt.Key_PageUp || k === Qt.Key_Space) raiz.desplazar(-height * 0.9)
+                else if (k === Qt.Key_Home) raiz.ir(0, 0)
+                else if (k === Qt.Key_End) { raiz.ir(doc.paginas - 1, 0); raiz.desplazar(1e9) }
+                else if (k === Qt.Key_Right) horizontal.contentX = Math.min(horizontal.contentWidth - horizontal.width, horizontal.contentX + 60)
+                else if (k === Qt.Key_Left) horizontal.contentX = Math.max(0, horizontal.contentX - 60)
+                else if (k === Qt.Key_Escape && (raiz.conBuscador || raiz.elegida >= 0)) { raiz.soltar(); raiz.cerrarBuscador() }
+                else e.accepted = false
+            }
+            WheelHandler {
+                acceptedModifiers: Qt.ControlModifier
+                onWheel: e => raiz.ampliar(e.angleDelta.y > 0 ? 1.1 : 1 / 1.1)
+            }
+
+            delegate: Item {
+                id: hoja
+                required property int index
+                readonly property size puntos: doc.tamanos[index] || Qt.size(595, 842)
+                width: ListView.view.width
+                height: Math.round(puntos.height * raiz.escala)
+                PaginaPdf {
+                    objectName: "pagina" + hoja.index
+                    documento: doc
+                    pagina: hoja.index
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.round(hoja.puntos.width * raiz.escala)
+                    height: parent.height
+
+                    Repeater { // lo hallado
+                        model: { doc.hallados; return doc.marcasDe(hoja.index) }
+                        Rectangle {
+                            required property var modelData
+                            x: modelData.x * raiz.escala
+                            y: modelData.y * raiz.escala
+                            width: modelData.w * raiz.escala
+                            height: modelData.h * raiz.escala
+                            color: modelData.n === raiz.cual ? "#ff8c00" : "#ffd400"
+                            opacity: 0.4
+                        }
+                    }
+                    Repeater { // lo seleccionado
+                        model: raiz.elegida === hoja.index ? raiz.cajas : []
+                        Rectangle {
+                            required property var modelData
+                            x: modelData.x * raiz.escala
+                            y: modelData.y * raiz.escala
+                            width: modelData.w * raiz.escala
+                            height: modelData.h * raiz.escala
+                            color: "#3daee9"
+                            opacity: 0.35
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.IBeamCursor
+                        property point desde
+                        property bool eligiendo: false
+                        // Con el dedo, arrastrar desplaza: se selecciona tras una pulsación larga.
+                        preventStealing: !tema.tactil || eligiendo
+                        function marca(x: real, y: real) {
+                            raiz.cajas = doc.elegir(hoja.index, Qt.point(desde.x / raiz.escala, desde.y / raiz.escala), Qt.point(x / raiz.escala, y / raiz.escala))
+                            raiz.elegida = hoja.index
+                        }
+                        onPressed: e => { paginas.forceActiveFocus(); raiz.soltar(); desde = Qt.point(e.x, e.y); eligiendo = !tema.tactil }
+                        onPressAndHold: eligiendo = true
+                        onPositionChanged: e => { if (eligiendo) marca(e.x, e.y) }
+                        onReleased: eligiendo = false
+                        onCanceled: eligiendo = false
+                    }
+                }
+            }
+        }
+    }
+    Boton { // copiar, con el dedo
+        visible: tema.tactil && raiz.cajas.length > 0
+        relleno: true
+        text: "Copiar"
+        anchors { bottom: parent.bottom; bottomMargin: 16; horizontalCenter: parent.horizontalCenter }
+        onClicked: { raiz.copiar(); raiz.soltar() }
+    }
+
+    // ---------- Índice ----------
+
+    Rectangle {
+        visible: raiz.conIndice
+        anchors { top: horizontal.top; bottom: parent.bottom; left: parent.left }
+        width: Math.min(parent.width, 300)
+        color: tema.ventana
+        border.color: tema.borde
+        ListView {
+            id: lista
+            objectName: "indicePdf"
+            anchors { fill: parent; margins: 4 }
+            model: raiz.conIndice ? doc.indice : []
+            clip: true
+            Keys.onReturnPressed: raiz.irAlIndice(currentIndex)
+            Keys.onEnterPressed: raiz.irAlIndice(currentIndex)
+            Keys.onEscapePressed: raiz.indice()
+            Keys.onPressed: e => {
+                if (e.key === Qt.Key_Home) currentIndex = 0
+                else if (e.key === Qt.Key_End) currentIndex = count - 1
+                else if (e.key === Qt.Key_PageDown) currentIndex = Math.min(count - 1, currentIndex + 10)
+                else if (e.key === Qt.Key_PageUp) currentIndex = Math.max(0, currentIndex - 10)
+                else if (e.key === Qt.Key_I) raiz.indice()
+                else return
+                e.accepted = true
+            }
+            highlightMoveDuration: 0
+            delegate: Rectangle {
+                required property int index
+                required property var modelData
+                width: ListView.view.width
+                height: Math.max(tema.tactil ? 44 : 28, letrero.height + 8)
+                radius: 5
+                color: ListView.isCurrentItem ? tema.sobre : "transparent"
+                Text {
+                    id: letrero
+                    x: 8 + modelData.nivel * 14
+                    width: parent.width - x - 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: modelData.titulo
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 14
+                    color: tema.texto
+                }
+                MouseArea { anchors.fill: parent; onClicked: raiz.irAlIndice(index) }
+            }
+        }
+    }
+
+    // ---------- No se puede ----------
+
+    Column {
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 40, 360)
+        spacing: 10
+        visible: doc.error !== ""
+        Text { width: parent.width; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; text: doc.error; font.pixelSize: 15; color: tema.texto }
+        Campo {
+            id: clave
+            visible: doc.pideClave
+            width: parent.width
+            echoMode: TextInput.Password
+            placeholderText: "Contraseña"
+            onAccepted: doc.abrirCon(text)
+        }
+    }
+}

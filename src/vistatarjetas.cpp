@@ -92,7 +92,13 @@ void VistaTarjetas::mirar()
 }
 
 int VistaTarjetas::cuantas() const { return int(std::count_if(m_mazo.cartas.cbegin(), m_mazo.cartas.cend(), [](const mazo::Carta &c) { return !c.pregunta.isEmpty(); })); }
-QString VistaTarjetas::nombre() const { return !m_documento ? QString() : !m_documento->externa() ? m_documento->ruta() : Progreso::actual() ? Progreso::actual()->nombreDe(m_documento->ruta(), m_documento->nombre()) : QString(); }
+QString VistaTarjetas::nombre() const
+{
+    auto *p = Progreso::actual();
+    if (!m_documento || !p)
+        return {};
+    return p->mazoDe(m_documento->externa() ? p->nombreDe(m_documento->ruta(), m_documento->nombre()) : m_documento->ruta());
+}
 QJsonObject VistaTarjetas::estado(const mazo::Carta &c) const
 {
     auto *p = Progreso::actual();

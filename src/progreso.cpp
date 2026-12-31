@@ -47,6 +47,28 @@ QString Progreso::nombreDe(const QString &archivo, const QString &nombre) const
     return !m_raiz.isEmpty() && archivo.startsWith(m_raiz + QLatin1Char('/')) ? archivo.mid(m_raiz.size() + 1) : QStringLiteral("ext:") + nombre;
 }
 
+QString Progreso::mazoDe(const QString &nombre)
+{
+    leer();
+    const bool fuera = nombre.startsWith(QLatin1String("ext:"));
+    const QString archivo = fuera ? nombre.mid(4) : nombre.section(QLatin1Char('/'), -1);
+    const QJsonObject l = m_datos.value(Mazos).toObject();
+    QStringList iguales; // los de la bóveda que se llaman así
+    for (auto m = l.begin(); m != l.end(); ++m)
+        if (!m.key().startsWith(QLatin1String("ext:")) && m.key() != nombre && m.key().section(QLatin1Char('/'), -1) == archivo)
+            iguales += m.key();
+    if (fuera)
+        return iguales.size() == 1 ? iguales.first() : nombre;
+    const QString otro = QStringLiteral("ext:") + archivo; // lo estudiado antes en el móvil se une
+    if (iguales.isEmpty() && l.contains(otro)) {
+        const QJsonObject antes = m_datos;
+        fundir(m_datos, QJsonObject{{Mazos, QJsonObject{{nombre, l.value(otro)}}}});
+        if (m_datos != antes)
+            m_espera.start();
+    }
+    return nombre;
+}
+
 static QJsonObject objeto(const QString &archivo, bool *hay = nullptr)
 {
     const Contenido c = leerNota(archivo);

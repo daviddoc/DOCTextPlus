@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DOCTextPlus VERSION 0.5.0 LANGUAGES C CXX)
+project(DOCTextPlus VERSION 0.5.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -116,6 +116,8 @@ qt_add_executable(doctextplus
     src/mazo.h
     src/progreso.cpp
     src/progreso.h
+    src/visor.cpp
+    src/visor.h
     src/vistatarjetas.cpp
     src/vistatarjetas.h
 )
@@ -195,12 +197,28 @@ qt_add_resources(doctextplus recursos
         qml/AbrirMazo.qml
         qml/Exportar.qml
         qml/Visor.qml
+        qml/VisorPdf.qml
         qml/Vista.qml
         ${EJEMPLO}
         ${RECURSOS}
 )
 
 target_link_libraries(doctextplus PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Svg)
+
+# El visor de PDF. En Linux va en una librería aparte: sin «libqt6pdf6», lo demás funciona igual.
+find_package(Qt6 QUIET COMPONENTS Pdf)
+if(Qt6Pdf_FOUND)
+    if(UNIX AND NOT APPLE AND NOT ANDROID)
+        qt_add_library(visorpdf MODULE src/pdf/visorpdf.cpp src/pdf/visorpdf.h)
+        target_link_libraries(visorpdf PRIVATE Qt6::Quick Qt6::Qml Qt6::Pdf)
+        target_compile_definitions(doctextplus PRIVATE VISOR_APARTE)
+        add_dependencies(doctextplus visorpdf)
+    else()
+        target_sources(doctextplus PRIVATE src/pdf/visorpdf.cpp src/pdf/visorpdf.h)
+        target_link_libraries(doctextplus PRIVATE Qt6::Pdf)
+        target_compile_definitions(doctextplus PRIVATE VISOR_DENTRO)
+    endif()
+endif()
 target_compile_definitions(doctextplus PRIVATE VERSION_APP="${PROJECT_VERSION}")
 
 # En Linux, el selector de carpetas se pide al portal del escritorio.
@@ -251,7 +269,7 @@ if(PRUEBAS)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     qt_add_executable(sesion pruebas/sesion.cpp ${NUCLEO} src/vigia.cpp src/vigia.h
         externo/md4c/md4c.c src/bloques.cpp src/cambios.cpp src/cursores.cpp src/ordenes.cpp src/hallar.cpp src/hallador.cpp src/hallador.h src/reemplazos.cpp src/reemplazos.h src/lectura.cpp src/lectura.h src/archivos.cpp src/colores.cpp src/arbol.cpp src/arbol.h src/boveda.cpp src/boveda.h src/diferencias.cpp src/editor.cpp src/editor.h src/externos.cpp src/externos.h
-        src/ayudas.cpp src/ayudas.h src/datos.cpp src/datos.h src/formato.cpp src/sugerir.cpp src/listas.cpp src/tablas.cpp src/lista.cpp src/lista.h src/reparto.cpp src/resaltador.cpp src/sesion.cpp src/sesion.h src/tema.cpp src/tema.h src/vistaagenda.cpp src/vistaagenda.h src/vistaprocesos.cpp src/vistaprocesos.h src/preferencias.h src/contador.cpp src/contador.h src/viaje.cpp src/viaje.h src/exportar.cpp src/exportar.h src/exportar_pdf.cpp src/exportar_word.cpp src/exportar_epub.cpp src/zip.cpp src/mazo.cpp src/progreso.cpp src/progreso.h src/vistatarjetas.cpp src/vistatarjetas.h)
+        src/ayudas.cpp src/ayudas.h src/datos.cpp src/datos.h src/formato.cpp src/sugerir.cpp src/listas.cpp src/tablas.cpp src/lista.cpp src/lista.h src/reparto.cpp src/resaltador.cpp src/sesion.cpp src/sesion.h src/tema.cpp src/tema.h src/vistaagenda.cpp src/vistaagenda.h src/vistaprocesos.cpp src/vistaprocesos.h src/preferencias.h src/contador.cpp src/contador.h src/viaje.cpp src/viaje.h src/exportar.cpp src/exportar.h src/exportar_pdf.cpp src/exportar_word.cpp src/exportar_epub.cpp src/zip.cpp src/mazo.cpp src/progreso.cpp src/progreso.h src/vistatarjetas.cpp src/vistatarjetas.h src/visor.cpp src/visor.h)
     target_include_directories(sesion PRIVATE src)
     target_link_libraries(sesion PRIVATE Qt6::Quick Qt6::Svg Qt6::Test)
     add_test(NAME sesion COMMAND sesion)
@@ -272,6 +290,11 @@ if(PRUEBAS)
     target_include_directories(escribir PRIVATE src)
     target_link_libraries(escribir PRIVATE Qt6::Quick Qt6::Svg Qt6::Test)
     target_compile_definitions(escribir PRIVATE QML="${CMAKE_CURRENT_SOURCE_DIR}/qml")
+    if(TARGET visorpdf) # las pruebas lo llevan dentro
+        target_sources(escribir PRIVATE src/pdf/visorpdf.cpp src/pdf/visorpdf.h)
+        target_link_libraries(escribir PRIVATE Qt6::Pdf)
+        target_compile_definitions(escribir PRIVATE VISOR_DENTRO)
+    endif()
     add_test(NAME escribir COMMAND escribir)
     set_tests_properties(sesion escribir PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
     add_test(NAME tactil COMMAND escribir) # con el dedo y un teclado como el de Android
@@ -284,7 +307,7 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "es.doc.doctextplus"
         QT_ANDROID_APP_NAME "DOCText Plus"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
-        QT_ANDROID_VERSION_CODE 31
+        QT_ANDROID_VERSION_CODE 32
         # 34, como DOCText: la barra de estado no tapa la app.
         QT_ANDROID_TARGET_SDK_VERSION 34
         QT_ANDROID_COMPILE_SDK_VERSION 36

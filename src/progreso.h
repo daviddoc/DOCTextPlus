@@ -19,6 +19,9 @@ public:
     void ya();
     // Con qué nombre se guarda: el camino dentro de la bóveda; uno de fuera, su nombre (en el móvil la dirección cambia cada vez).
     QString nombreDe(const QString &archivo, const QString &nombre) const;
+    // Dónde está lo aprendido de un mazo. El móvil lo abre desde fuera («ext:nombre») y el ordenador, por su camino:
+    // si por el nombre solo puede ser uno, es el mismo.
+    QString mazoDe(const QString &nombre);
 
     QJsonObject estado(const QString &mazo, const QString &id);
     void poner(const QString &mazo, const QString &id, const QJsonObject &estado); // vacío, se quita

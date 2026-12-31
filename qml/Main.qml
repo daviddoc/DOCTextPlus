@@ -130,11 +130,28 @@ ApplicationWindow {
         const clase = boveda.claseDe(archivo)
         if (clase === "nota" || clase === "texto") {
             abrirExterna(archivo)
+        } else if (clase === "pdf") {
+            if (visorPdf.hay()) {
+                abrirPdf(archivo)
+            } else {
+                avisar(visorPdf.falta())
+                abrirFuera(archivo)
+            }
         } else if (clase === "imagen") {
             cajon.close()
             dlg(cVisor).ver(archivo, enBoveda(archivo))
         } else {
             abrirFuera(archivo)
+        }
+    }
+    function abrirPdf(archivo: string) {
+        const dentro = enBoveda(archivo)
+        cajon.close()
+        if (dentro !== "") {
+            sesion.abrir(dentro, false)
+            enfocar()
+        } else {
+            abrirExterna(archivo)
         }
     }
     function abrirFuera(archivo: string) { if (!externos.abrirFuera(archivo)) fallo("No se ha podido abrir «" + corto(archivo) + "»: no hay ningún programa para ese tipo de archivo.") }
@@ -382,6 +399,11 @@ ApplicationWindow {
         panel.irAReemplazar(sel.length < 200 && !/[\n\u2028\u2029]/.test(sel) ? sel : "")
     }
     function buscarEnNota(reemplazar: bool) {
+        if (nota && nota.pdf) {
+            if (vista.visor)
+                vista.visor.buscar()
+            return
+        }
         if (reemplazar && leyendo)
             verEditor()
         vista.abrirBuscar(reemplazar)
@@ -803,7 +825,7 @@ ApplicationWindow {
                 { id: "nueva-nota", nombre: "Nueva nota", atajo: "Ctrl+N", cuando: escribe, hacer: () => ventana.dlg(cNueva).pedir("", false) },
                 { id: "nueva-carpeta", nombre: "Nueva carpeta", cuando: escribe, hacer: () => ventana.dlg(cNueva).pedir("", true) },
                 { id: "guardar", nombre: "Guardar", atajo: "Ctrl+S", cuando: abierta, hacer: () => ventana.guardar() },
-                { id: "exportar", nombre: "Exportar la nota (PDF, Word, EPUB, HTML)", cuando: () => ventana.abierta && !exportador.ocupado, hacer: () => ventana.pedirExportar(ventana.nota.ruta) },
+                { id: "exportar", nombre: "Exportar la nota (PDF, Word, EPUB, HTML)", cuando: () => ventana.abierta && !ventana.nota.pdf && !exportador.ocupado, hacer: () => ventana.pedirExportar(ventana.nota.ruta) },
                 { id: "exportar-carpeta", nombre: "Exportar a un libro (EPUB) la carpeta de esta nota", cuando: () => hay() && ventana.abierta && !ventana.nota.externa && !exportador.ocupado, hacer: () => { const r = ventana.nota.ruta; ventana.pedirExportarCarpeta(r.includes("/") ? r.slice(0, r.lastIndexOf("/")) : "") } },
                 { id: "guardar-como", nombre: "Guardar como (en otro sitio)", atajo: "Ctrl+Shift+S", cuando: abierta, hacer: () => ventana.guardarComo() },
                 { id: "nota-suelta", nombre: "Nota suelta nueva (borrador)", atajo: "Ctrl+Alt+N", hacer: () => ventana.notaSuelta() },
@@ -1146,8 +1168,12 @@ ApplicationWindow {
             fuera(resto)
         } else if (clase === "nota") {
             const d = boveda.destinoDe(resto, nota.ruta)
-            if (d.archivo !== undefined)
+            if (d.archivo !== undefined) {
+                const pagina = /#page=(\d+)/i.exec(resto)
+                if (pagina)
+                    visorPdf.pedir(d.archivo, parseInt(pagina[1]))
                 fuera(d.archivo)
+            }
             else if (d.nota === undefined)
                 avisar("«" + resto + "» no existe.")
             else if (d.nota >= 0)
@@ -1439,7 +1465,7 @@ ApplicationWindow {
     Rectangle { // lo que se sabe de la nota
         id: pie
         anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; bottom: parent.bottom }
-        visible: ventana.hayBoveda && ventana.abierta && !(tema.tactil && (barraMovil.visible || (ventana.vista && ventana.vista.enPropia))) // con el teclado abierto, sitio para la nota; en la agenda, para sus vistas
+        visible: ventana.hayBoveda && ventana.abierta && !ventana.nota.pdf && !(tema.tactil && (barraMovil.visible || (ventana.vista && ventana.vista.enPropia))) // con el teclado abierto, sitio para la nota; en la agenda, para sus vistas
         height: visible ? (tema.tactil ? 34 : 26) : 0
         color: tema.ventana
         Rectangle { width: parent.width; height: 1; color: tema.borde; opacity: 0.6 }
@@ -1530,7 +1556,7 @@ ApplicationWindow {
             tope: ventana.width
             Opcion { text: "Guardar"; atajo: ventana.teclasDe("guardar"); enabled: ventana.nota.sinGuardar || ventana.boveda.esSuelta(ventana.nota.ruta); onTriggered: ventana.guardar() }
             Opcion { text: "Guardar como…"; atajo: ventana.teclasDe("guardar-como"); enabled: ventana.abierta; onTriggered: ventana.guardarComo() }
-            Opcion { text: "Exportar…"; enabled: ventana.abierta && !exportador.ocupado; onTriggered: ventana.pedirExportar(ventana.nota.ruta) }
+            Opcion { text: "Exportar…"; enabled: ventana.abierta && !ventana.nota.pdf && !exportador.ocupado; onTriggered: ventana.pedirExportar(ventana.nota.ruta) }
             Opcion { text: "Compartir…"; visible: ventana.externos.android; enabled: ventana.abierta; onTriggered: Qt.callLater(ventana.compartir) }
             Opcion { text: "Adjuntar archivos…"; atajo: ventana.teclasDe("adjuntar"); visible: !ventana.nota.externa; enabled: ventana.abierta && !ventana.nota.soloLectura && !ventana.leyendo; onTriggered: ventana.pedirAdjuntos() }
             Opcion { text: "Nota suelta nueva"; atajo: ventana.teclasDe("nota-suelta"); onTriggered: ventana.notaSuelta() }

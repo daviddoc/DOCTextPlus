@@ -137,6 +137,21 @@ int main(int argc, char *argv[])
         p.ya();
         VER(p.estado(QStringLiteral("D/E/a.csv"), QStringLiteral("x4")).isEmpty() && p.nuevasHoy(QStringLiteral("D/E/a.csv")) == 0);
     }
+    { // El móvil abre el mazo desde fuera: es el mismo si por el nombre no hay duda
+        QTemporaryDir t;
+        const auto v = [](int cuando) { return QJsonObject{{QStringLiteral("r"), 1}, {QStringLiteral("v"), cuando}}; };
+        Progreso p;
+        p.ponerBoveda(t.path(), true);
+        const QString pc = QStringLiteral("Mazos/P.csv"), movil = QStringLiteral("ext:P.csv");
+        VER(p.mazoDe(movil) == movil && p.mazoDe(pc) == pc);
+        p.poner(pc, QStringLiteral("a"), v(1));
+        VER(p.mazoDe(movil) == pc);
+        p.poner(QStringLiteral("Otra/P.csv"), QStringLiteral("a"), v(1));
+        VER(p.mazoDe(movil) == movil); // dos que se llaman igual: no se adivina
+        // Al revés: primero en el móvil y luego en el ordenador
+        p.poner(QStringLiteral("ext:Q.csv"), QStringLiteral("b"), v(5));
+        VER(p.estado(p.mazoDe(QStringLiteral("M/Q.csv")), QStringLiteral("b"))[QLatin1String("v")].toInt() == 5);
+    }
     { // Una sin poder escribir en ella: en los datos del programa
         QTemporaryDir t;
         Progreso p;

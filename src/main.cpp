@@ -1,6 +1,7 @@
 #include "ayudas.h"
 #include "contador.h"
 #include "progreso.h"
+#include "visor.h"
 #include "viaje.h"
 #include "vistatarjetas.h"
 #include "boveda.h"
@@ -81,6 +82,7 @@ int main(int argc, char *argv[])
     Preferencias prefs;
     Viaje viaje;
     Progreso progreso; // de las tarjetas
+    Visor visorPdf;
     for (const auto s : {&Tema::cambio, &Tema::cambioLetra, &Tema::cambioCursor, &Tema::cambioAncho})
         QObject::connect(&tema, s, &viaje, &Viaje::tocar);
     QObject::connect(&teclas, &Teclas::cambio, &viaje, &Viaje::tocar);
@@ -111,6 +113,7 @@ int main(int argc, char *argv[])
     motor.rootContext()->setContextProperty(QStringLiteral("tema"), &tema);
     motor.rootContext()->setContextProperty(QStringLiteral("prefs"), &prefs);
     motor.rootContext()->setContextProperty(QStringLiteral("viaje"), &viaje);
+    motor.rootContext()->setContextProperty(QStringLiteral("visorPdf"), &visorPdf);
     motor.rootContext()->setContextProperty(QStringLiteral("progreso"), &progreso);
     motor.rootContext()->setContextProperty(QStringLiteral("exportador"), &exportador);
     motor.setInitialProperties({{QStringLiteral("boveda"), QVariant::fromValue(&boveda)},

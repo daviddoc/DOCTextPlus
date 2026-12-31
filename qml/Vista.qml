@@ -50,7 +50,11 @@ Item {
     readonly property bool enTarjetas: tarjetas.es && !agenda.es && !procesos.es && modoPropio > 0
     readonly property var tarjetasVista: cargaTarjetas.item
     property var sesionTarjetas: ({ modo: "inicio" }) // por dónde iban
+    readonly property bool enPdf: documento.pdf
+    readonly property var visor: cargaPdf.item
     onDocumentoChanged: { // otra nota en la misma pestaña
+        if (cargaPdf.item && documento.pdf)
+            cargaPdf.cargar()
         sesionTarjetas = { modo: "inicio" }
         if (tarjetasVista)
             tarjetasVista.retomar(sesionTarjetas)
@@ -178,6 +182,8 @@ Item {
             procesosVista.enfocar()
         else if (enTarjetas && tarjetasVista && !(juntas && enElTexto))
             tarjetasVista.enfocar()
+        else if (enPdf && visor)
+            visor.enfocar()
         else if (puesto === 2 && lectura)
             lectura.enfocar()
         else
@@ -459,6 +465,47 @@ Item {
             onEnfocada: { raiz.enElTexto = false; raiz.enfocada() }
             onAviso: (texto, conDeshacer, grave) => raiz.aviso(texto, conDeshacer, grave)
         }
+    }
+
+    Loader {
+        id: cargaPdf
+        y: raiz.arriba
+        width: raiz.width
+        height: raiz.height - y
+        z: 2 // tapa el editor, que de un PDF no tiene nada
+        active: raiz.enPdf && raiz.visible && visorPdf.hay()
+        function cargar() {
+            if (active && item) {
+                item.archivo = raiz.documento.archivo
+                return
+            }
+            if (active)
+                setSource("VisorPdf.qml", { archivo: raiz.documento.archivo })
+            else
+                source = ""
+        }
+        onActiveChanged: cargar()
+        Component.onCompleted: cargar()
+        Connections {
+            target: raiz.documento
+            function onCambioNota() { if (raiz.enPdf) cargaPdf.cargar() }
+        }
+        Connections {
+            target: cargaPdf.item
+            function onEnfocada() { raiz.enElTexto = false; raiz.enfocada() }
+            function onAviso(texto, conDeshacer, grave) { raiz.aviso(texto, conDeshacer, grave) }
+        }
+    }
+    Text {
+        visible: raiz.enPdf && raiz.visible && cargaPdf.status !== Loader.Ready
+        z: 2
+        anchors.centerIn: parent
+        width: parent.width - 40
+        wrapMode: Text.Wrap
+        horizontalAlignment: Text.AlignHCenter
+        text: visible ? visorPdf.falta() : ""
+        font.pixelSize: 15
+        color: tema.texto
     }
 
     readonly property real arriba: cargaBuscar.height // lo que ocupa el buscador

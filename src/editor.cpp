@@ -363,6 +363,13 @@ void Editor::abrir(const QString &ruta)
 {
     limpiar();
     m_ruta = ruta;
+    if (pdf()) {
+        m_soloLectura = true;
+        ponerTexto({});
+        emit cambioNota();
+        avisar();
+        return;
+    }
     if (enMemoria()) {
         m_soloLectura = false;
         ponerTexto(m_entorno->enMemoria.contains(ruta) ? m_entorno->enMemoria.value(ruta) : leerCualquiera(archivo()).texto);
@@ -765,7 +772,7 @@ void Editor::alSalir()
 
 void Editor::comprobarDisco()
 {
-    if (!abierta() || enMemoria() || m_recuperada)
+    if (!abierta() || enMemoria() || m_recuperada || pdf())
         return;
     if (!direccion()) {
         mirado(leerCualquiera(archivo()));

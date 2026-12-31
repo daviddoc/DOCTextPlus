@@ -16,7 +16,7 @@ Item {
     property bool derechaVista: false
     property bool menuAbierto: false
     property int modo: 0 // 0 editar, 1 las dos cosas, 2 leer
-    readonly property bool sePuedeLeer: vista !== null && (vista.ayudas.prosa || vista.tienePropia)
+    readonly property bool sePuedeLeer: vista !== null && !vista.enPdf && (vista.ayudas.prosa || vista.tienePropia)
     readonly property bool esAgenda: vista !== null && vista.agenda.es
     readonly property bool esProcesos: vista !== null && vista.procesos.es && !esAgenda
     readonly property bool esTarjetas: vista !== null && vista.tarjetas.es && !esAgenda && !esProcesos

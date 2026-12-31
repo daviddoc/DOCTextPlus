@@ -92,6 +92,21 @@ Aquí la búsqueda es exacta: ni letras salteadas ni tildes de más.
 - **Editar**: en fichas; en el archivo solo cambia el trozo de esa tarjeta.
 - Lo aprendido va aparte, en `.doctext/tarjetas-plus.json`. El de DOCText se lee la primera vez y no se toca.
 
+## PDF
+
+Los PDF se abren en una pestaña (también desde `[[apuntes.pdf]]`, y `![[apuntes.pdf#page=5]]` va a esa página). Solo se leen.
+
+| Para | Teclas |
+|---|---|
+| Desplazarse | flechas, AvPág/RePág, Espacio, Inicio, Fin |
+| Ampliar, reducir, ajustar al ancho | `+`, `−` (o Ctrl+rueda), `0` |
+| Buscar (no distingue acentos) | Ctrl+F; Intro y Mayús+Intro |
+| Índice | `I` |
+| Ir a una página | Ctrl+G |
+| Copiar lo seleccionado | Ctrl+C |
+
+Recuerda por dónde ibas en cada PDF. En Linux hace falta el paquete `libqt6pdf6`; sin él, el PDF se abre con otro programa y lo demás funciona igual.
+
 ## Exportar
 
 - **Exportar…** (menú de la nota, botón derecho en el árbol o Ctrl+K): **PDF**, **Word**, **EPUB** o **HTML**. Se recuerda lo último que se eligió.

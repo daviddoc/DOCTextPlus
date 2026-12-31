@@ -17,6 +17,13 @@ namespace {
 
 using RE = QRegularExpression;
 
+// «apuntes.pdf#page=5» es el PDF; en lo demás, la «#» puede ser del nombre.
+QString sinPagina(const QString &destino)
+{
+    const auto p = destino.indexOf(QLatin1String(".pdf#"), 0, Qt::CaseInsensitive);
+    return p < 0 ? destino : destino.left(p + 4);
+}
+
 struct Tramo { // texto con el mismo formato
     enum Clase { Normal, Codigo, Salto, Imagen, Incrustada };
     Clase clase = Normal;
@@ -414,7 +421,7 @@ private:
                 break;
             }
             m_destino = QStringLiteral("nota:") + destino;
-            m_roto = (!tipoDeAdjunto(destino).isEmpty() || !m_l.nota(destino, m_ruta).existe) && m_l.adjunto(destino, m_ruta).isEmpty();
+            m_roto = (!tipoDeAdjunto(sinPagina(destino)).isEmpty() || !m_l.nota(destino, m_ruta).existe) && m_l.adjunto(destino, m_ruta).isEmpty();
             break;
         }
         default: break;
@@ -733,7 +740,7 @@ private:
             b.html = que.arg(destino.toHtmlEscaped());
             soltar(b, hueco());
         };
-        const QString tipo = tipoDeAdjunto(destino);
+        const QString tipo = tipoDeAdjunto(sinPagina(destino));
         if (t.clase == Tramo::Imagen || !tipo.isEmpty()) {
             const QString archivo = m_l.adjunto(destino, m_ruta);
             if (archivo.isEmpty()) {

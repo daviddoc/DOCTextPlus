@@ -264,7 +264,8 @@ QString Boveda::abrirExterna(const QString &escrita)
     QString ruta = esDireccion(escrita) ? escrita : QDir::cleanPath(QDir::fromNativeSeparators(escrita));
     // Si resulta ser una nota de la bóveda, se abre como tal.
     const QString real = esDireccion(ruta) ? Externos::rutaReal(ruta) : ruta;
-    if (!m_raiz.isEmpty() && real.startsWith(m_raiz + QLatin1Char('/')) && notaDe(real.mid(m_raiz.size() + 1)) >= 0) {
+    if (!m_raiz.isEmpty() && real.startsWith(m_raiz + QLatin1Char('/'))
+        && (notaDe(real.mid(m_raiz.size() + 1)) >= 0 || (real.endsWith(QLatin1String(".pdf"), Qt::CaseInsensitive) && QFileInfo::exists(real)))) {
         abrirAparte(real.mid(m_raiz.size() + 1));
         return {};
     }
@@ -296,6 +297,10 @@ QString Boveda::abrirExterna(const QString &escrita)
         m_trayendo = !e->esperar(250);
         *ya = !m_trayendo;
         return *respuesta;
+    }
+    if (ruta.endsWith(QLatin1String(".pdf"), Qt::CaseInsensitive)) {
+        abrirAparte(ruta);
+        return {};
     }
     if (!m_sesion->documentos()->de(ruta)) {
         const auto largo = std::make_shared<qint64>(0);
@@ -459,7 +464,11 @@ void Boveda::cargar(const QString &raiz)
             }
             podar(true);
             m_sesion->ponerBoveda(raiz, m_escribible, esEjemplo(), m_historial,
-                                  [this](const QString &r) { return m_indice && m_indice->numeroDe(r) >= 0; });
+                                  [this](const QString &r) {
+                                      if (r.endsWith(QLatin1String(".pdf"), Qt::CaseInsensitive)) // los PDF no van en el índice de notas
+                                          return QFileInfo::exists(m_raiz + QLatin1Char('/') + r);
+                                      return m_indice && m_indice->numeroDe(r) >= 0;
+                                  });
             mirarDatos();
             m_arbol.ponerAbiertas(esEjemplo() ? QStringList() : ajustes().value(QStringLiteral("abiertas/") + QString::fromLatin1(raiz.toUtf8().toHex())).toStringList());
             m_filtroFicha.clear();
