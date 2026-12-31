@@ -42,6 +42,7 @@ class Boveda : public QObject
     Q_PROPERTY(Arbol *arbol READ arbol CONSTANT)
     Q_PROPERTY(QVariantList cuentas READ cuentas NOTIFY cambioCuentas) // las cuentas atrás de la agenda (ver vistaagenda.h)
     Q_PROPERTY(Lista *rapida READ rapida CONSTANT)
+    Q_PROPERTY(Lista *carpetasMover READ carpetasMover CONSTANT)
     Q_PROPERTY(Lista *resultados READ resultados CONSTANT)
     Q_PROPERTY(Lista *ficha READ ficha CONSTANT) // el panel derecho
     Q_PROPERTY(Lista *afectadas READ afectadas CONSTANT)
@@ -76,6 +77,7 @@ public:
     Datos *datos() { return &m_datos; }
     Arbol *arbol() { return &m_arbol; }
     Lista *rapida() { return &m_rapida; }
+    Lista *carpetasMover() { return &m_carpetasMover; }
     Lista *resultados() { return &m_resultados; }
     Lista *ficha() { return &m_ficha; }
     Lista *afectadas() { return &m_afectadas; }
@@ -109,6 +111,9 @@ public:
 
     // Apertura rápida: notas, o con una barra al final, solo carpetas.
     Q_INVOKABLE void filtrarRapida(const QString &texto);
+    // «Mover a…»: las carpetas donde puede ir «ruta», y si lo escrito no existe, crearla.
+    Q_INVOKABLE void filtrarMover(const QString &texto, const QString &ruta);
+    Q_INVOKABLE QString carpetaMover(int cual) const { return m_destinosMover.value(cual); } // vacía, la raíz
     Q_INVOKABLE QString carpetaRapida(int cual) const { return m_carpetasRapida.value(cual); }
     // Qué enseña el panel derecho.
     enum Ficha { Enlaces, Esquema, Etiquetas, Snippets, Personas };
@@ -305,7 +310,8 @@ private:
     QTimer m_calma, m_recoger;
     QElapsedTimer m_podado;
     bool m_trayendo = false;
-    Lista m_rapida, m_resultados, m_ficha, m_afectadas, m_borradas, m_destinos, m_comparacion;
+    Lista m_rapida, m_resultados, m_ficha, m_afectadas, m_borradas, m_destinos, m_comparacion, m_carpetasMover;
+    QStringList m_destinosMover;
     Arbol m_arbol;
     Datos m_datos;
     QStringList m_carpetasRapida;

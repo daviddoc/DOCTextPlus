@@ -30,6 +30,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
   Con una barra al final (`actas/`) busca solo carpetas, e Intro la abre en el árbol.
 - **Ctrl+S**: guardar. **Ctrl+N**: nota nueva. **F2**: renombrar o mover.
 - **Ctrl+W**, **Ctrl+Mayús+T**, **Ctrl+Tab**: cerrar, reabrir y cambiar de pestaña. **Ctrl+Alt+←/→**: atrás y adelante.
+- **Mover a…** (botón derecho en el árbol, menú de la nota o paleta): se busca la carpeta, o se escribe una nueva.
 - En el árbol, con ratón: arrastrar para mover, botón derecho para lo demás, y Ctrl+clic o botón central para abrir en otra pestaña.
 - En el árbol, con teclado (**Ctrl+Mayús+E** para ir): flechas, Intro para abrir, F2, Supr, Ctrl+Z para deshacer el último movimiento, escribir para saltar a un nombre y Esc para volver a la nota.
 - **Ctrl+Alt+V** y **Ctrl+Alt+H**: dividir a la derecha y abajo. La misma nota puede verse en varios paneles. También vale arrastrar una pestaña a un borde, o a la barra de otro panel. **Ctrl+Alt+RePág/AvPág**: cambiar de panel.
@@ -56,7 +57,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 - **Snippets, etiquetas base y personas** salen de la carpeta `.doctext`, con los archivos de DOCText (`snippets.md`, `etiquetas.md`, `personas.md` o `personas.csv`). Se cambian desde el panel derecho (F2 o el lápiz) o abriendo el archivo.
 - **Barra de botones** encima del teclado del móvil. En Ajustes se eligen los botones y su orden, o que salga también en el ordenador.
 
-- **Varios cursores**: **Ctrl+Alt+↑/↓**, **Alt+clic**, **Ctrl+D** (la siguiente aparición de lo elegido) y **Ctrl+Mayús+L** (todas). Se escribe, se borra y se pega en todos a la vez; Esc deja uno.
+- **Varios cursores**: **Ctrl+Alt+↑/↓**, **Alt+clic**, **Ctrl+D** (la siguiente aparición de lo elegido) y **Ctrl+Mayús+L** (todas). Se escribe, se borra y se pega en todos a la vez; todos con la forma y el color del cursor. Esc deja uno.
 - **Ordenar, unir y limpiar líneas**, y cambiar las comillas: en la paleta, escribiendo «texto». Actúa sobre lo elegido.
 - **Texto de un PDF**: al pegarlo se ofrece quitar los cortes de línea y los guiones; antes se ve cómo queda. Se puede apagar en Ajustes.
 - **Emojis**: **Ctrl+Alt+.**, y se buscan por su nombre en español.

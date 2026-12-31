@@ -1,4 +1,5 @@
 // La parte de Ayudas que lleva varios cursores a la vez, los apartados y las órdenes que cambian líneas enteras.
+#include <QStyleHints>
 #include "ayudas.h"
 #include "indice.h"
 #include "ordenes.h"
@@ -72,12 +73,12 @@ void Ayudas::ponerSeles(QList<Sel> s, int mia)
         if (!m_parpadeo.isActive()) {
             disconnect(&m_parpadeo, nullptr, this, nullptr);
             connect(&m_parpadeo, &QTimer::timeout, this, [this] {
-                m_parpadea = !m_parpadea;
-                polish();
+                const bool parpadea = Tema::actual()->cursorParpadeo() && QGuiApplication::styleHints()->cursorFlashTime() > 0;
+                encender(!parpadea || !m_parpadea);
             });
         }
-        m_parpadea = true;
-        m_parpadeo.start(530);
+        encender(true);
+        m_parpadeo.start(qMax(300, QGuiApplication::styleHints()->cursorFlashTime() / 2));
         cerrarSugerencias();
     }
     polish();
@@ -412,7 +413,16 @@ bool Ayudas::teclaEnTodos(QKeyEvent *t)
 
 // ---------- Cómo se ven ----------
 
-void Ayudas::pintarOtros(QList<Trazo> &trazos, double hasta) const
+// Las selecciones van detrás del texto; los cursores los dibuja la vista, iguales que el del editor.
+void Ayudas::encender(bool si)
+{
+    if (m_parpadea == si)
+        return;
+    m_parpadea = si;
+    emit cambioEncendido();
+}
+
+void Ayudas::pintarOtros(QList<Trazo> &trazos, QVariantList &puestos, double hasta) const
 {
     if (m_otros.isEmpty())
         return;
@@ -439,8 +449,13 @@ void Ayudas::pintarOtros(QList<Trazo> &trazos, double hasta) const
                     trazos.append({QRectF(origen + qMin(x1, x2), r.y() + l.y(), qAbs(x2 - x1), l.height()), tema->seleccion()});
                 }
                 const bool ultima = i == x.layout()->lineCount() - 1;
-                if (m_parpadea && p >= la && (p < lz || (ultima && p < x.position() + x.length())))
-                    trazos.append({QRectF(origen + l.cursorToX(p - x.position()) - 0.5, r.y() + l.y(), 2, l.height()), tema->acento()});
+                if (p >= la && (p < lz || (ultima && p < x.position() + x.length()))) {
+                    // Lo que ocupa la letra de delante; al final de la línea, lo de un espacio.
+                    const double aqui = l.cursorToX(p - x.position()), despues = p < lz ? l.cursorToX(p + 1 - x.position()) : aqui;
+                    const double ancho = despues > aqui + 1 && despues - aqui < l.height() * 3 ? despues - aqui : l.height() * 0.5;
+                    puestos.append(QVariantMap{{QStringLiteral("x"), origen + aqui}, {QStringLiteral("y"), r.y() + l.y()},
+                                               {QStringLiteral("ancho"), ancho}, {QStringLiteral("alto"), l.height()}});
+                }
             }
         }
     }

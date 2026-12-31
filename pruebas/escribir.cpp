@@ -2047,6 +2047,9 @@ int main(int argc, char *argv[])
         s.nota("uno dos\nuno tres\nuno\n");
         s.en(0);
         VER(s.ay()->anadirCursor(1) && s.ay()->anadirCursor(1) && otros() == 3 && s.cursor() == 17);
+        // Los añadidos se dibujan en la vista, uno por cursor, y con el mismo parpadeo.
+        QTest::qWait(50);
+        VER(s.ay()->otros().size() == 2 && s.ay()->otros().first().toMap().value("ancho").toDouble() > 2 && s.ay()->encendido());
         s.e("- x");
         VER(s.texto() == "- xuno dos\n- xuno tres\n- xuno\n" && otros() == 3);
         s.t(Qt::Key_Backspace);

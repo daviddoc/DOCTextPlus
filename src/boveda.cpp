@@ -1136,6 +1136,61 @@ void Boveda::filtrarRapida(const QString &texto)
     m_rapida.poner(std::move(filas));
 }
 
+void Boveda::filtrarMover(const QString &texto, const QString &ruta)
+{
+    m_destinosMover.clear();
+    QList<Fila> filas;
+    if (!m_indice) {
+        m_carpetasMover.poner({});
+        return;
+    }
+    const auto carpetaDeElla = ruta.contains(QLatin1Char('/')) ? ruta.left(ruta.lastIndexOf(QLatin1Char('/'))) : QString();
+    const bool esUna = esCarpeta(ruta);
+    const auto dentro = [&](const QString &c) { return esUna && (c == ruta || c.startsWith(ruta + QLatin1Char('/'))); };
+    QString escrita = texto.trimmed();
+    while (escrita.endsWith(QLatin1Char('/')))
+        escrita.chop(1);
+    while (escrita.startsWith(QLatin1Char('/')))
+        escrita.remove(0, 1);
+    const QString consulta = sinTildes(escrita).simplified();
+
+    QStringList todas{QString()}; // la primera, la raíz
+    for (const QString &c : m_indice->carpetas)
+        if (c.size() > m_raiz.size() + 1)
+            todas += c.mid(m_raiz.size() + 1);
+    bool existe = false;
+    QList<std::pair<int, QString>> orden;
+    for (const QString &c : std::as_const(todas)) {
+        if (!c.isEmpty() && c.compare(escrita, Qt::CaseInsensitive) == 0)
+            existe = true;
+        if (c == carpetaDeElla || dentro(c))
+            continue;
+        int n = 0;
+        if (!consulta.isEmpty()) {
+            const QString nombre = c.isEmpty() ? QStringLiteral("raiz") : c.mid(c.lastIndexOf(QLatin1Char('/')) + 1);
+            n = parecido(consulta, sinTildes(nombre));
+            n = n >= 0 ? n + 1000 : parecido(consulta, sinTildes(c));
+            if (n < 0)
+                continue;
+        }
+        orden.append({n, c});
+    }
+    std::stable_sort(orden.begin(), orden.end(), [](const auto &x, const auto &y) {
+        return x.first != y.first ? x.first > y.first : x.second.compare(y.second, Qt::CaseInsensitive) < 0;
+    });
+    for (const auto &[n, c] : std::as_const(orden)) {
+        filas.append({c.isEmpty() ? tr("/ (raíz de la bóveda)") : c.mid(c.lastIndexOf(QLatin1Char('/')) + 1),
+                      c.isEmpty() ? QString() : carpetaDe(c), QStringLiteral("carpeta"), -1, int(m_destinosMover.size())});
+        m_destinosMover += c;
+    }
+    QString nueva;
+    if (!escrita.isEmpty() && !existe && destinoValido(escrita, &nueva).isEmpty() && !dentro(nueva)) {
+        filas.append({tr("Crear «%1» y mover allí").arg(nueva), QString(), QStringLiteral("carpeta"), -1, int(m_destinosMover.size())});
+        m_destinosMover += nueva;
+    }
+    m_carpetasMover.poner(std::move(filas));
+}
+
 QString Boveda::abrirDatos(const QString &archivo)
 {
     QString error;

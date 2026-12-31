@@ -54,6 +54,8 @@ class Ayudas : public QQuickItem
     Q_PROPERTY(QRectF lugar READ lugar NOTIFY cambioSugerencias) // la letra desde la que se sugiere
     Q_PROPERTY(bool tocando READ tocando NOTIFY cambioTocando) // hay un dedo en el texto
     Q_PROPERTY(int cursores READ cursores NOTIFY cambioCursores)
+    Q_PROPERTY(QVariantList otros READ otros NOTIFY cambioOtros) // los cursores añadidos: [{ x, y, ancho, alto }]
+    Q_PROPERTY(bool encendido READ encendido NOTIFY cambioEncendido) // con varios, el parpadeo de todos
 
 public:
     explicit Ayudas(QQuickItem *padre = nullptr);
@@ -105,6 +107,8 @@ public:
 
     // Varios cursores. El del editor es uno más: el último que se ha puesto.
     int cursores() const { return 1 + int(m_otros.size()); }
+    QVariantList otros() const { return m_marcasOtros; }
+    bool encendido() const { return m_parpadea; }
     Q_INVOKABLE bool anadirCursor(int sentido);  // en la línea de arriba (-1) o en la de abajo (1)
     Q_INVOKABLE bool siguienteAparicion();       // de lo elegido; sin nada elegido, elige la palabra
     Q_INVOKABLE int todasLasApariciones();       // cuántas hay
@@ -142,6 +146,8 @@ signals:
     void cambioPliegues();
     void cambioSugerencias();
     void cambioCursores();
+    void cambioOtros();
+    void cambioEncendido();
     void cambioTocando();
     void traidos(const QStringList &archivos, bool soltados); // archivos copiados o arrastrados aquí
     void traidaImagen();   // una imagen copiada
@@ -180,7 +186,8 @@ private:
     void moverOtros(const QKeyEvent *t);
     void escribirEnTodos(const QString &texto);
     void pegarEnTodos(const QString &texto);
-    void pintarOtros(QList<Trazo> &trazos, double hasta) const;
+    void pintarOtros(QList<Trazo> &trazos, QVariantList &puestos, double hasta) const;
+    void encender(bool si);
     QTextDocument *principal() const { return m_nota ? m_nota->documento() : nullptr; }
     bool soyPrincipal() const { return m_doc && m_doc == principal(); }
     bool editable() const;
@@ -263,6 +270,7 @@ private:
     QRectF m_lugar;
 
     QList<QTextCursor> m_otros; // del documento principal
+    QVariantList m_marcasOtros;
     bool m_turnando = false, m_reenviando = false, m_parpadea = true;
     int m_colOtros = -1, m_pasosOtros = -1;
     QTimer m_parpadeo;

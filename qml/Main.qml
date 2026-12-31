@@ -760,6 +760,7 @@ ApplicationWindow {
                 { id: "compartir", nombre: "Compartir la nota con otra app", cuando: () => ventana.abierta && ventana.externos.android, hacer: () => ventana.compartir() },
                 { id: "ver-adjuntos", nombre: "Mostrar u ocultar los adjuntos en el árbol", cuando: hay, hacer: () => ventana.ponerAdjuntos(!b.arbol.verAdjuntos) },
                 { id: "renombrar", nombre: "Renombrar o mover la nota", atajo: "F2", cuando: editable, hacer: () => ventana.dlg(cRenombrar).pedir(ventana.nota.ruta, false) },
+                { id: "mover-a", nombre: "Mover la nota a otra carpeta", cuando: editable, hacer: () => ventana.dlg(cMoverA).pedir(ventana.nota.ruta) },
                 { id: "deshacer-mudanza", nombre: "Deshacer el último cambio de nombre o de carpeta", cuando: () => escribe() && b.puedeDeshacer, hacer: () => ventana.deshacerMudanza() },
                 { id: "leer", nombre: "Editar, las dos cosas o leer", atajo: "Ctrl+E", cuando: () => ventana.abierta && ventana.vista !== null && ventana.vista.ayudas.prosa, hacer: () => ventana.otroModo() },
                 { id: "editar-y-leer", nombre: "Editar y leer a la vez", cuando: () => ventana.ancha && ventana.abierta && ventana.vista !== null && ventana.vista.ayudas.prosa, hacer: () => ventana.ponerModo(ventana.modoVisto === 1 ? 0 : 1) },
@@ -1225,6 +1226,15 @@ ApplicationWindow {
     onConPanelChanged: if (conPanel) cajon.close()
 
     Component {
+        id: cMoverA
+        MoverA {
+            boveda: ventana.boveda
+            onElegida: (ruta, carpeta) => ventana.mover(ruta, carpeta)
+            onClosed: Qt.callLater(() => { if (!ventana.visto(cMover)) ventana.volverAlArbol() })
+        }
+    }
+
+    Component {
         id: cRapida
         Rapida {
             id: rapida
@@ -1459,6 +1469,7 @@ ApplicationWindow {
             Opcion { text: "Todas las órdenes…"; atajo: ventana.teclasDe("paleta"); onTriggered: ventana.dlg(cPaleta).open() }
             Opcion { text: "Nueva nota…"; atajo: ventana.teclasDe("nueva-nota"); enabled: ventana.boveda.escribible; onTriggered: ventana.dlg(cNueva).pedir("", false) }
             Opcion { text: "Renombrar o mover…"; atajo: ventana.teclasDe("renombrar"); enabled: ventana.abierta && ventana.boveda.escribible && !ventana.nota.soloLectura && !ventana.nota.externa; onTriggered: ventana.dlg(cRenombrar).pedir(ventana.nota.ruta, false) }
+            Opcion { text: "Mover a…"; enabled: ventana.abierta && ventana.boveda.escribible && !ventana.nota.soloLectura && !ventana.nota.externa; onTriggered: ventana.dlg(cMoverA).pedir(ventana.nota.ruta) }
             Opcion { text: "Versiones anteriores…"; enabled: ventana.abierta && !ventana.boveda.esEjemplo; onTriggered: ventana.dlg(cVersiones).open() }
             Opcion { text: "Borrar la nota…"; enabled: ventana.abierta && ventana.boveda.escribible && !ventana.nota.externa; onTriggered: ventana.dlg(cBorrar).pedir(ventana.nota.ruta) }
             Opcion { text: "Dividir a la derecha"; visible: ventana.ancha; atajo: ventana.teclasDe("dividir-derecha"); enabled: ventana.abierta && ventana.ancha; onTriggered: ventana.sesion.dividir(ventana.sesion.grupo, 1) }
@@ -1625,7 +1636,7 @@ ApplicationWindow {
             readonly property string dentro: esCarpeta ? ruta : ruta.includes("/") ? ruta.slice(0, ruta.lastIndexOf("/")) : ""
             // Al cerrar lo que se abra desde aquí, el teclado vuelve al árbol.
             onAboutToShow: ventana.desdeArbol = true
-            onClosed: Qt.callLater(() => { if (!ventana.visto(cNueva) && !ventana.visto(cRenombrar) && !ventana.visto(cBorrar)) ventana.volverAlArbol() })
+            onClosed: Qt.callLater(() => { if (!ventana.visto(cNueva) && !ventana.visto(cRenombrar) && !ventana.visto(cBorrar) && !ventana.visto(cMoverA)) ventana.volverAlArbol() })
             readonly property string clase: esCarpeta ? "carpeta" : ventana.boveda.claseDe(ruta)
             readonly property string entera: ventana.boveda.ruta + "/" + ruta
             Opcion { text: "Abrir"; visible: menuArbol.clase !== "nota" && menuArbol.clase !== "texto" && !menuArbol.esCarpeta; onTriggered: { ventana.desdeArbol = false; ventana.abrirRuta(menuArbol.ruta, true, true) } }
@@ -1638,6 +1649,7 @@ ApplicationWindow {
             Opcion { text: "Nueva nota aquí…"; enabled: ventana.boveda.escribible; onTriggered: ventana.dlg(cNueva).pedir(menuArbol.dentro, false) }
             Opcion { text: "Nueva carpeta aquí…"; enabled: ventana.boveda.escribible; onTriggered: ventana.dlg(cNueva).pedir(menuArbol.dentro, true) }
             Opcion { text: "Renombrar o mover…"; atajo: "F2"; enabled: ventana.boveda.escribible && menuArbol.ruta !== ""; onTriggered: ventana.dlg(cRenombrar).pedir(menuArbol.ruta, menuArbol.esCarpeta) }
+            Opcion { text: "Mover a…"; enabled: ventana.boveda.escribible && menuArbol.ruta !== ""; onTriggered: ventana.dlg(cMoverA).pedir(menuArbol.ruta) }
             Opcion { text: "Borrar…"; atajo: "Supr"; enabled: ventana.boveda.escribible && menuArbol.ruta !== ""; onTriggered: ventana.dlg(cBorrar).pedir(menuArbol.ruta) }
         }
     }

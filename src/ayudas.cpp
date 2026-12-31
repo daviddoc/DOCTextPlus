@@ -1553,7 +1553,12 @@ void Ayudas::updatePolish()
                 marca(QStringLiteral("…"), fin, ultima, true);
         }
     }
-    pintarOtros(trazos, b);
+    QVariantList otros;
+    pintarOtros(trazos, otros, b);
+    if (otros != m_marcasOtros) {
+        m_marcasOtros = otros;
+        emit cambioOtros();
+    }
     if (marcas != m_marcas) {
         m_marcas = marcas;
         emit cambioMarcas();

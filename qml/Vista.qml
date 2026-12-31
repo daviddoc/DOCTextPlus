@@ -645,11 +645,25 @@ Item {
                 selectedTextColor: tema.texto
                 leftPadding: (raiz.opciones && raiz.opciones.nivel === "izquierda" ? 22 : 16) + (tema.anchoTexto === 2 ? Math.floor(raiz.sobra / 2) : 0)
                 rightPadding: 16 + (tema.anchoTexto === 2 ? Math.ceil(raiz.sobra / 2) : raiz.sobra)
-                cursorDelegate: tema.cursorForma !== 0 || tema.cursorColor !== "" || !tema.cursorParpadeo ? elCursor : null
+                cursorDelegate: tema.cursorForma !== 0 || tema.cursorColor !== "" || !tema.cursorParpadeo || ayudas.cursores > 1 ? elCursor : null
                 topPadding: 6
                 bottomPadding: 40
                 tabStopDistance: medida.advanceWidth * 4
-                Component { id: elCursor; Cursor { editor: raiz.texto } }
+                Component { id: elCursor; Cursor { editor: raiz.texto; comparte: ayudas } }
+                Repeater { // los demás cursores, con la misma forma y color
+                    model: ayudas.otros
+                    Rectangle {
+                        required property var modelData
+                        objectName: "otroCursor"
+                        visible: editor.cursorVisible && ayudas.encendido
+                        x: modelData.x
+                        y: modelData.y + (tema.cursorForma === 2 ? modelData.alto - 3 : 0)
+                        width: tema.cursorForma === 0 ? 2 : modelData.ancho
+                        height: tema.cursorForma === 2 ? 3 : modelData.alto
+                        color: tema.cursorColor !== "" ? tema.cursorColor : tema.texto
+                        opacity: tema.cursorForma === 1 ? 0.55 : 1
+                    }
+                }
                 TextMetrics { id: medida; font: editor.font; text: " " }
                 onActiveFocusChanged: if (activeFocus) { raiz.enElTexto = true; raiz.enfocada(); if (raiz.juntas) sigueTexto.restart() }
                 onCursorRectangleChanged: raiz.seguirCursor()

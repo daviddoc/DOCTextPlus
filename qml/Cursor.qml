@@ -7,6 +7,8 @@ Item {
     readonly property color tinta: tema.cursorColor !== "" ? tema.cursorColor : tema.texto
     property real ancho: 8
     property bool apagado: false
+    property var comparte: null // con varios cursores, quien marca el parpadeo de todos
+    readonly property bool juntos: comparte !== null && comparte.cursores > 1
     visible: editor !== null && editor.cursorVisible
     function mirar() {
         apagado = false
@@ -30,12 +32,12 @@ Item {
         id: parpadeo
         interval: Math.max(300, Qt.styleHints.cursorFlashTime / 2)
         repeat: true
-        running: cursor.visible && tema.cursorParpadeo && Qt.styleHints.cursorFlashTime > 0
+        running: cursor.visible && !cursor.juntos && tema.cursorParpadeo && Qt.styleHints.cursorFlashTime > 0
         onTriggered: cursor.apagado = !cursor.apagado
         onRunningChanged: cursor.apagado = false
     }
     Rectangle {
-        visible: !cursor.apagado
+        visible: cursor.juntos ? cursor.comparte.encendido : !cursor.apagado
         y: tema.cursorForma === 2 ? parent.height - height : 0
         width: tema.cursorForma === 0 ? 2 : cursor.ancho
         height: tema.cursorForma === 2 ? 3 : parent.height

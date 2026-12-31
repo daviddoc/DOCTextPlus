@@ -482,6 +482,28 @@ int main(int argc, char *argv[])
         ESPERAR(s.sesion.documentos()->de("a.md")->texto() == "cambio fuera");
         VER(s.ed().texto() == "b2" && !s.ed().sinGuardar());
     }
+    { // «Mover a…»: las carpetas se buscan; si no existe, se crea al mover.
+        QTemporaryDir t;
+        poner(t.filePath("A/uno.md"), "[[dos]]");
+        poner(t.filePath("A/B/dos.md"), "x");
+        poner(t.filePath("Cosas/tres.md"), "y");
+        Caso s(t.path());
+        const auto donde = [&](const QString &texto, const QString &ruta) {
+            s.boveda.filtrarMover(texto, ruta);
+            QStringList r;
+            for (int i = 0; i < s.boveda.carpetasMover()->cuantas(); ++i)
+                r += s.boveda.carpetaMover(i);
+            return r;
+        };
+        VER(donde("", "A/uno.md") == QStringList({"", "A/B", "Cosas"})); // ni la suya
+        VER(donde("", "A") == QStringList({"Cosas"}));                   // ni ella, ni lo de dentro, ni donde ya está
+        VER(donde("cos", "A/uno.md") == QStringList({"Cosas", "cos"}));  // la hallada, y crear «cos»
+        VER(donde("cosas/", "A/uno.md") == QStringList({"Cosas"}));
+        VER(donde("Nueva/Honda", "A/uno.md") == QStringList({"Nueva/Honda"}));
+        VER(donde("A/Dentro", "A").isEmpty());
+        VER(s.boveda.prepararMudanza("A/uno.md", "Nueva/Honda/uno.md").isEmpty() && s.boveda.mudar("A/uno.md", "Nueva/Honda/uno.md").isEmpty());
+        VER(QFile::exists(t.filePath("Nueva/Honda/uno.md")) && !QFile::exists(t.filePath("A/uno.md")));
+    }
     { // Carpetas: árbol, crear, mover con lo que llevan dentro, borrar y recuperar.
         QTemporaryDir t;
         poner(t.filePath("A/uno.md"), "[[dos]] ![](img/f.png)");
