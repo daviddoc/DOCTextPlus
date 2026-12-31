@@ -284,6 +284,8 @@ void Externos::recoger()
             emit texto(o.value(QStringLiteral("titulo")).toString(), o.value(QStringLiteral("texto")).toString());
         } else if (tipo == QLatin1String("carpeta")) {
             emit carpeta(ruta);
+        } else if (tipo == QLatin1String("exportada")) {
+            emit exportada(o.value(QStringLiteral("nombre")).toString());
         } else {
             apuntar(ruta, o.value(QStringLiteral("nombre")).toString(), o.value(QStringLiteral("escribe")).toBool());
             if (tipo == QLatin1String("guardada"))
@@ -344,6 +346,16 @@ void Externos::guardarComo(const QString &nombre, const QString &texto)
 #else
     Q_UNUSED(nombre)
     Q_UNUSED(texto)
+#endif
+}
+
+void Externos::guardarArchivo(const QString &ruta, const QString &nombre)
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>(Clase, "guardarArchivo", "(Ljava/lang/String;Ljava/lang/String;)V", QJniObject::fromString(ruta).object<jstring>(), QJniObject::fromString(nombre).object<jstring>());
+#else
+    Q_UNUSED(ruta)
+    Q_UNUSED(nombre)
 #endif
 }
 

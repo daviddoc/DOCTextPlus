@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DOCTextPlus VERSION 0.3.11 LANGUAGES C CXX)
+project(DOCTextPlus VERSION 0.4.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -52,6 +52,9 @@ qt_add_executable(doctextplus
     src/emojis.h
     src/enlaces.cpp
     src/enlaces.h
+    src/exportar.cpp
+    src/exportar.h
+    src/exportar_pdf.cpp
     src/externos.cpp
     src/externos.h
     src/formato.cpp
@@ -175,6 +178,7 @@ qt_add_resources(doctextplus recursos
         qml/Paneles.qml
         qml/PanelNotas.qml
         qml/Rapida.qml qml/MoverA.qml
+        qml/Exportar.qml
         qml/Visor.qml
         qml/Vista.qml
         ${EJEMPLO}
@@ -232,12 +236,18 @@ if(PRUEBAS)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     qt_add_executable(sesion pruebas/sesion.cpp ${NUCLEO} src/vigia.cpp src/vigia.h
         externo/md4c/md4c.c src/bloques.cpp src/cambios.cpp src/cursores.cpp src/ordenes.cpp src/hallar.cpp src/hallador.cpp src/hallador.h src/reemplazos.cpp src/reemplazos.h src/lectura.cpp src/lectura.h src/archivos.cpp src/colores.cpp src/arbol.cpp src/arbol.h src/boveda.cpp src/boveda.h src/diferencias.cpp src/editor.cpp src/editor.h src/externos.cpp src/externos.h
-        src/ayudas.cpp src/ayudas.h src/datos.cpp src/datos.h src/formato.cpp src/sugerir.cpp src/listas.cpp src/tablas.cpp src/lista.cpp src/lista.h src/reparto.cpp src/resaltador.cpp src/sesion.cpp src/sesion.h src/tema.cpp src/tema.h src/vistaagenda.cpp src/vistaagenda.h src/vistaprocesos.cpp src/vistaprocesos.h src/preferencias.h src/contador.cpp src/contador.h src/viaje.cpp src/viaje.h)
+        src/ayudas.cpp src/ayudas.h src/datos.cpp src/datos.h src/formato.cpp src/sugerir.cpp src/listas.cpp src/tablas.cpp src/lista.cpp src/lista.h src/reparto.cpp src/resaltador.cpp src/sesion.cpp src/sesion.h src/tema.cpp src/tema.h src/vistaagenda.cpp src/vistaagenda.h src/vistaprocesos.cpp src/vistaprocesos.h src/preferencias.h src/contador.cpp src/contador.h src/viaje.cpp src/viaje.h src/exportar.cpp src/exportar.h src/exportar_pdf.cpp)
     target_include_directories(sesion PRIVATE src)
     target_link_libraries(sesion PRIVATE Qt6::Quick Qt6::Svg Qt6::Test)
     add_test(NAME sesion COMMAND sesion)
     get_target_property(FUENTES sesion SOURCES)
     list(REMOVE_ITEM FUENTES pruebas/sesion.cpp)
+    qt_add_executable(exportar pruebas/exportar.cpp ${FUENTES}) # con <bóveda> <nota> <salida>, saca esa nota
+    target_include_directories(exportar PRIVATE src)
+    target_link_libraries(exportar PRIVATE Qt6::Quick Qt6::Svg Qt6::Test)
+    target_compile_definitions(exportar PRIVATE FUENTES="${CMAKE_CURRENT_SOURCE_DIR}/recursos/fuentes")
+    add_test(NAME exportar COMMAND exportar)
+    set_tests_properties(exportar PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
     qt_add_executable(escribir pruebas/escribir.cpp ${FUENTES} src/numeros.cpp src/numeros.h)
     target_include_directories(escribir PRIVATE src)
     target_link_libraries(escribir PRIVATE Qt6::Quick Qt6::Svg Qt6::Test)
@@ -254,7 +264,7 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "es.doc.doctextplus"
         QT_ANDROID_APP_NAME "DOCText Plus"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
-        QT_ANDROID_VERSION_CODE 27
+        QT_ANDROID_VERSION_CODE 28
         # 34, como DOCText: la barra de estado no tapa la app.
         QT_ANDROID_TARGET_SDK_VERSION 34
         QT_ANDROID_COMPILE_SDK_VERSION 36

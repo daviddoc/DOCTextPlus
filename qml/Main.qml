@@ -608,6 +608,7 @@ ApplicationWindow {
     function guardarComo() {
         if (tema.tactil)
             Qt.inputMethod.commit()
+        exportando = null
         guardandoComo = nota.ruta
         guardandoTexto = nota.texto()
         let nombre = nota.nombre
@@ -617,6 +618,56 @@ ApplicationWindow {
             externos.guardarComo(nombre, guardandoTexto)
         else
             selector.pedirDestino("Guardar como", nombre, nota.externa ? (boveda.esSuelta(nota.ruta) ? "" : nota.ruta.slice(0, nota.ruta.lastIndexOf("/"))) : boveda.ruta)
+    }
+    // ---------- Exportar ----------
+    property var exportando: null // lo elegido en el cuadro, mientras se dice dónde
+    function pedirExportar(ruta: string) {
+        if (tema.tactil)
+            Qt.inputMethod.commit()
+        const esta = ventana.abierta && nota.ruta === ruta
+        dlg(cExportar).pedir(ruta, esta ? nota.texto() : boveda.textoDeNota(ruta), corto(esta && (nota.externa || boveda.esSuelta(ruta)) ? externos.titulo(ruta) : ruta))
+    }
+    function exportar(datos: var, compartir: bool) {
+        exportando = datos
+        exportando.compartir = compartir
+        const nombre = exportador.nombre(datos.titulo, datos.formato)
+        if (externos.android) {
+            exportando.nombre = nombre
+            avisar("Exportando…")
+            exportador.exportar(datos, exportador.provisional(nombre))
+            return
+        }
+        const suya = datos.ruta.startsWith("/") || /^[A-Za-z]:/.test(datos.ruta) ? datos.ruta.slice(0, datos.ruta.lastIndexOf("/")) : boveda.ruta
+        selector.pedirDestino("Exportar", nombre, prefs.valor("exportar-carpeta", "") || (boveda.esEjemplo ? "" : suya))
+    }
+    function exportarEn(archivo: string) {
+        const d = exportando
+        if (!archivo.toLowerCase().endsWith("." + d.formato))
+            archivo += "." + d.formato
+        prefs.poner("exportar-carpeta", archivo.slice(0, archivo.lastIndexOf("/")))
+        avisar("Exportando…")
+        exportador.exportar(d, archivo)
+    }
+    Connections {
+        target: exportador
+        function onHecho(destino, error) {
+            const d = ventana.exportando
+            ventana.exportando = null
+            if (error !== "")
+                ventana.fallo("No se ha podido exportar: " + error)
+            else if (!ventana.externos.android)
+                ventana.mostrarAviso("Exportado: «" + destino.slice(destino.lastIndexOf("/") + 1) + "»", () => ventana.abrirFuera(destino), false, "Abrir")
+            else if (d && d.compartir)
+                ventana.externos.compartirArchivo(destino)
+            else
+                ventana.externos.guardarArchivo(destino, d ? d.nombre : destino.slice(destino.lastIndexOf("/") + 1))
+        }
+    }
+    function destinoElegido(archivo: string) {
+        if (exportando)
+            exportarEn(archivo)
+        else
+            guardarEn(archivo)
     }
     function guardarEn(archivo: string) {
         if (!/\.[^/.]+$/.test(archivo))
@@ -684,13 +735,14 @@ ApplicationWindow {
         function onTexto(titulo, texto) { ventana.textoRecibido(titulo, texto) }
         function onEsperando(aviso) { ventana.avisar(aviso) }
         function onAdjuntos(rutas) { ventana.adjuntarElegidos(rutas) }
+        function onExportada(nombre) { ventana.avisar("Exportado: «" + nombre + "»") }
     }
     Connections {
         target: ventana.selector
         function onElegidoArchivo(archivo) { ventana.abrirExterna(ventana.rutaDeUrl(archivo)) }
         function onElegida(carpeta) { ventana.carpetaElegida(ventana.rutaDeUrl(carpeta)) }
         function onElegidos(archivos) { ventana.adjuntarElegidos(archivos.map(a => ventana.rutaDeUrl(a))) }
-        function onElegidoDestino(archivo) { ventana.guardarEn(ventana.rutaDeUrl(archivo)) }
+        function onElegidoDestino(archivo) { ventana.destinoElegido(ventana.rutaDeUrl(archivo)) }
         function onSinPortal(que, nombre, carpeta) { if (que === "carpeta") selectorQt.mostrar(); else archivoQt.mostrar(que, nombre, carpeta) }
     }
 
@@ -737,6 +789,7 @@ ApplicationWindow {
                 { id: "nueva-nota", nombre: "Nueva nota", atajo: "Ctrl+N", cuando: escribe, hacer: () => ventana.dlg(cNueva).pedir("", false) },
                 { id: "nueva-carpeta", nombre: "Nueva carpeta", cuando: escribe, hacer: () => ventana.dlg(cNueva).pedir("", true) },
                 { id: "guardar", nombre: "Guardar", atajo: "Ctrl+S", cuando: abierta, hacer: () => ventana.guardar() },
+                { id: "exportar", nombre: "Exportar la nota (PDF, HTML)", cuando: () => ventana.abierta && !exportador.ocupado, hacer: () => ventana.pedirExportar(ventana.nota.ruta) },
                 { id: "guardar-como", nombre: "Guardar como (en otro sitio)", atajo: "Ctrl+Shift+S", cuando: abierta, hacer: () => ventana.guardarComo() },
                 { id: "nota-suelta", nombre: "Nota suelta nueva (borrador)", atajo: "Ctrl+Alt+N", hacer: () => ventana.notaSuelta() },
                 { id: "notas-sueltas", nombre: "Notas sueltas guardadas en el programa", hacer: () => ventana.dlg(cSueltas).open() },
@@ -1454,6 +1507,7 @@ ApplicationWindow {
             tope: ventana.width
             Opcion { text: "Guardar"; atajo: ventana.teclasDe("guardar"); enabled: ventana.nota.sinGuardar || ventana.boveda.esSuelta(ventana.nota.ruta); onTriggered: ventana.guardar() }
             Opcion { text: "Guardar como…"; atajo: ventana.teclasDe("guardar-como"); enabled: ventana.abierta; onTriggered: ventana.guardarComo() }
+            Opcion { text: "Exportar…"; enabled: ventana.abierta && !exportador.ocupado; onTriggered: ventana.pedirExportar(ventana.nota.ruta) }
             Opcion { text: "Compartir…"; visible: ventana.externos.android; enabled: ventana.abierta; onTriggered: Qt.callLater(ventana.compartir) }
             Opcion { text: "Adjuntar archivos…"; atajo: ventana.teclasDe("adjuntar"); visible: !ventana.nota.externa; enabled: ventana.abierta && !ventana.nota.soloLectura && !ventana.leyendo; onTriggered: ventana.pedirAdjuntos() }
             Opcion { text: "Nota suelta nueva"; atajo: ventana.teclasDe("nota-suelta"); onTriggered: ventana.notaSuelta() }
@@ -1636,7 +1690,7 @@ ApplicationWindow {
             readonly property string dentro: esCarpeta ? ruta : ruta.includes("/") ? ruta.slice(0, ruta.lastIndexOf("/")) : ""
             // Al cerrar lo que se abra desde aquí, el teclado vuelve al árbol.
             onAboutToShow: ventana.desdeArbol = true
-            onClosed: Qt.callLater(() => { if (!ventana.visto(cNueva) && !ventana.visto(cRenombrar) && !ventana.visto(cBorrar) && !ventana.visto(cMoverA)) ventana.volverAlArbol() })
+            onClosed: Qt.callLater(() => { if (!ventana.visto(cNueva) && !ventana.visto(cRenombrar) && !ventana.visto(cBorrar) && !ventana.visto(cMoverA) && !ventana.visto(cExportar)) ventana.volverAlArbol() })
             readonly property string clase: esCarpeta ? "carpeta" : ventana.boveda.claseDe(ruta)
             readonly property string entera: ventana.boveda.ruta + "/" + ruta
             Opcion { text: "Abrir"; visible: menuArbol.clase !== "nota" && menuArbol.clase !== "texto" && !menuArbol.esCarpeta; onTriggered: { ventana.desdeArbol = false; ventana.abrirRuta(menuArbol.ruta, true, true) } }
@@ -1646,6 +1700,7 @@ ApplicationWindow {
             Opcion { text: "Abrir con otro programa"; visible: !menuArbol.esCarpeta && !ventana.boveda.esEjemplo; onTriggered: ventana.abrirFuera(menuArbol.entera) }
             Opcion { text: "Copiar el enlace"; visible: !menuArbol.esCarpeta; onTriggered: ventana.copiarEnlace(menuArbol.ruta) }
             Opcion { text: "Compartir…"; visible: !menuArbol.esCarpeta && ventana.externos.android && !ventana.boveda.esEjemplo; onTriggered: ventana.externos.compartirArchivo(menuArbol.entera) }
+            Opcion { text: "Exportar…"; visible: menuArbol.clase === "nota"; enabled: !exportador.ocupado; onTriggered: ventana.pedirExportar(menuArbol.ruta) }
             Opcion { text: "Nueva nota aquí…"; enabled: ventana.boveda.escribible; onTriggered: ventana.dlg(cNueva).pedir(menuArbol.dentro, false) }
             Opcion { text: "Nueva carpeta aquí…"; enabled: ventana.boveda.escribible; onTriggered: ventana.dlg(cNueva).pedir(menuArbol.dentro, true) }
             Opcion { text: "Renombrar…"; atajo: "F2"; enabled: ventana.boveda.escribible && menuArbol.ruta !== ""; onTriggered: ventana.dlg(cRenombrar).pedir(menuArbol.ruta, menuArbol.esCarpeta) }
@@ -1783,7 +1838,7 @@ ApplicationWindow {
                 if (d.que === "varios")
                     ventana.adjuntarElegidos(d.selectedFiles.map(a => ventana.rutaDeUrl(a)))
                 else if (d.que === "destino")
-                    ventana.guardarEn(ventana.rutaDeUrl(d.selectedFile))
+                    ventana.destinoElegido(ventana.rutaDeUrl(d.selectedFile))
                 else
                     ventana.abrirExterna(ventana.rutaDeUrl(d.selectedFile))
             }
@@ -2016,6 +2071,10 @@ ApplicationWindow {
     Component {
         id: cFuentes
         Fuentes { boveda: ventana.boveda }
+    }
+    Component {
+        id: cExportar
+        Exportar { onExportado: (datos, compartir) => ventana.exportar(datos, compartir); onClosed: ventana.volverAlArbol(); android: ventana.externos.android }
     }
     Component {
         id: cContador

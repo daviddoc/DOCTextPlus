@@ -4,6 +4,7 @@
 #include "boveda.h"
 #include "descanso.h"
 #include "emojis.h"
+#include "exportar.h"
 #include "externos.h"
 #include "hallador.h"
 #include "lectura.h"
@@ -72,6 +73,7 @@ int main(int argc, char *argv[])
     Sesion sesion;
     Boveda boveda(&sesion);
     Externos externos;
+    Exportador exportador(&boveda);
     Selector selector;
     Teclas teclas;
     Preferencias prefs;
@@ -100,6 +102,7 @@ int main(int argc, char *argv[])
     motor.rootContext()->setContextProperty(QStringLiteral("tema"), &tema);
     motor.rootContext()->setContextProperty(QStringLiteral("prefs"), &prefs);
     motor.rootContext()->setContextProperty(QStringLiteral("viaje"), &viaje);
+    motor.rootContext()->setContextProperty(QStringLiteral("exportador"), &exportador);
     motor.setInitialProperties({{QStringLiteral("boveda"), QVariant::fromValue(&boveda)},
                                 {QStringLiteral("sesion"), QVariant::fromValue(&sesion)},
                                 {QStringLiteral("selector"), QVariant::fromValue(&selector)},

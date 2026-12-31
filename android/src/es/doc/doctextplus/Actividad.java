@@ -30,7 +30,7 @@ import java.util.ArrayDeque;
 // Lo que solo se puede hacer desde Java: recibir archivos de otras apps, los selectores y los permisos.
 // Lo que pasa se deja en una cola que recoge el programa (src/externos.cpp).
 public class Actividad extends QtActivity {
-    private static final int ABRIR = 7101, CARPETA = 7102, GUARDAR = 7103, PERMISO = 7104, ADJUNTAR = 7105;
+    private static final int ABRIR = 7101, CARPETA = 7102, GUARDAR = 7103, PERMISO = 7104, ADJUNTAR = 7105, EXPORTAR = 7106;
     private static final int LIMITE = 16 * 1024 * 1024;
     private static final String DOCFILES = "es.doc.docfilesplus";
 
@@ -148,7 +148,10 @@ public class Actividad extends QtActivity {
             } else if (pedido == GUARDAR) {
                 if (u == null) { copiaPorGuardar().delete(); return; }
                 final boolean escribe = conservar(u);
-                new Thread(() -> terminarGuardado(u, escribe)).start(); // una nube puede tardar
+                new Thread(() -> terminarGuardado(u, escribe, "guardada")).start(); // una nube puede tardar
+            } else if (pedido == EXPORTAR) {
+                if (u == null) { copiaPorGuardar().delete(); return; }
+                new Thread(() -> terminarGuardado(u, false, "exportada")).start();
             }
         } catch (Exception e) { /* JSON: no pasa */ }
     }
@@ -156,9 +159,9 @@ public class Actividad extends QtActivity {
     // Lo que se va a guardar espera en un archivo: Android puede cerrar la app mientras se elige dónde.
     private File copiaPorGuardar() { return new File(getFilesDir(), "guardar-como.tmp"); }
 
-    private void terminarGuardado(Uri u, boolean escribe) {
+    private void terminarGuardado(Uri u, boolean escribe, String tipo) {
         try {
-            JSONObject o = new JSONObject().put("tipo", "guardada");
+            JSONObject o = new JSONObject().put("tipo", tipo);
             File f = copiaPorGuardar();
             byte[] d = null;
             if (f.exists()) {
@@ -378,6 +381,22 @@ public class Actividad extends QtActivity {
             Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, nombre);
             try { a.startActivityForResult(i, GUARDAR); }
+            catch (Exception e) { a.contar("No se ha podido abrir el selector de archivos."); }
+        });
+    }
+
+    // Lo exportado ya está hecho en un archivo de la app: se elige dónde dejarlo.
+    public static void guardarArchivo(String ruta, String nombre) {
+        final Actividad a = yo;
+        if (a == null) return;
+        try (InputStream i = new java.io.FileInputStream(ruta); OutputStream o = new FileOutputStream(a.copiaPorGuardar())) {
+            byte[] trozo = new byte[65536];
+            for (int n; (n = i.read(trozo)) > 0; ) o.write(trozo, 0, n);
+        } catch (IOException e) { a.contar("No hay sitio para preparar el archivo."); return; }
+        a.runOnUiThread(() -> {
+            Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, nombre);
+            try { a.startActivityForResult(i, EXPORTAR); }
             catch (Exception e) { a.contar("No se ha podido abrir el selector de archivos."); }
         });
     }

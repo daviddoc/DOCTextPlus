@@ -66,6 +66,7 @@ public:
     Q_INVOKABLE bool tienePermiso() const;
     Q_INVOKABLE void pedirPermiso();
     Q_INVOKABLE void guardarComo(const QString &nombre, const QString &texto);
+    Q_INVOKABLE void guardarArchivo(const QString &ruta, const QString &nombre); // pregunta dónde; al acabar, «exportada»
     Q_INVOKABLE void elegirAdjuntos();
     Q_INVOKABLE void compartirTexto(const QString &titulo, const QString &texto);
     Q_INVOKABLE void compartirCopia(const QString &nombre, const QString &texto); // como archivo
@@ -84,6 +85,7 @@ signals:
     void carpeta(const QString &ruta);
     void permiso(bool vale);
     void guardada(const QString &ruta); // con «Guardar como»
+    void exportada(const QString &nombre);
     void adjuntos(const QStringList &rutas);
     void texto(const QString &titulo, const QString &texto); // compartido desde otra app
     void esperando(const QString &aviso); // algo que va a tardar
