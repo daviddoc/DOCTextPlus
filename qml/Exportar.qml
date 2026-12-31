@@ -8,7 +8,9 @@ Dialogo {
     property string ruta: ""
     property string texto: ""
     property string nombre: ""
-    property int formato: 0 // PDF o HTML
+    property string formato: "pdf"
+    readonly property var formatos: ["pdf", "docx", "html"]
+    readonly property bool conHoja: formato !== "html"
     property int papel: 0
     property int margen: 1
     property int letra: 1
@@ -21,7 +23,8 @@ Dialogo {
         ruta = cual
         texto = que
         nombre = como
-        formato = prefs.valor("exportar-formato", 0)
+        const f = prefs.valor("exportar-como", "pdf")
+        formato = formatos.includes(f) ? f : "pdf"
         papel = prefs.valor("exportar-papel", 0)
         margen = prefs.valor("exportar-margen", 1)
         letra = prefs.valor("exportar-letra", 1)
@@ -33,11 +36,11 @@ Dialogo {
     }
     function hacer(compartir: bool) {
         Qt.inputMethod.commit()
-        const p = { formato: formato, papel: papel, margen: margen, letra: letra, titulo: conTitulo.checked, numeros: numeros.checked, propiedades: propiedades.checked, autor: autor.text.trim() }
+        const p = { como: formato, papel: papel, margen: margen, letra: letra, titulo: conTitulo.checked, numeros: numeros.checked, propiedades: propiedades.checked, autor: autor.text.trim() }
         for (const k in p)
             prefs.poner("exportar-" + k, p[k])
         close()
-        exportado({ ruta: ruta, texto: texto, titulo: nombre, formato: ["pdf", "html"][formato], autor: p.autor, conTitulo: p.titulo, propiedades: p.propiedades, numeros: p.numeros,
+        exportado({ ruta: ruta, texto: texto, titulo: nombre, formato: formato, autor: p.autor, conTitulo: p.titulo, propiedades: p.propiedades, numeros: p.numeros,
                     tumbada: papel === 1, margen: [10, 18, 25][margen], letra: [9.5, 11, 13][letra] }, compartir)
         texto = ""
     }
@@ -67,12 +70,12 @@ Dialogo {
             id: todo
             width: parent.width
             spacing: 10
-            Eleccion { opciones: [{ texto: "PDF" }, { texto: "HTML" }]; actual: dlg.formato; onElegida: n => dlg.formato = n }
-            Eleccion { visible: dlg.formato === 0; rotulo: "Hoja A4"; opciones: [{ texto: "Vertical" }, { texto: "Horizontal" }]; actual: dlg.papel; onElegida: n => dlg.papel = n }
-            Eleccion { visible: dlg.formato === 0; rotulo: "Márgenes"; opciones: [{ texto: "Estrechos" }, { texto: "Normales" }, { texto: "Anchos" }]; actual: dlg.margen; onElegida: n => dlg.margen = n }
-            Eleccion { visible: dlg.formato === 0; rotulo: "Letra"; opciones: [{ texto: "Pequeña" }, { texto: "Normal" }, { texto: "Grande" }]; actual: dlg.letra; onElegida: n => dlg.letra = n }
+            Eleccion { opciones: [{ texto: "PDF" }, { texto: "Word" }, { texto: "HTML" }]; actual: dlg.formatos.indexOf(dlg.formato); onElegida: n => dlg.formato = dlg.formatos[n] }
+            Eleccion { visible: dlg.conHoja; rotulo: "Hoja A4"; opciones: [{ texto: "Vertical" }, { texto: "Horizontal" }]; actual: dlg.papel; onElegida: n => dlg.papel = n }
+            Eleccion { visible: dlg.conHoja; rotulo: "Márgenes"; opciones: [{ texto: "Estrechos" }, { texto: "Normales" }, { texto: "Anchos" }]; actual: dlg.margen; onElegida: n => dlg.margen = n }
+            Eleccion { visible: dlg.conHoja; rotulo: "Letra"; opciones: [{ texto: "Pequeña" }, { texto: "Normal" }, { texto: "Grande" }]; actual: dlg.letra; onElegida: n => dlg.letra = n }
             Interruptor { id: conTitulo; text: "Poner el nombre de la nota arriba" }
-            Interruptor { id: numeros; visible: dlg.formato === 0; text: "Numerar las páginas" }
+            Interruptor { id: numeros; visible: dlg.conHoja; text: "Numerar las páginas" }
             Interruptor { id: propiedades; text: "Incluir las propiedades" }
             Campo { id: autor; width: parent.width; placeholderText: "Autor (opcional)" }
         }

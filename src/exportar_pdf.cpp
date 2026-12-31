@@ -1,4 +1,4 @@
-#include "exportar.h"
+#include "exportar_dentro.h"
 
 #include <QAbstractTextDocumentLayout>
 #include <QFile>
@@ -19,12 +19,9 @@
 
 namespace exportar {
 
-QString sinEnlacesPropios(const QString &html);
-
 namespace {
 
 using RE = QRegularExpression;
-constexpr double Letra = 16; // se maqueta como si la letra tuviera 16 puntos de pantalla, igual que al leer, y luego se escala
 
 struct Letrero { // un texto ya compuesto, y dónde va dentro de su trozo
     std::unique_ptr<QTextDocument> doc;
@@ -78,13 +75,6 @@ struct Trozo {
     }
 };
 
-struct Plan { // cómo entra una tabla
-    bool tumbada = false;
-    double escala = 1;
-    QList<QList<int>> columnas; // varias partes, si no cabe de una
-    QList<QList<double>> anchos;
-};
-
 class Maqueta
 {
 public:
@@ -95,7 +85,7 @@ public:
         for (const Bloque &x : b)
             if (x.tabla && x.tabla.get() != t) {
                 t = x.tabla.get();
-                m_planes.insert(t, planDe(x));
+                m_planes.insert(t, planDe(x, o));
             }
     }
 
@@ -116,7 +106,6 @@ public:
     }
 
 private:
-    static constexpr double Corto = 210 * 72 / 25.4, Largo = 297 * 72 / 25.4;
     bool cancelado() const { return m_o.cancelar && *m_o.cancelar; }
     double anchoPagina(bool tumbada) const { return tumbada ? Largo : Corto; }
     double altoPagina() const { return m_tumbada ? Corto : Largo; }
@@ -183,7 +172,7 @@ private:
         QTextOption o(f.lado);
         o.setWrapMode(f.enCualquierSitio ? QTextOption::WrapAtWordBoundaryOrAnywhere : QTextOption::WordWrap);
         d->setDefaultTextOption(o);
-        const QString h = sinEnlacesPropios(html);
+        const QString h = sinPropios(html, false);
         d->setHtml(f.fija ? QStringLiteral("<div style=\"white-space:pre-wrap\">") + h + QStringLiteral("</div>")
                           : f.separado ? QStringLiteral("<div style=\"line-height:135%\">") + h + QStringLiteral("</div>") : h);
         d->setTextWidth(qMax(20.0, ancho));
@@ -192,13 +181,6 @@ private:
 
     // ---------- Colocar ----------
 
-    static double dentro(const Bloque &b)
-    {
-        double x = 0;
-        for (const Capa &c : b.capas)
-            x += c.ancho;
-        return x;
-    }
     bool viene(int i, int k) const // esa capa ya estaba en el trozo de antes
     {
         return i > 0 && k < m_b[i - 1].capas.size() && m_b[i - 1].capas[k].id == m_b[i].capas[k].id;
@@ -476,85 +458,6 @@ private:
 
     // ---------- Tablas ----------
 
-    Plan planDe(const Bloque &b) const
-    {
-        constexpr double Aire = 21;
-        Tabla t = *b.tabla;
-        const int n = int(t.justos.size());
-        Plan p;
-        p.tumbada = m_o.tumbada;
-        QList<int> todas;
-        double pide = 0, minimo = 0;
-        for (int i = 0; i < n; ++i) {
-            todas += i;
-            pide += qMin(t.justos[i], qMax(t.minimos[i], qBound(90.0, t.justos[i] / 3, 180.0))) + Aire; // para leerla con comodidad
-            minimo += qMin(t.justos[i], t.minimos[i]) + Aire;
-        }
-        const double de_pie = util(false) / m_k - dentro(b), de_lado = util(true) / m_k - dentro(b);
-        const auto entera = [&](double sitio, double escala) {
-            p.escala = qMin(1.0, escala);
-            repartir(t, sitio / p.escala - 1);
-            double suma = 0;
-            for (double a : std::as_const(t.anchos))
-                suma += a;
-            if (suma > sitio / p.escala) // por si alguna palabra es muy larga
-                for (double &a : t.anchos)
-                    a *= sitio / p.escala / suma;
-            p.columnas = {todas};
-            p.anchos = {t.anchos};
-        };
-        // De pie, si basta con encoger un poco; si no, tumbada; y si tampoco, por partes.
-        if (!m_o.tumbada && (de_pie / pide >= 0.8 || (n < 4 && de_pie / minimo >= 0.8))) {
-            entera(de_pie, de_pie / pide >= 1 ? 1 : qMax(0.8, de_pie / pide));
-            return p;
-        }
-        if (de_lado / pide >= 0.62) {
-            p.tumbada = true;
-            entera(de_lado, de_lado / pide);
-            return p;
-        }
-        p.tumbada = true;
-        p.escala = 0.7;
-        const double sitio = de_lado / p.escala - 1;
-        const auto ancho = [&](int i, double tope) { return qMin(t.justos[i], qMax(qMin(t.minimos[i], sitio * 0.5), tope)) + Aire; };
-        // En cada parte se repite la columna que dice qué es cada fila: la primera, o la última si es la que lleva las explicaciones.
-        const int guia = t.justos[n - 1] > t.justos[0] * 1.8 ? n - 1 : 0;
-        const double primera = qMin(ancho(guia, 170), sitio * 0.35);
-        QList<int> c;
-        QList<double> a;
-        double suma = primera;
-        const auto cerrar = [&] {
-            if (c.isEmpty())
-                return;
-            // Lo que sobra, a las que lo aprovechan.
-            double falta = 0;
-            for (int k = 0; k < c.size(); ++k)
-                falta += t.justos[c[k]] + Aire - a[k];
-            const double da = falta > 0 ? qMin(1.0, (sitio - suma) / falta) : 0;
-            for (int k = 0; k < c.size(); ++k)
-                a[k] += (t.justos[c[k]] + Aire - a[k]) * da;
-            p.columnas += QList<int>{guia} + c;
-            p.anchos += QList<double>{primera} + a;
-            c.clear();
-            a.clear();
-            suma = primera;
-        };
-        for (int i = 0; i < n; ++i) {
-            if (i == guia)
-                continue;
-            const double w = ancho(i, 130);
-            if (!c.isEmpty() && suma + w > sitio)
-                cerrar();
-            c += i;
-            a += w;
-            suma += w;
-        }
-        cerrar();
-        if (p.columnas.isEmpty()) // una sola columna
-            entera(de_lado, 1);
-        return p;
-    }
-
     Trozo fila(const Bloque &b, const Plan &p, int parte) const
     {
         Trozo t;
@@ -704,6 +607,94 @@ QByteArray cadena(const QString &s) // en UTF-16, que vale para todo
 }
 
 } // namespace
+
+double dentro(const Bloque &b)
+{
+    double x = 0;
+    for (const Capa &c : b.capas)
+        x += c.ancho;
+    return x;
+}
+
+Plan planDe(const Bloque &b, const Opciones &o)
+{
+    constexpr double Aire = 21;
+    const double k = o.letra / Letra, margenes = 2 * o.margen * 72 / 25.4;
+    Tabla t = *b.tabla;
+    const int n = int(t.justos.size());
+    Plan p;
+    p.tumbada = o.tumbada;
+    QList<int> todas;
+    double pide = 0, minimo = 0;
+    for (int i = 0; i < n; ++i) {
+        todas += i;
+        pide += qMin(t.justos[i], qMax(t.minimos[i], qBound(90.0, t.justos[i] / 3, 180.0))) + Aire; // para leerla con comodidad
+        minimo += qMin(t.justos[i], t.minimos[i]) + Aire;
+    }
+    const double de_pie = (Corto - margenes) / k - dentro(b), de_lado = (Largo - margenes) / k - dentro(b);
+    const auto entera = [&](double sitio, double escala) {
+        p.escala = qMin(1.0, escala);
+        repartir(t, sitio / p.escala - 1);
+        double suma = 0;
+        for (double a : std::as_const(t.anchos))
+            suma += a;
+        if (suma > sitio / p.escala) // por si alguna palabra es muy larga
+            for (double &a : t.anchos)
+                a *= sitio / p.escala / suma;
+        p.columnas = {todas};
+        p.anchos = {t.anchos};
+    };
+    // De pie, si basta con encoger un poco; si no, tumbada; y si tampoco, por partes.
+    if (!o.tumbada && (de_pie / pide >= 0.8 || (n < 4 && de_pie / minimo >= 0.8))) {
+        entera(de_pie, de_pie / pide >= 1 ? 1 : qMax(0.8, de_pie / pide));
+        return p;
+    }
+    if (de_lado / pide >= 0.62) {
+        p.tumbada = true;
+        entera(de_lado, de_lado / pide);
+        return p;
+    }
+    p.tumbada = true;
+    p.escala = 0.7;
+    const double sitio = de_lado / p.escala - 1;
+    const auto ancho = [&](int i, double tope) { return qMin(t.justos[i], qMax(qMin(t.minimos[i], sitio * 0.5), tope)) + Aire; };
+    // En cada parte se repite la columna que dice qué es cada fila: la primera, o la última si es la que lleva las explicaciones.
+    const int guia = t.justos[n - 1] > t.justos[0] * 1.8 ? n - 1 : 0;
+    const double primera = qMin(ancho(guia, 170), sitio * 0.35);
+    QList<int> c;
+    QList<double> a;
+    double suma = primera;
+    const auto cerrar = [&] {
+        if (c.isEmpty())
+            return;
+        // Lo que sobra, a las que lo aprovechan.
+        double falta = 0;
+        for (int k = 0; k < c.size(); ++k)
+            falta += t.justos[c[k]] + Aire - a[k];
+        const double da = falta > 0 ? qMin(1.0, (sitio - suma) / falta) : 0;
+        for (int k = 0; k < c.size(); ++k)
+            a[k] += (t.justos[c[k]] + Aire - a[k]) * da;
+        p.columnas += QList<int>{guia} + c;
+        p.anchos += QList<double>{primera} + a;
+        c.clear();
+        a.clear();
+        suma = primera;
+    };
+    for (int i = 0; i < n; ++i) {
+        if (i == guia)
+            continue;
+        const double w = ancho(i, 130);
+        if (!c.isEmpty() && suma + w > sitio)
+            cerrar();
+        c += i;
+        a += w;
+        suma += w;
+    }
+    cerrar();
+    if (p.columnas.isEmpty()) // una sola columna
+        entera(de_lado, 1);
+    return p;
+}
 
 bool completarPdf(const QString &archivo, const QString &autor, const QList<Punto> &indice)
 {

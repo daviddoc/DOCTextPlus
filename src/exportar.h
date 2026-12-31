@@ -34,6 +34,7 @@ QList<Bloque> trozos(const QString &texto, const QString &ruta, Leyente l, const
 // Devuelven el error, o vacío. Pueden ir en otro hilo.
 QString aPdf(const QList<Bloque> &b, const Opciones &o, const QString &archivo);
 QString aHtml(const QList<Bloque> &b, const Opciones &o, const QString &archivo);
+QString aWord(const QList<Bloque> &b, const Opciones &o, const QString &archivo);
 
 // Autor e índice, que Qt no sabe poner. Si el PDF no es como se espera, lo deja igual y devuelve falso.
 struct Punto {
@@ -59,7 +60,7 @@ public:
     bool ocupado() const { return m_hilo != nullptr; }
     Q_INVOKABLE QString nombre(const QString &titulo, const QString &formato) const; // de archivo
     Q_INVOKABLE QString provisional(const QString &nombre) const; // un sitio de la app, para luego guardarlo o compartirlo
-    // «datos»: ruta, texto, titulo, formato (pdf o html), autor, conTitulo, propiedades, numeros, tumbada, margen y letra.
+    // «datos»: ruta, texto, titulo, formato (pdf, docx o html), autor, conTitulo, propiedades, numeros, tumbada, margen y letra.
     Q_INVOKABLE void exportar(const QVariantMap &datos, const QString &destino);
 
 signals:

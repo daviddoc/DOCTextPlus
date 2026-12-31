@@ -789,7 +789,7 @@ ApplicationWindow {
                 { id: "nueva-nota", nombre: "Nueva nota", atajo: "Ctrl+N", cuando: escribe, hacer: () => ventana.dlg(cNueva).pedir("", false) },
                 { id: "nueva-carpeta", nombre: "Nueva carpeta", cuando: escribe, hacer: () => ventana.dlg(cNueva).pedir("", true) },
                 { id: "guardar", nombre: "Guardar", atajo: "Ctrl+S", cuando: abierta, hacer: () => ventana.guardar() },
-                { id: "exportar", nombre: "Exportar la nota (PDF, HTML)", cuando: () => ventana.abierta && !exportador.ocupado, hacer: () => ventana.pedirExportar(ventana.nota.ruta) },
+                { id: "exportar", nombre: "Exportar la nota (PDF, Word, HTML)", cuando: () => ventana.abierta && !exportador.ocupado, hacer: () => ventana.pedirExportar(ventana.nota.ruta) },
                 { id: "guardar-como", nombre: "Guardar como (en otro sitio)", atajo: "Ctrl+Shift+S", cuando: abierta, hacer: () => ventana.guardarComo() },
                 { id: "nota-suelta", nombre: "Nota suelta nueva (borrador)", atajo: "Ctrl+Alt+N", hacer: () => ventana.notaSuelta() },
                 { id: "notas-sueltas", nombre: "Notas sueltas guardadas en el programa", hacer: () => ventana.dlg(cSueltas).open() },

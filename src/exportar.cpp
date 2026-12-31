@@ -1,4 +1,4 @@
-#include "exportar.h"
+#include "exportar_dentro.h"
 #include "boveda.h"
 #include "texto.h"
 
@@ -39,23 +39,6 @@ QList<Bloque> trozos(const QString &texto, const QString &ruta, Leyente l, const
     return r;
 }
 
-// ---------- HTML ----------
-
-namespace {
-
-const char Estilo[] = R"(body { font: 16px/1.6 system-ui, 'Segoe UI', 'Noto Sans', Roboto, sans-serif; color: #232629; background: #fff; max-width: 48rem; margin: 2.5rem auto; padding: 0 1.2rem; overflow-wrap: break-word; }
-h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 1.5em 0 .5em; } h1 { font-size: 1.8em; } h2 { font-size: 1.45em; } h3 { font-size: 1.2em; } h4, h5, h6 { font-size: 1.05em; }
-a { color: #1a66a8; } img { max-width: 100%; height: auto; } hr { border: 0; border-top: 1px solid #ccc; margin: 1.5em 0; }
-p { margin: .7em 0; } ul, ol { margin: .7em 0; padding-left: 1.7em; } li > p { margin: .25em 0; } li > ul, li > ol { margin: .2em 0; }
-li.tarea { list-style: none; } li.tarea > input { float: left; margin: .35em 0 0 -1.4em; } li.hecha > p { color: #6a737d; }
-code, pre { font-family: 'DejaVu Sans Mono', Consolas, monospace; } pre { background: #f1f3f5; border-radius: 6px; padding: .8em 1em; white-space: pre-wrap; font-size: .87em; }
-blockquote, .incrustada, .propiedades { margin: 1em 0; padding: .05em 1em; border-left: 3px solid #b8bec4; } .incrustada { border-color: #1d78b5; } .cabecera { font-size: .87em; font-weight: bold; color: #6a737d; }
-.llamada { margin: 1em 0; padding: .1em 1em .3em; border-left: 4px solid var(--c); background: color-mix(in srgb, var(--c) 10%, #fff); border-radius: 0 6px 6px 0; } .llamada > .titulo { font-weight: bold; color: var(--c); }
-.tabla { overflow-x: auto; margin: 1em 0; } table { border-collapse: collapse; font-size: .94em; } th, td { border: 1px solid #c8ccd0; padding: .35em .6em; text-align: left; vertical-align: top; } th { background: #f1f3f5; } tr:nth-child(even) td { background: #f8f9fa; }
-.falta { color: #6a737d; font-style: italic; } .cuenta { float: right; font-size: .8em; color: #6a737d; }
-@media print { body { margin: 0; max-width: none; } pre, img, tr, .llamada { break-inside: avoid; } h1, h2, h3 { break-after: avoid; } .tabla { overflow: visible; } }
-@page { margin: 18mm; })";
-
 QString ancla(const QString &titulo)
 {
     return claveDeEncabezado(titulo).simplified().replace(QLatin1Char(' '), QLatin1Char('-'));
@@ -84,7 +67,22 @@ QString sinPropios(const QString &html, bool anclas)
     return r;
 }
 
-bool cancelado(const Opciones &o) { return o.cancelar && *o.cancelar; }
+// ---------- HTML ----------
+
+namespace {
+
+const char Estilo[] = R"(body { font: 16px/1.6 system-ui, 'Segoe UI', 'Noto Sans', Roboto, sans-serif; color: #232629; background: #fff; max-width: 48rem; margin: 2.5rem auto; padding: 0 1.2rem; overflow-wrap: break-word; }
+h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 1.5em 0 .5em; } h1 { font-size: 1.8em; } h2 { font-size: 1.45em; } h3 { font-size: 1.2em; } h4, h5, h6 { font-size: 1.05em; }
+a { color: #1a66a8; } img { max-width: 100%; height: auto; } hr { border: 0; border-top: 1px solid #ccc; margin: 1.5em 0; }
+p { margin: .7em 0; } ul, ol { margin: .7em 0; padding-left: 1.7em; } li > p { margin: .25em 0; } li > ul, li > ol { margin: .2em 0; }
+li.tarea { list-style: none; } li.tarea > input { float: left; margin: .35em 0 0 -1.4em; } li.hecha > p { color: #6a737d; }
+code, pre { font-family: 'DejaVu Sans Mono', Consolas, monospace; } pre { background: #f1f3f5; border-radius: 6px; padding: .8em 1em; white-space: pre-wrap; font-size: .87em; }
+blockquote, .incrustada, .propiedades { margin: 1em 0; padding: .05em 1em; border-left: 3px solid #b8bec4; } .incrustada { border-color: #1d78b5; } .cabecera { font-size: .87em; font-weight: bold; color: #6a737d; }
+.llamada { margin: 1em 0; padding: .1em 1em .3em; border-left: 4px solid var(--c); background: color-mix(in srgb, var(--c) 10%, #fff); border-radius: 0 6px 6px 0; } .llamada > .titulo { font-weight: bold; color: var(--c); }
+.tabla { overflow-x: auto; margin: 1em 0; } table { border-collapse: collapse; font-size: .94em; } th, td { border: 1px solid #c8ccd0; padding: .35em .6em; text-align: left; vertical-align: top; } th { background: #f1f3f5; } tr:nth-child(even) td { background: #f8f9fa; }
+.falta { color: #6a737d; font-style: italic; } .cuenta { float: right; font-size: .8em; color: #6a737d; }
+@media print { body { margin: 0; max-width: none; } pre, img, tr, .llamada { break-inside: avoid; } h1, h2, h3 { break-after: avoid; } .tabla { overflow: visible; } }
+@page { margin: 18mm; })";
 
 // De los trozos, cada uno con lo que lleva alrededor, a listas y citas unas dentro de otras.
 class Html
@@ -226,8 +224,6 @@ private:
 
 } // namespace
 
-QString sinEnlacesPropios(const QString &html) { return sinPropios(html, false); } // para el PDF
-
 QString aHtml(const QList<Bloque> &b, const Opciones &o, const QString &archivo)
 {
     QSaveFile f(archivo);
@@ -290,10 +286,11 @@ void Exportador::exportar(const QVariantMap &d, const QString &destino)
     o.letra = qBound(7.0, d.value(QStringLiteral("letra"), 11).toDouble(), 20.0);
     o.familia = QGuiApplication::font().family();
     o.cancelar = m_cancelar = std::make_shared<std::atomic_bool>(false);
-    const bool html = d.value(QStringLiteral("formato")).toString() == QLatin1String("html");
+    const QString formato = d.value(QStringLiteral("formato")).toString();
+    const auto sacar = formato == QLatin1String("html") ? &exportar::aHtml : formato == QLatin1String("docx") ? &exportar::aWord : &exportar::aPdf;
     const QList<Bloque> b = exportar::trozos(d.value(QStringLiteral("texto")).toString(), d.value(QStringLiteral("ruta")).toString(), m_boveda->leyente(), o);
     const auto error = std::make_shared<QString>();
-    m_hilo = QThread::create([b, o, destino, html, error] { *error = html ? exportar::aHtml(b, o, destino) : exportar::aPdf(b, o, destino); });
+    m_hilo = QThread::create([b, o, destino, sacar, error] { *error = sacar(b, o, destino); });
     connect(m_hilo, &QThread::finished, this, [this, destino, error] {
         m_hilo->deleteLater();
         m_hilo = nullptr;

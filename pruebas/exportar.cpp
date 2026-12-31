@@ -30,6 +30,22 @@ static QByteArray ver(const QString &a)
     QFile f(a);
     return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
 }
+// Los nombres de lo que hay en un .zip, por su índice; vacío si el índice no cuadra.
+static QStringList enZip(const QByteArray &z)
+{
+    const auto n = [&](qsizetype i, int cuantos) { quint32 v = 0; for (int k = cuantos; k-- > 0;) v = v << 8 | quint8(z.at(i + k)); return v; };
+    const auto fin = z.lastIndexOf(QByteArray("PK\x05\x06", 4));
+    QStringList r;
+    qsizetype i = fin < 0 ? 0 : n(fin + 16, 4);
+    for (quint32 k = 0; fin >= 0 && k < n(fin + 10, 2); ++k) {
+        const quint32 largo = n(i + 28, 2), sitio = n(i + 42, 4);
+        if (z.mid(i, 4) != QByteArray("PK\x01\x02", 4) || z.mid(sitio, 4) != QByteArray("PK\x03\x04", 4) || z.mid(sitio + 30, largo) != z.mid(i + 46, largo))
+            return {};
+        r += QString::fromUtf8(z.mid(i + 46, largo));
+        i += 46 + largo;
+    }
+    return i == fin ? r : QStringList();
+}
 static int paginas(const QByteArray &pdf) { return int(pdf.count("/Type /Page\n") + pdf.count("/Type /Page\r")); }
 
 int main(int argc, char *argv[])
@@ -116,6 +132,15 @@ int main(int argc, char *argv[])
         VER(p.startsWith("%PDF-") && p.contains("https://ejemplo.es") && !p.contains("nota:") && !p.contains("javascript"));
         VER(p.contains("/Type /Outlines") && p.contains("<FEFF0055006E006F>") && p.contains("<FEFF0044006F0073>") && p.contains("/Author <FEFF004100F100E1>") && p.count("/Dest [") == 3);
         VER(p.trimmed().endsWith("%%EOF") && p.contains("/Prev "));
+    }
+    { // Word. Lo de dentro se mira aparte, con el validador de Office; aquí, que esté entero.
+        const QString w = s.filePath(QStringLiteral("a.docx"));
+        VER(sacar(QStringLiteral("a.md"), w));
+        const QStringList l = enZip(ver(w));
+        for (const char *x : {"word/document.xml", "word/styles.xml", "word/numbering.xml", "word/footer1.xml", "word/_rels/document.xml.rels", "[Content_Types].xml", "_rels/.rels", "word/media/imagen1.png"})
+            VER(l.contains(QLatin1String(x)));
+        VER(sacar(QStringLiteral("a.md"), w, {{QStringLiteral("numeros"), false}}) && !enZip(ver(w)).contains(QStringLiteral("word/footer1.xml")));
+        VER(sacar(QStringLiteral("vacia.md"), w) && sacar(QStringLiteral("ancha.md"), w) && enZip(ver(w)).size() == 9);
     }
     { // PDF: páginas, tabla que no cabe, nota vacía y un destino imposible
         VER(sacar(QStringLiteral("larga.md"), s.filePath(QStringLiteral("larga.pdf"))) && paginas(ver(s.filePath(QStringLiteral("larga.pdf")))) > 10);
