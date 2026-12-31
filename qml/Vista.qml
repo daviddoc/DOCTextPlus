@@ -26,19 +26,29 @@ Item {
     readonly property var lectura: carga.item
     // La agenda se ve como agenda mientras no se pida el texto.
     readonly property alias agenda: agenda
-    property bool pideTexto: false
+    // Se ven como las demás notas: 0 el texto, 1 los dos a la par, 2 solo ella (o los procesos).
     readonly property bool tienePropia: agenda.es || procesos.es
-    readonly property string clavePropia: agenda.es ? "agenda-texto" : "procesos-texto"
-    onTienePropiaChanged: if (tienePropia) pideTexto = prefs.valor(clavePropia, false) // como la última vez
-    function verTexto(si: bool) { pideTexto = si; prefs.poner(clavePropia, si) }
+    readonly property string clavePropia: agenda.es ? "agenda-modo" : "procesos-modo"
+    property int pedido: 2
+    property bool cabe: true // las dos cosas
+    readonly property int modoPropio: !tienePropia ? 0 : pedido === 1 && !cabe ? 2 : pedido
+    readonly property bool juntas: tienePropia && modoPropio === 1
+    onTienePropiaChanged: if (tienePropia) pedido = Math.max(0, Math.min(2, prefs.valor(clavePropia, prefs.valor(agenda.es ? "agenda-texto" : "procesos-texto", false) ? 0 : 2))) // como la última vez
+    function ponerPropio(m: int) { enElTexto = m === 0 || (m === 1 && pedido === 0); pedido = m; // del texto a los dos, se sigue en el texto
+        prefs.poner(clavePropia, m) }
+    function mostrarTexto() { if (enPropia) pedido = 0; enElTexto = true }
+    function mostrarPropia() { if (tienePropia && modoPropio === 0) pedido = 2; enElTexto = false }
+    property bool enElTexto: false // de las dos, la que se estaba usando
     property string diaDeAgenda: "" // por dónde iban, para volver
     property int deProcesos: -1
-    readonly property bool enAgenda: agenda.es && !pideTexto
+    readonly property bool enAgenda: agenda.es && modoPropio > 0
     readonly property var agendaVista: cargaAgenda.item
     readonly property alias procesos: procesos // y los procesos, igual
-    readonly property bool enProcesos: procesos.es && !agenda.es && !pideTexto
+    readonly property bool enProcesos: procesos.es && !agenda.es && modoPropio > 0
     readonly property var procesosVista: cargaProcesos.item
-    readonly property bool enPropia: enAgenda || enProcesos // no se ve el texto
+    readonly property bool enPropia: tienePropia && modoPropio === 2 // no se ve el texto
+    // Una fila de los procesos partida en varios renglones no se entiende.
+    readonly property bool partir: ajustar && !(juntas && enProcesos)
     signal buscarPedido(string texto)
     signal filtroQuitado()
     signal aAgenda(string etiqueta, string texto) // una tarea nueva
@@ -58,14 +68,14 @@ Item {
 
     // Lleva el cursor a esa línea, la deja a la vista y la señala un momento.
     function irALinea(linea: int) {
-        if (enAgenda) {
+        if (enPropia && enAgenda) {
             if (linea >= 0 && agendaVista && agenda.seVe(linea)) {
                 agendaVista.mirarLn(linea)
                 return
             }
-            pideTexto = true
-        } else if (enProcesos) {
-            pideTexto = true
+            mostrarTexto()
+        } else if (enPropia) {
+            mostrarTexto()
         }
         vista.sueltaLugar()
         ++turno
@@ -94,15 +104,14 @@ Item {
         const r = editor.positionToRectangle(editor.cursorPosition), y = editor.y + r.y
         if (y < carril.contentY + 20 || y + r.height > carril.contentY + carril.height - 40)
             carril.contentY = Math.max(0, Math.min(y - carril.height / 3, carril.contentHeight - carril.height))
-        if (!ajustar && (r.x < carril.contentX + 20 || r.x > carril.contentX + carril.width - 40))
+        if (!partir && (r.x < carril.contentX + 20 || r.x > carril.contentX + carril.width - 40))
             carril.contentX = Math.max(0, Math.min(r.x - carril.width / 2, carril.contentWidth - carril.width))
     }
 
     // ---------- Buscar en la nota ----------
 
     function abrirBuscar(reemplazar: bool) {
-        if (enPropia)
-            pideTexto = true
+        mostrarTexto()
         const sel = editor.selectedText
         if (puesto !== 2 && sel !== "" && sel.length < 200 && !/[\n\u2028\u2029]/.test(sel))
             busqueda.texto = sel
@@ -145,7 +154,7 @@ Item {
             carril.contentY = r.y <= editor.topPadding ? 0 : Math.max(0, y - 8) // en la primera línea, también el título
         else if (y + r.height + 8 > carril.contentY + carril.height)
             carril.contentY = y + r.height + 8 - carril.height
-        if (!ajustar) {
+        if (!partir) {
             if (r.x - 20 < carril.contentX)
                 carril.contentX = Math.max(0, r.x - 20)
             else if (r.x + 20 > carril.contentX + carril.width)
@@ -154,9 +163,9 @@ Item {
     }
     // El teclado, a lo que se vea.
     function enfocar() {
-        if (enAgenda && agendaVista)
+        if (enAgenda && agendaVista && !(juntas && enElTexto))
             agendaVista.enfocar()
-        else if (enProcesos && procesosVista)
+        else if (enProcesos && procesosVista && !(juntas && enElTexto))
             procesosVista.enfocar()
         else if (puesto === 2 && lectura)
             lectura.enfocar()
@@ -237,7 +246,96 @@ Item {
             tema.letra += n
         return true
     }
-    onAjustarChanged: carril.contentX = 0
+    onPartirChanged: carril.contentX = 0
+
+    // ---------- El texto y la agenda o los procesos, a la par ----------
+
+    property string sitioTexto: "" // «ROBLE › Informe final»: en una tabla ancha no se ve dónde se está
+    // El texto que no se ve no puede quedarse con el teclado.
+    onEnPropiaChanged: {
+        if (enPropia && editor.activeFocus && !tema.tactil)
+            Qt.callLater(enfocar)
+        else if (enPropia && editor.activeFocus)
+            editor.focus = false
+    }
+    onJuntasChanged: { sitioTexto = ""; if (juntas) Qt.callLater(seguirTexto) }
+    // Lo que se toca en un lado, a la vista en el otro. Manda el que tiene el teclado.
+    function seguirTexto() {
+        if (!juntas || !editor.activeFocus)
+            return
+        if (enAgenda && agendaVista) {
+            const ln = agenda.duena(numeros.linea)
+            if (ln >= 0)
+                agendaVista.seguir(ln)
+        } else if (enProcesos && procesosVista) {
+            const c = procesos.celdaEn(editor.cursorPosition)
+            sitioTexto = procesos.sitio(c.hoja, c.fila, c.col)
+            if (c.fila >= 0)
+                procesosVista.seguir(c)
+        }
+    }
+    function seguirPropia() {
+        if (!juntas || editor.activeFocus)
+            return
+        if (enAgenda && agendaVista && agendaVista.marcada >= 0) {
+            const p = numeros.posicionDe(agendaVista.marcada)
+            verZona(p, 0, false)
+        } else if (enProcesos && procesosVista && procesosVista.fila >= 0) {
+            const z = procesos.zonaDe(procesosVista.fila, procesosVista.col)
+            sitioTexto = procesos.sitio(procesos.hoja, procesosVista.fila, procesosVista.col)
+            if (z.desde >= 0)
+                verZona(z.desde, procesosVista.col >= 0 ? z.largo : 0, false)
+        }
+    }
+    // Enseña ese trozo del texto y lo marca, sin mover el cursor. Sin largo, la línea entera.
+    function verZona(desde: int, largo: int, cambiada: bool) {
+        const a = editor.positionToRectangle(desde), b = editor.positionToRectangle(desde + largo)
+        const y = editor.y + a.y, alto = b.y - a.y + a.height
+        if (y < carril.contentY + 10 || y + alto > carril.contentY + carril.height - 30)
+            carril.contentY = Math.max(0, Math.min(y - carril.height / 3, carril.contentHeight - carril.height))
+        const enUna = largo > 0 && a.y === b.y
+        if (!partir && enUna && (a.x < carril.contentX + 10 || b.x > carril.contentX + carril.width - 20))
+            carril.contentX = Math.max(0, Math.min((a.x + b.x) / 2 - carril.width / 2, carril.contentWidth - carril.width))
+        zona.x = enUna ? a.x : 0
+        zona.y = y
+        zona.width = enUna ? b.x - a.x : editor.width
+        zona.height = alto
+        zona.fuerte = cambiada
+        verse.restart()
+    }
+    Timer { id: sigueTexto; interval: 120; onTriggered: raiz.seguirTexto() }
+    Timer { id: siguePropia; interval: 30; onTriggered: raiz.seguirPropia() }
+    Connections {
+        target: raiz.documento
+        enabled: raiz.juntas && raiz.visible
+        function onCambiadoEn(posicion) { // desde la agenda o los procesos
+            if (editor.activeFocus)
+                return
+            siguePropia.stop()
+            const c = raiz.enProcesos ? procesos.celdaEn(posicion) : null, z = c && c.fila >= 0 && c.col >= 0 && c.hoja === procesos.hoja ? procesos.zonaDe(c.fila, c.col) : null
+            if (z && z.desde >= 0)
+                raiz.verZona(z.desde, z.largo, true)
+            else
+                raiz.verZona(posicion, 0, true)
+            if (c && c.fila >= 0)
+                raiz.sitioTexto = procesos.sitio(c.hoja, c.fila, c.col)
+        }
+    }
+    Connections {
+        target: raiz.agendaVista
+        enabled: raiz.juntas
+        function onMarcadaChanged() { siguePropia.restart() }
+    }
+    Connections {
+        target: raiz.procesosVista
+        enabled: raiz.juntas
+        function onFilaChanged() { siguePropia.restart() }
+        function onColChanged() { siguePropia.restart() }
+    }
+    // Lo que se lleva el texto; lo demás, para la lectura, la agenda o los procesos.
+    property real reparto: prefs ? prefs.valor("reparto", 0.5) : 0.5
+    readonly property bool enDos: puesto === 1 || juntas
+    readonly property int corte: enDos ? Math.floor(width * reparto) : width
 
     Connections {
         target: raiz.vista
@@ -250,23 +348,25 @@ Item {
         editor: raiz.texto
         documento: raiz.documento
         boveda: raiz.boveda
-        activa: raiz.visible && !raiz.pideTexto
+        activa: raiz.visible && raiz.modoPropio > 0
     }
     Loader {
         id: cargaAgenda
+        x: raiz.juntas ? raiz.corte + 1 : 0
         y: raiz.arriba
-        width: raiz.width
+        width: raiz.width - x
         height: raiz.height - y
         active: raiz.enAgenda && raiz.visible // la que no se mira no ocupa memoria
         sourceComponent: Agenda {
             Component.onCompleted: { elegido = raiz.diaDeAgenda; empezar() }
             onElegidoChanged: raiz.diaDeAgenda = elegido
             modelo: agenda
+            acompana: raiz.juntas
             onFiltroQuitado: raiz.filtroQuitado()
             boveda: raiz.boveda
-            onEnfocada: raiz.enfocada()
+            onEnfocada: { raiz.enElTexto = false; raiz.enfocada() }
             onBuscarPedido: texto => raiz.buscarPedido(texto)
-            onTextoPedido: linea => { raiz.pideTexto = true; Qt.callLater(() => { raiz.irALinea(linea); raiz.enfocar() }) }
+            onTextoPedido: linea => { raiz.mostrarTexto(); Qt.callLater(() => { raiz.irALinea(linea); raiz.enfocar() }) }
             onAviso: (texto, conDeshacer, grave) => raiz.aviso(texto, conDeshacer, grave)
         }
     }
@@ -276,23 +376,25 @@ Item {
         editor: raiz.texto
         documento: raiz.documento
         boveda: raiz.boveda
-        activa: raiz.visible && !raiz.pideTexto && !agenda.es
+        activa: raiz.visible && raiz.modoPropio > 0 && !agenda.es
     }
     Loader {
         id: cargaProcesos
+        x: raiz.juntas ? raiz.corte + 1 : 0
         y: raiz.arriba
-        width: raiz.width
+        width: raiz.width - x
         height: raiz.height - y
         active: raiz.enProcesos && raiz.visible
         sourceComponent: Procesos {
             entidad: raiz.deProcesos
             onEntidadChanged: raiz.deProcesos = entidad
             modelo: procesos
+            acompana: raiz.juntas
             onAAgenda: (etiqueta, texto) => raiz.aAgenda(etiqueta, texto)
             boveda: raiz.boveda
-            onEnfocada: raiz.enfocada()
+            onEnfocada: { raiz.enElTexto = false; raiz.enfocada() }
             onBuscarPedido: texto => raiz.buscarPedido(texto)
-            onTextoPedido: linea => { raiz.pideTexto = true; Qt.callLater(() => { raiz.irALinea(linea); raiz.enfocar() }) }
+            onTextoPedido: linea => { raiz.mostrarTexto(); Qt.callLater(() => { raiz.irALinea(linea); raiz.enfocar() }) }
             onAviso: (texto, conDeshacer, grave) => raiz.aviso(texto, conDeshacer, grave)
         }
     }
@@ -316,10 +418,11 @@ Item {
     }
     Item {
         id: edicion
-        y: raiz.arriba
-        width: raiz.puesto === 1 ? Math.floor(raiz.width / 2) : raiz.width // al leer no cambia: no hay que volver a medir el texto
+        y: raiz.arriba + letrero.height
+        width: raiz.corte // al leer no cambia: no hay que volver a medir el texto
         height: raiz.height - y
         visible: raiz.puesto !== 2 && !raiz.enPropia
+        onVisibleChanged: if (!visible && raiz.enPropia && editor.focus) Qt.callLater(raiz.enfocar)
         clip: true
 
         Rectangle { // la línea del cursor
@@ -382,9 +485,9 @@ Item {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
-            ScrollBar.horizontal: BarraLado { visible: !raiz.ajustar }
+            ScrollBar.horizontal: BarraLado { visible: !raiz.partir }
             function rodarDeLado(cuanto: real): bool { // Mayús + rueda
-                if (raiz.ajustar)
+                if (raiz.partir)
                     return false
                 contentX = Math.max(0, Math.min(contentX - cuanto, contentWidth - width))
                 return true
@@ -444,6 +547,20 @@ Item {
                 }
             }
 
+            Rectangle { // lo que se acaba de tocar o de cambiar en el otro lado
+                id: zona
+                property bool fuerte: false
+                radius: 3
+                color: fuerte ? tema.positivo : tema.acento
+                opacity: 0
+                SequentialAnimation {
+                    id: verse
+                    PropertyAction { target: zona; property: "opacity"; value: 0.45 }
+                    PauseAnimation { duration: 1400 }
+                    NumberAnimation { target: zona; property: "opacity"; to: 0; duration: 900 }
+                }
+            }
+
             Ayudas { // lo que va detrás del texto, y lo que pasa al escribir
                 id: ayudas
                 y: editor.y
@@ -493,11 +610,11 @@ Item {
                 property real largo: 0 // la línea más larga
                 function medirLargo() { largo = contentWidth }
                 onContentWidthChanged: Qt.callLater(medirLargo) // si no, Qt ve que el ancho depende de sí mismo y se queda con el viejo
-                width: raiz.ajustar ? carril.width : Math.max(carril.width, largo + 40)
+                width: raiz.partir ? carril.width : Math.max(carril.width, largo + 40)
                 height: Math.max(implicitHeight, carril.height - y)
                 textFormat: TextEdit.PlainText
                 readOnly: raiz.documento.soloLectura
-                wrapMode: raiz.ajustar ? TextEdit.Wrap : TextEdit.NoWrap
+                wrapMode: raiz.partir ? TextEdit.Wrap : TextEdit.NoWrap
                 selectByMouse: true
                 persistentSelection: true
                 activeFocusOnPress: !tema.tactil // con el dedo, solo al tocar, no al desplazar: lo lleva Ayudas
@@ -512,9 +629,9 @@ Item {
                 bottomPadding: 40
                 tabStopDistance: medida.advanceWidth * 4
                 TextMetrics { id: medida; font: editor.font; text: " " }
-                onActiveFocusChanged: if (activeFocus) raiz.enfocada()
+                onActiveFocusChanged: if (activeFocus) { raiz.enElTexto = true; raiz.enfocada(); if (raiz.juntas) sigueTexto.restart() }
                 onCursorRectangleChanged: raiz.seguirCursor()
-                onCursorPositionChanged: numeros.recolocar()
+                onCursorPositionChanged: { numeros.recolocar(); if (raiz.juntas && activeFocus) sigueTexto.restart() }
 
                 // Ctrl + clic en un enlace [[ ]] abre la nota.
                 TapHandler {
@@ -604,15 +721,53 @@ Item {
             }
         }
     }
-    Rectangle { x: edicion.width; width: 1; height: parent.height; z: 1; color: tema.borde; visible: raiz.puesto === 1 && !raiz.enPropia }
+    Rectangle { // dónde se está, en una tabla que no cabe
+        id: letrero
+        y: raiz.arriba
+        width: raiz.corte
+        height: raiz.juntas && raiz.enProcesos ? 26 : 0
+        visible: height > 0
+        color: tema.ventana
+        Text {
+            objectName: "sitioTexto"
+            anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
+            verticalAlignment: Text.AlignVCenter
+            text: raiz.sitioTexto === "" ? "Toca una casilla o una celda" : raiz.sitioTexto
+            textFormat: Text.PlainText
+            elide: Text.ElideMiddle
+            font.pixelSize: 12
+            color: raiz.sitioTexto === "" ? tema.tenue : tema.texto
+        }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: tema.borde; opacity: 0.6 }
+    }
+    Rectangle { // entre las dos cosas: se arrastra; con dos toques, por la mitad
+        x: raiz.corte
+        width: 1
+        height: parent.height
+        z: 5
+        color: tema.borde
+        visible: raiz.enDos
+        Rectangle { anchors.centerIn: parent; width: 3; height: parent.height; color: tema.acento; visible: asa.containsMouse || asa.pressed }
+        MouseArea {
+            id: asa
+            objectName: "asaReparto"
+            anchors { fill: parent; leftMargin: tema.tactil ? -9 : -4; rightMargin: anchors.leftMargin }
+            hoverEnabled: true
+            preventStealing: true
+            cursorShape: Qt.SplitHCursor
+            onPositionChanged: e => { if (pressed) raiz.reparto = Math.max(0.2, Math.min(0.8, mapToItem(raiz, e.x, 0).x / raiz.width)) }
+            onReleased: prefs.poner("reparto", raiz.reparto)
+            onDoubleClicked: { raiz.reparto = 0.5; prefs.poner("reparto", 0.5) }
+        }
+    }
 
     Loader { // la lectura: solo mientras se ve
         id: carga
-        x: raiz.puesto === 1 ? edicion.width + 1 : 0
+        x: raiz.puesto === 1 ? raiz.corte + 1 : 0
         y: raiz.arriba
         width: raiz.width - x
         height: raiz.height - y
-        active: raiz.puesto > 0 && raiz.visible && !raiz.enPropia
+        active: raiz.puesto > 0 && raiz.visible && !raiz.tienePropia
         sourceComponent: Leer {
             boveda: raiz.boveda
             documento: raiz.documento

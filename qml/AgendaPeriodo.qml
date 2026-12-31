@@ -9,7 +9,7 @@ Item {
     Accessible.role: Accessible.ListItem
     Accessible.name: f ? "Periodo, " + [f.proyecto, f.texto, f.detalle].filter(x => x).join(", ") : ""
     Accessible.onPressAction: if (f) raiz.editar(f.ln)
-    Rectangle { anchors { fill: parent; bottomMargin: 4 } radius: 10; color: periodo.f && periodo.raiz.marcada === periodo.f.ln && periodo.raiz.conTeclas ? tema.marcado : dedo.containsMouse ? tema.sobre : "transparent" }
+    Rectangle { anchors { fill: parent; bottomMargin: 4 } radius: 10; color: periodo.f && periodo.raiz.marcada === periodo.f.ln && periodo.raiz.conMarca ? tema.marcado : dedo.containsMouse ? tema.sobre : "transparent" }
     Text {
         id: rotulo
         anchors { left: parent.left; leftMargin: 8; right: cuanto.visible ? cuanto.left : parent.right; rightMargin: 8; top: parent.top; topMargin: 6 }

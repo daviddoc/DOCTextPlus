@@ -1136,6 +1136,77 @@ QVariantMap VistaProcesos::hallado(int linea) const
     return {{QStringLiteral("hoja"), tabla >= 0 && tabla < m_doc.tablas.size() ? hojaDe(m_doc.tablas[tabla]) : QString()}, {QStringLiteral("col"), col}, {QStringLiteral("fila"), fila}};
 }
 
+// ---------- A la par con el texto ----------
+
+// Dónde están las «|» de una línea, sin contar las escritas con «\\».
+static QList<int> rayas(const QString &s)
+{
+    QList<int> r;
+    for (int i = 0; i < s.size(); ++i) {
+        if (s[i] == u'\\')
+            ++i;
+        else if (s[i] == u'|')
+            r += i;
+    }
+    return r;
+}
+QVariantMap VistaProcesos::zonaDe(int fila, int col) const
+{
+    const procesos::Tabla *t = tabla();
+    const QTextBlock b = t && m_texto && fila >= 0 && fila < t->filas.size() ? m_texto->findBlockByNumber(t->filas[fila].linea) : QTextBlock();
+    int desde = -1, largo = 0;
+    if (b.isValid()) {
+        const QList<int> r = rayas(b.text());
+        desde = b.position();
+        largo = b.length() - 1;
+        if (col >= 0 && col + 1 < r.size()) {
+            desde = b.position() + r[col] + 1;
+            largo = r[col + 1] - r[col] - 1;
+        }
+    }
+    return {{QStringLiteral("desde"), desde}, {QStringLiteral("largo"), largo}};
+}
+QVariantMap VistaProcesos::celdaEn(int posicion)
+{
+    mirar();
+    const QTextBlock b = m_texto ? m_texto->findBlock(posicion) : QTextBlock();
+    if (b.isValid())
+        for (const procesos::Tabla &t : std::as_const(m_doc.tablas))
+            for (int i = 0; i < t.filas.size(); ++i)
+                if (t.filas[i].linea == b.blockNumber()) {
+                    const QList<int> r = rayas(b.text());
+                    int col = -1;
+                    while (col + 1 < r.size() && r[col + 1] < posicion - b.position())
+                        ++col;
+                    if (col >= t.leyenda || (col >= 0 && t.cols[col].clase != Suya))
+                        col = -1;
+                    return {{QStringLiteral("hoja"), hojaDe(t)}, {QStringLiteral("fila"), i}, {QStringLiteral("col"), col}};
+                }
+    return {{QStringLiteral("hoja"), QString()}, {QStringLiteral("fila"), -1}, {QStringLiteral("col"), -1}};
+}
+QString VistaProcesos::sitio(const QString &hoja, int fila, int col) const
+{
+    for (const procesos::Tabla &t : m_doc.tablas) {
+        if (hojaDe(t) != hoja)
+            continue;
+        QStringList r;
+        for (const procesos::Entidad &e : t.entidades)
+            if (e.columnas().contains(col)) {
+                r += t.nombre(e);
+                if (e.col != col || !e.extras.isEmpty())
+                    r += t.ponente(col).isEmpty() ? tr("Ponente sin nombre") : t.ponente(col);
+            }
+        if (fila >= 0 && fila < t.filas.size()) {
+            const procesos::Renglon &x = t.filas[fila];
+            const QString n = x.clase == Proceso || x.clase == Sub ? legible(x.nombre) : !x.desc.isEmpty() ? x.desc : nombresDeDatos().value(x.codigo.toUpper(), legible(x.codigo));
+            if (!n.isEmpty())
+                r += n;
+        }
+        return r.join(QStringLiteral(" › "));
+    }
+    return {};
+}
+
 // ---------- Dibujar una fila ----------
 
 static QChar enSitio(const QString &s, int i) { return i < s.size() ? s[i] : QChar(u' '); }

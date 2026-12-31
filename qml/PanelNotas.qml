@@ -16,11 +16,13 @@ Item {
     property bool derechaVista: false
     property bool menuAbierto: false
     property int modo: 0 // 0 editar, 1 las dos cosas, 2 leer
-    readonly property bool sePuedeLeer: vista !== null && vista.ayudas.prosa && !vista.tienePropia
+    readonly property bool sePuedeLeer: vista !== null && vista.ayudas.prosa
     readonly property bool esAgenda: vista !== null && vista.agenda.es
     readonly property bool esProcesos: vista !== null && vista.procesos.es && !esAgenda
     readonly property bool propia: esAgenda || esProcesos
-    function verPropia(texto: bool) { enfocar(); vista.verTexto(texto); if (ancha) Qt.callLater(vista.enfocar) }
+    readonly property string suya: esAgenda ? "agenda" : esProcesos ? "procesos" : ""
+    readonly property var letreros: suya === "" ? ["Editar", "Editar y leer", "Leer"] : ["El texto", "El texto y " + (esAgenda ? "la agenda" : "los procesos"), esAgenda ? "La agenda" : "Los procesos"]
+    function verModo(m: int) { enfocar(); modoPedido(m); if (suya !== "" && ancha) Qt.callLater(vista.enfocar) }
     signal modoPedido(int modo)
     readonly property alias barra: pestanas
     readonly property real arriba: barraEntera.height + ubicacion.height // donde empieza el texto
@@ -77,16 +79,16 @@ Item {
                     id: modos
                     anchors.centerIn: parent
                     Repeater {
-                        model: [["document-edit", "Editar"], ["view-split-left-right", "Editar y leer"], ["view-visible", "Leer"]]
+                        model: ["document-edit", "view-split-left-right", "view-visible"]
                         Boton {
                             required property int index
-                            required property var modelData
-                            text: modelData[1]
+                            required property string modelData
+                            text: panel.letreros[index]
                             atajo: "Ctrl+E"
-                            icono: modelData[0]
+                            icono: modelData
                             soloIcono: true
                             elegido: panel.modo === index
-                            onClicked: { panel.enfocar(); panel.modoPedido(index) }
+                            onClicked: panel.verModo(index)
                         }
                     }
                 }
@@ -94,45 +96,10 @@ Item {
             Item { width: 6; height: 1; visible: panel.sePuedeLeer && panel.ancha }
             Boton { // si no hay sitio, uno que alterna
                 visible: panel.sePuedeLeer && !(panel.ancha && panel.width > 560)
-                text: panel.modo === 2 ? "Editar" : "Leer"
+                text: panel.letreros[panel.modo === 2 ? 0 : 2]
                 icono: panel.modo === 2 ? "document-edit" : "view-visible"
                 soloIcono: true
-                onClicked: { panel.enfocar(); panel.modoPedido(panel.modo === 2 ? 0 : 2) }
-            }
-            Rectangle { // la agenda y los procesos: su texto o ellos
-                visible: panel.propia && panel.ancha
-                width: suyos.width + 6
-                height: suyos.height + 2
-                anchors.verticalCenter: parent.verticalCenter
-                radius: 8
-                color: tema.vista
-                border.color: tema.borde
-                Row {
-                    id: suyos
-                    anchors.centerIn: parent
-                    Repeater {
-                        model: [["document-edit", "Editar el texto"], panel.esProcesos ? ["table", "Procesos"] : ["view-calendar", "Agenda"]]
-                        Boton {
-                            required property int index
-                            required property var modelData
-                            text: modelData[1]
-                            atajo: "Ctrl+E"
-                            icono: modelData[0]
-                            soloIcono: true
-                            elegido: !!panel.vista && panel.vista.pideTexto === (index === 0)
-                            onClicked: panel.verPropia(index === 0)
-                        }
-                    }
-                }
-            }
-            Item { width: 6; height: 1; visible: panel.propia && panel.ancha }
-            Boton {
-                readonly property bool enTexto: !!panel.vista && panel.vista.pideTexto
-                visible: panel.propia && !panel.ancha
-                text: !enTexto ? "Editar el texto" : panel.esProcesos ? "Ver los procesos" : "Ver la agenda"
-                icono: !enTexto ? "document-edit" : panel.esProcesos ? "table" : "view-calendar"
-                soloIcono: true
-                onClicked: panel.verPropia(!enTexto)
+                onClicked: panel.verModo(panel.modo === 2 ? 0 : 2)
             }
             Boton { id: botonMenu; text: "Menú de la nota"; icono: "view-more-horizontal"; soloIcono: true; mudo: panel.menuAbierto; onClicked: { panel.enfocar(); panel.menuPedido(botonMenu) } }
             Boton { text: "Panel derecho"; icono: "sidebar-expand-right"; soloIcono: true; visible: panel.conDerecha; activo: panel.derechaVista; onClicked: panel.alternarDerecha() }

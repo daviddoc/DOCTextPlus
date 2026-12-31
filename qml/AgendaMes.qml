@@ -72,7 +72,7 @@ Item {
                             radius: 5
                             opacity: mes.raiz.llevada !== null && mes.raiz.llevada.ln === modelData.ln ? 0.35 : 1
                             color: Qt.tint(tema.vista, Qt.rgba(tinte.r, tinte.g, tinte.b, raton.containsMouse ? 0.38 : 0.2))
-                            border.width: mes.raiz.marcada === modelData.ln && mes.raiz.conTeclas ? 1 : 0
+                            border.width: mes.raiz.marcada === modelData.ln && mes.raiz.conMarca ? 1 : 0
                             border.color: tema.acento
                             Rectangle { width: 3; height: parent.height; radius: 1; color: ficha.tinte }
                             Text {

@@ -281,7 +281,12 @@ void Editor::sinContar(const std::function<void()> &cambio)
 
 void Editor::cambiarTexto(const QString &nuevo)
 {
+    int primero = -1;
+    const auto mirar = connect(m_documento, &QTextDocument::contentsChange, this, [&](int en, int, int) { primero = primero < 0 ? en : qMin(primero, en); });
     ponerIgual(m_documento, nuevo);
+    disconnect(mirar);
+    if (primero >= 0)
+        emit cambiadoEn(primero);
 }
 
 // ---------- La misma nota en varios paneles ----------
@@ -349,7 +354,9 @@ int Editor::deshacer(bool rehacer)
             && std::any_of(m_unidos.cbegin(), m_unidos.cend(), [&](const auto &u) { return u.first == ahora && (rehacer || u.second == antes); });
     }
     disconnect(mirar);
-    return qMin(cursor.position() ? cursor.position() : qMax(0, primero), m_documento->characterCount() - 1);
+    const int donde = qMin(cursor.position() ? cursor.position() : qMax(0, primero), m_documento->characterCount() - 1);
+    emit cambiadoEn(qMin(qMax(0, primero), m_documento->characterCount() - 1));
+    return donde;
 }
 
 void Editor::abrir(const QString &ruta)

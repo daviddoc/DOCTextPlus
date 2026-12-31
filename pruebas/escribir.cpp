@@ -764,10 +764,10 @@ static void enLaAgenda(Vistas &s, bool dedo)
     VER(s.boveda.completar("micro @an", "@Ana Ruiz") == "micro @Ana_Ruiz ");
     VER(hallado("@Ana_Ruiz ").contains("agenda:Pedir micros nuevos ya"));
     // Ver el texto y volver.
-    s.una()->setProperty("pideTexto", true);
+    s.una()->setProperty("pedido", 0);
     QTest::qWait(30);
     VER(s.ed()->isVisible() && !s.una()->property("agendaVista").value<QQuickItem *>());
-    s.una()->setProperty("pideTexto", false);
+    s.una()->setProperty("pedido", 2);
     QTest::qWait(30);
     VER(!s.ed()->isVisible());
     VistaAgenda::ahoraFija = {};
@@ -1068,10 +1068,10 @@ static void enLosProcesos(Vistas &s, bool dedo)
     s.t(Qt::Key_Escape);
     QTest::qWait(150);
     // El texto, y volver.
-    s.una()->setProperty("pideTexto", true);
+    s.una()->setProperty("pedido", 0);
     QTest::qWait(30);
     VER(s.ed()->isVisible());
-    s.una()->setProperty("pideTexto", false);
+    s.una()->setProperty("pedido", 2);
     s.raiz->setSize(QSizeF(700, 600));
     ventana->resize(700, 600);
     QTest::qWait(30);

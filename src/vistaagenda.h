@@ -85,6 +85,7 @@ public:
     Q_INVOKABLE int halladosEn(const QString &vista, const QString &dia) const; // cuántos de ellos se ven ahí
     Q_INVOKABLE int halladosAntes() const;                                      // los de antes de hoy
     Q_INVOKABLE int otroHallado(int ln, const QString &dia, int paso) const;    // el siguiente o el anterior al de esa línea, o a ese día; -1 si no hay
+    Q_INVOKABLE int duena(int ln) const; // la tarea o el evento de una línea del texto, aunque sea una subtarea suya; -1 si no es de ninguno
     Q_INVOKABLE bool seVe(int ln) const; // es una tarea o un evento sin hacer: se puede enseñar aquí
 
     // Lo que hay en una línea, para editarlo; con -1, uno nuevo.

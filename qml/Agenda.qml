@@ -16,6 +16,8 @@ FocusScope {
     readonly property var vistas: ["lista", "semana", "mes", "ano", "tablero"]
     readonly property var nombres: [{ texto: "Lista", icono: "view-list-text" }, { texto: "Semana", icono: "view-calendar-week" }, { texto: "Mes", icono: "view-calendar-month" }, { texto: "Año", icono: "view-calendar-timeline" }, { texto: "Tablero", icono: "object-columns" }]
     readonly property bool conTeclas: foco.activeFocus
+    property bool acompana: false // al lado está el texto: lo señalado se ve siempre
+    readonly property bool conMarca: conTeclas || acompana
     property bool mesAbierto: false
     property string mesDe: "" // el que se ve; vacío: el del día señalado
     readonly property bool conPasos: vista !== "tablero"
@@ -154,6 +156,15 @@ FocusScope {
             if (i >= 0)
                 lista.positionViewAtIndex(i, ListView.Center)
         }
+    }
+    function seguir(ln: int) { // el cursor del texto está en ella: a la vista, sin cambiar de vista ni quitarle el teclado
+        marcada = ln
+        const d = modelo.datosDe(ln).dia
+        if (d && vista !== "tablero" && (vista !== "lista" || modelo.filaDe(ln) < 0) && (d !== dia || vista === "semana"))
+            irADia(d)
+        const i = vista === "lista" ? modelo.filaDe(ln) : -1
+        if (i >= 0)
+            lista.positionViewAtIndex(i, ListView.Contain)
     }
     function abrirCategorias(cual: string) { categorias.abrir(cual) }
     function abrirMenu(f: var) { marcada = f.ln; menu.f = f; menu.popup() }

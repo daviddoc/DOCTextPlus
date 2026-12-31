@@ -69,6 +69,10 @@ public:
     Q_INVOKABLE QVariantMap calcular(const QString &horas, int tarifa, int ancho) const; // { ok, texto, importe }
     Q_INVOKABLE static QString importe(const QString &escrito);                          // «300,00»; vacío si no lo es
     Q_INVOKABLE int lineaDe(int filaTabla) const { return tabla() ? tabla()->filas.value(filaTabla).linea : 0; }
+    // Para seguir en el texto lo que se toca aquí, y al revés.
+    Q_INVOKABLE QVariantMap zonaDe(int fila, int col) const; // { desde, largo } de una celda en el texto; -1 si no está
+    Q_INVOKABLE QVariantMap celdaEn(int posicion);           // { hoja, fila, col }; -1 donde no haya
+    Q_INVOKABLE QString sitio(const QString &hoja, int fila, int col) const; // «ROBLE › Informe final»
     Q_INVOKABLE int filaDe(int filaTabla) const;                                         // en la lista; -1 si está plegada
 
     // Plegar: a mano, hasta cerrar; de siempre, en los ajustes («a» desplegado, «p» plegado o vacío, según cómo vaya).

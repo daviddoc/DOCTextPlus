@@ -130,6 +130,7 @@ signals:
     void guardada(const QString &ruta);      // se ha escrito en el disco
     void cambiadaFuera(const QString &ruta); // se ha recargado del disco
     void creada(const QString &ruta);
+    void cambiadoEn(int posicion); // lo ha cambiado la agenda o los procesos: dónde
 
 private:
     QString archivo() const { return externa() ? m_ruta : m_entorno->raiz + QLatin1Char('/') + m_ruta; }

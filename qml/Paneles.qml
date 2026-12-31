@@ -38,6 +38,10 @@ Item {
         const v = vistaDe(grupo)
         if (v)
             v.enBlanco = false
+        if (v && v.tienePropia) {
+            v.ponerPropio(modo)
+            return
+        }
         if (grupo)
             grupo.modo = modo
     }
@@ -80,7 +84,7 @@ Item {
             vista: { paneles.version; vistas.count; return paneles.vistaDe(grupo) }
             ancha: paneles.ancha
             varios: paneles.varios
-            modo: vista && vista.enBlanco ? 0 : paneles.modoDe(grupo)
+            modo: vista && vista.tienePropia ? vista.modoPropio : vista && vista.enBlanco ? 0 : paneles.modoDe(grupo)
             onModoPedido: m => paneles.ponerModo(grupo, m)
             conIzquierda: sitio.x < 0.001 && sitio.y < 0.001
             conDerecha: sitio.x + sitio.width > 0.999 && sitio.y < 0.001
@@ -117,6 +121,7 @@ Item {
             height: Math.max(1, sitio.height)
             ajustar: paneles.ajustar
             numerar: paneles.numerar && paneles.ancha
+            cabe: paneles.ancha && width > 560
             opciones: paneles.opciones
             comandos: paneles.comandos
             busqueda: paneles.busqueda

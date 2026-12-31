@@ -10,7 +10,7 @@ Item {
     property bool compacta: false // en una columna
     readonly property string clase: f ? f.clase : "tarea"
     readonly property color tinte: raiz.colores[clase] || tema.acento
-    readonly property bool senalada: !!f && raiz.marcada === f.ln && raiz.conTeclas && !tema.tactil
+    readonly property bool senalada: !!f && raiz.marcada === f.ln && (raiz.acompana || (raiz.conTeclas && !tema.tactil))
     readonly property bool elegida: !!f && !!raiz.elegidas[f.ln]
     readonly property bool llevada: !!f && raiz.llevada !== null && raiz.llevada.ln === f.ln
     readonly property bool sinCabeza: compacta && !!f && f.hora === "" && f.proyecto === "" // el dibujo, junto al texto

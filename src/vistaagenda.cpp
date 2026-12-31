@@ -783,6 +783,24 @@ bool VistaAgenda::seVe(int ln) const
 {
     return std::any_of(m_doc.elementos.cbegin(), m_doc.elementos.cend(), [ln](const Elemento &e) { return e.ln == ln && !e.hecha; });
 }
+int VistaAgenda::duena(int ln) const
+{
+    if (!m_texto)
+        return -1;
+    const auto sangria = [](const QString &s) { qsizetype n = 0; while (n < s.size() && s[n].isSpace()) ++n; return n == s.size() ? qsizetype(-1) : n; };
+    QTextBlock b = m_texto->findBlockByNumber(ln);
+    for (qsizetype tope = 1000; b.isValid() && tope > 0; b = b.previous()) {
+        const qsizetype n = sangria(b.text());
+        if (n < 0)
+            return -1;
+        if (n < tope) {
+            if (seVe(b.blockNumber()))
+                return b.blockNumber();
+            tope = n;
+        }
+    }
+    return -1;
+}
 int VistaAgenda::filaDe(int ln) const
 {
     for (int i = 0; i < m_filas.size(); ++i)

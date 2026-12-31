@@ -14,6 +14,7 @@ FocusScope {
     readonly property bool enTabla: vista === "" ? ancha : vista === "tabla"
     property int entidad: -1 // la columna de la que se ve la ficha
     readonly property bool conTeclas: foco.activeFocus
+    property bool acompana: false // al lado está el texto: la casilla señalada se ve siempre
     readonly property int fuente: tema.tactil ? 16 : 14
     readonly property int menor: tema.tactil ? 13 : 12
     readonly property color verde: Qt.rgba(tema.positivo.r, tema.positivo.g, tema.positivo.b, tema.claro ? 0.2 : 0.26) // hecho
@@ -68,6 +69,21 @@ FocusScope {
         senal = true
         apagar.restart()
         Qt.callLater(() => { if (enTabla) aLaVista(f, c); else if (fichaSola.item) fichaSola.item.verPaso() })
+    }
+    function seguir(c: var) { // el cursor del texto está en esa celda
+        if (c.fila === fila && c.col === col && c.hoja === modelo.hoja)
+            return
+        ponerHoja(c.hoja)
+        soltar()
+        if (c.col >= 0 && (!enTabla || entidad >= 0)) {
+            entidad = modelo.duena(c.col)
+            modelo.ficha(entidad)
+        }
+        if (c.col >= 0)
+            modelo.descubrir(c.fila)
+        fila = c.fila
+        col = c.col
+        Qt.callLater(() => { if (enTabla) aLaVista(c.fila, c.col); else if (fichaSola.item) fichaSola.item.verPaso() })
     }
     function mostrarColumna(c: int) { if (enTabla) aLaVista(-1, c); else entidad = modelo.duena(c) }
     function conOrden(hacer: var) { soltarOrden.stop(); cargaOrden.active = true; hacer(cargaOrden.item) }
@@ -430,7 +446,7 @@ FocusScope {
                 readonly property bool esProceso: tipo === "proceso"
                 width: lista.contentWidth
                 height: esProceso ? (tema.tactil ? 50 : 42) : tipo === "sub" ? (nombre === "" ? 9 : 28) : tema.tactil ? 46 : tipo === "dato" ? 26 : 34
-                Rectangle { anchors.fill: parent; color: renglon.esProceso ? tema.ventana : raiz.fila === renglon.fila && raiz.conTeclas ? tema.lineaActiva : "transparent" }
+                Rectangle { anchors.fill: parent; color: renglon.esProceso ? tema.ventana : raiz.fila === renglon.fila && (raiz.conTeclas || raiz.acompana) ? tema.lineaActiva : "transparent" }
                 Rectangle { visible: renglon.tipo !== "sub" || renglon.nombre === ""; anchors.bottom: parent.bottom; anchors.bottomMargin: renglon.tipo === "sub" ? 4 : 0; width: parent.width; height: 1; color: tema.borde; opacity: renglon.tipo === "sub" ? 0.9 : 0.35 }
                 Loader {
                     x: raiz.nombres
@@ -447,7 +463,7 @@ FocusScope {
                         dep: renglon.dep
                         oscuro: !tema.claro
                         elegidas: raiz.marcasDe(renglon.fila)
-                        foco: ((raiz.conTeclas && !tema.tactil) || raiz.senal) && raiz.fila === renglon.fila ? raiz.col : -1
+                        foco: ((raiz.conTeclas && !tema.tactil) || raiz.senal || raiz.acompana) && raiz.fila === renglon.fila ? raiz.col : -1
                         sobre: dedo.containsMouse ? dedo.cual : -1
                         MouseArea {
                             id: dedo
@@ -763,7 +779,7 @@ FocusScope {
                                             required property int index
                                             readonly property var que: parte.p.pasos[index] || ({ tipo: "sub", nombre: "", fila: -1, col: -1, estado: "", valor: "", dep: false, casilla: false })
                                             readonly property bool esSub: que.tipo === "sub"
-                                            readonly property bool senalado: raiz.fila === que.fila && raiz.col === que.col && ((raiz.conTeclas && !tema.tactil) || raiz.senal) && que.fila >= 0
+                                            readonly property bool senalado: raiz.fila === que.fila && raiz.col === que.col && ((raiz.conTeclas && !tema.tactil) || raiz.senal || raiz.acompana) && que.fila >= 0
                                             width: parte.width
                                             height: esSub ? (que.nombre === "" ? 9 : 28) : Math.max(tema.tactil ? 48 : 34, texto.height + 14)
                                             Accessible.role: esSub ? Accessible.StaticText : Accessible.CheckBox

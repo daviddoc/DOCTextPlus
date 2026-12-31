@@ -62,13 +62,13 @@ ApplicationWindow {
     readonly property alias ordenes: comandos
     readonly property bool leyendo: vista !== null && (vista.puesto === 2 || vista.enPropia) // no se ve el editor
     function otroModo() { // Ctrl+E: editar, las dos cosas y leer; en la agenda y los procesos, el texto o ellos
-        if (vista && vista.tienePropia) {
-            vista.verTexto(!vista.pideTexto)
+        const v = vista, suya = v !== null && v.tienePropia
+        ponerModo((suya ? v.cabe : ancha) ? ((suya ? v.modoPropio : v ? v.puesto : 0) + 1) % 3 : leyendo ? 0 : 2)
+        if (suya)
             Qt.callLater(enfocar)
-        } else {
-            ponerModo(ancha ? ((vista ? vista.puesto : 0) + 1) % 3 : leyendo ? 0 : 2)
-        }
     }
+    readonly property int modoVisto: !vista ? 0 : vista.tienePropia ? vista.modoPropio : vista.puesto
+    function verEditor() { if (vista && vista.tienePropia) vista.mostrarTexto(); else ponerModo(0) } // hace falta escribir
     function ponerModo(modo: int) { if (modo !== 1 || ancha) paneles.ponerModo(sesion.grupo, modo) }
 
     // Hace algo que obliga a dejar unas notas (o todas, sin «rutas»). Si alguna no se puede guardar, pregunta antes.
@@ -284,7 +284,7 @@ ApplicationWindow {
         const probar = () => {
             const v = vista
             if (v && v.documento.ruta === ruta && v.procesos.es) {
-                v.pideTexto = false
+                v.mostrarPropia()
                 if (v.procesosVista) {
                     v.procesosVista.enfocar()
                     hacer(v.procesosVista)
@@ -298,7 +298,7 @@ ApplicationWindow {
     }
     function verProcesos() {
         if (vista && vista.procesos.es && !vista.agenda.es) {
-            vista.verTexto(!vista.pideTexto)
+            ponerModo(vista.enPropia ? 0 : 2)
             Qt.callLater(enfocar)
         } else {
             enProcesos(p => p.enfocar())
@@ -316,7 +316,7 @@ ApplicationWindow {
         const probar = () => {
             const v = vista
             if (v && v.documento.ruta === ruta && v.agenda.es) {
-                v.pideTexto = false
+                v.mostrarPropia()
                 if (v.agendaVista) {
                     if (linea !== undefined && !v.agenda.seVe(linea)) {
                         v.irALinea(linea)
@@ -341,7 +341,7 @@ ApplicationWindow {
     }
     function verAgenda() {
         if (vista && vista.agenda.es) {
-            vista.verTexto(!vista.pideTexto)
+            ponerModo(vista.enPropia ? 0 : 2)
             Qt.callLater(enfocar)
         } else {
             enAgenda(a => a.enfocar())
@@ -374,7 +374,7 @@ ApplicationWindow {
     }
     function buscarEnNota(reemplazar: bool) {
         if (reemplazar && leyendo)
-            ponerModo(0)
+            verEditor()
         vista.abrirBuscar(reemplazar)
     }
     function buscarOtro(paso: int) {
@@ -402,7 +402,7 @@ ApplicationWindow {
             return
         }
         if (leyendo && que !== "copiar" && que !== "enviar")
-            ponerModo(0)
+            verEditor()
         Qt.callLater(() => {
             a.elegirTrozo(s.desde, s.hasta)
             vista.enfocar()
@@ -761,8 +761,8 @@ ApplicationWindow {
                 { id: "ver-adjuntos", nombre: "Mostrar u ocultar los adjuntos en el árbol", cuando: hay, hacer: () => ventana.ponerAdjuntos(!b.arbol.verAdjuntos) },
                 { id: "renombrar", nombre: "Renombrar o mover la nota", atajo: "F2", cuando: editable, hacer: () => ventana.dlg(cRenombrar).pedir(ventana.nota.ruta, false) },
                 { id: "deshacer-mudanza", nombre: "Deshacer el último cambio de nombre o de carpeta", cuando: () => escribe() && b.puedeDeshacer, hacer: () => ventana.deshacerMudanza() },
-                { id: "leer", nombre: "Editar, las dos cosas o leer; en la agenda y los procesos, ellos o su texto", atajo: "Ctrl+E", cuando: () => ventana.abierta && ventana.vista !== null && ventana.vista.ayudas.prosa, hacer: () => ventana.otroModo() },
-                { id: "editar-y-leer", nombre: "Editar y leer a la vez", cuando: () => ventana.ancha && ventana.abierta && ventana.vista !== null && ventana.vista.ayudas.prosa && !ventana.vista.tienePropia, hacer: () => ventana.ponerModo(ventana.vista.puesto === 1 ? 0 : 1) },
+                { id: "leer", nombre: "Editar, las dos cosas o leer", atajo: "Ctrl+E", cuando: () => ventana.abierta && ventana.vista !== null && ventana.vista.ayudas.prosa, hacer: () => ventana.otroModo() },
+                { id: "editar-y-leer", nombre: "Editar y leer a la vez", cuando: () => ventana.ancha && ventana.abierta && ventana.vista !== null && ventana.vista.ayudas.prosa, hacer: () => ventana.ponerModo(ventana.modoVisto === 1 ? 0 : 1) },
                 { id: "ajuste-linea", nombre: "Partir o no las líneas largas", atajo: "Alt+Z", hacer: () => ventana.ponerAjuste(!ventana.ajustar) },
                 { id: "numeros-linea", nombre: "Mostrar u ocultar los números de línea", hacer: () => ventana.ponerNumeros(!ventana.numerar) },
                 f("negrita", "Negrita", "negrita", "Ctrl+B"),
@@ -1005,7 +1005,7 @@ ApplicationWindow {
         }
         const poner = () => { editor.forceActiveFocus(); vista.ayudas.insertar(texto, atras) }
         if (leyendo) {
-            ponerModo(0)
+            verEditor()
             Qt.callLater(poner)
         } else {
             poner()
@@ -1255,7 +1255,7 @@ ApplicationWindow {
         onAAgenda: (etiqueta, texto) => ventana.enAgenda(a => a.anadirEn({ clase: "dia", dia: "", texto: texto, proyectos: [etiqueta] }))
         onFiltroQuitado: { panel.olvidar(); ventana.enfocar() }
         onBuscarPedido: texto => { ventana.verIzquierda(); if (panel.reemplazando) panel.ponerReemplazar(false); panel.irABuscar(texto) }
-        onAviso: (texto, conDeshacer, grave) => ventana.mostrarAviso(texto, conDeshacer ? () => { if (ventana.vista && ventana.vista.enPropia) (ventana.vista.enAgenda ? ventana.vista.agenda : ventana.vista.procesos).deshacer() } : null, grave, "")
+        onAviso: (texto, conDeshacer, grave) => ventana.mostrarAviso(texto, conDeshacer ? () => { if (ventana.vista && (ventana.vista.enAgenda || ventana.vista.enProcesos)) (ventana.vista.enAgenda ? ventana.vista.agenda : ventana.vista.procesos).deshacer() } : null, grave, "")
         anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; top: cabecera.bottom; bottom: barraMovil.top }
         visible: ventana.hayBoveda
         sesion: ventana.sesion
@@ -1403,8 +1403,8 @@ ApplicationWindow {
             Opcion { text: "Dividir abajo"; visible: ventana.ancha; atajo: ventana.teclasDe("dividir-abajo"); enabled: ventana.abierta && ventana.ancha; onTriggered: ventana.sesion.dividir(ventana.sesion.grupo, 3) }
             Opcion { text: "Cerrar este panel"; visible: paneles.varios; enabled: paneles.varios; onTriggered: ventana.cerrarPestanas(ventana.todasMenos(-1)) }
             Opcion { text: "Juntar todos los paneles"; visible: paneles.varios; enabled: paneles.varios; onTriggered: ventana.sesion.juntar() }
-            Opcion { visible: ventana.ancha && !(ventana.vista && ventana.vista.tienePropia); text: ventana.vista && ventana.vista.puesto === 1 ? "Solo editar" : "Editar y leer a la vez"; onTriggered: ventana.ponerModo(ventana.vista && ventana.vista.puesto === 1 ? 0 : 1) }
-            Opcion { text: ventana.vista && ventana.vista.tienePropia ? (ventana.vista.enPropia ? "Ver el texto" : ventana.vista.agenda.es ? "Ver la agenda" : "Ver los procesos") : ventana.leyendo ? "Editar" : "Leer"; atajo: ventana.teclasDe("leer"); onTriggered: if (ventana.vista && ventana.vista.tienePropia) ventana.otroModo(); else ventana.ponerModo(ventana.leyendo ? 0 : 2) }
+            Opcion { visible: ventana.ancha; text: ventana.modoVisto === 1 ? "Solo editar" : "Editar y leer a la vez"; onTriggered: ventana.ponerModo(ventana.modoVisto === 1 ? 0 : 1) }
+            Opcion { text: ventana.vista && ventana.vista.tienePropia ? (ventana.vista.enPropia ? "Ver el texto" : ventana.vista.agenda.es ? "Ver la agenda" : "Ver los procesos") : ventana.leyendo ? "Editar" : "Leer"; atajo: ventana.teclasDe("leer"); onTriggered: ventana.ponerModo(ventana.leyendo ? 0 : 2) }
             Opcion { text: ventana.ajustar ? "No partir las líneas largas" : "Partir las líneas largas"; atajo: ventana.teclasDe("ajuste-linea"); onTriggered: ventana.ponerAjuste(!ventana.ajustar) }
             Opcion { visible: ventana.ancha; text: ventana.numerar ? "Ocultar los números de línea" : "Mostrar los números de línea"; onTriggered: ventana.ponerNumeros(!ventana.numerar) }
             Opcion { text: "Ajustes…"; atajo: ventana.teclasDe("ajustes"); onTriggered: ventana.dlg(cAjustes).open() }
