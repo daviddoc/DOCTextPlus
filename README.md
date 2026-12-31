@@ -28,7 +28,7 @@ El prototipo cumplió las dos condiciones para seguir: menos de 120 MB en Linux 
 - **Ctrl+K** (o Ctrl+P): todas las órdenes y los ajustes. Los atajos se cambian en Ajustes; de entrada son los de DOCText.
 - **Ctrl+O**: abrir una nota escribiendo unas letras; con Ctrl+Intro, en otra pestaña. Con `nota#título`, va a ese título.
   Con una barra al final (`actas/`) busca solo carpetas, e Intro la abre en el árbol.
-- **Ctrl+S**: guardar. **Ctrl+N**: nota nueva. **F2**: renombrar o mover.
+- **Ctrl+S**: guardar. **Ctrl+N**: nota nueva. **F2**: renombrar.
 - **Ctrl+W**, **Ctrl+Mayús+T**, **Ctrl+Tab**: cerrar, reabrir y cambiar de pestaña. **Ctrl+Alt+←/→**: atrás y adelante.
 - **Mover a…** (botón derecho en el árbol, menú de la nota o paleta): se busca la carpeta, o se escribe una nueva.
 - En el árbol, con ratón: arrastrar para mover, botón derecho para lo demás, y Ctrl+clic o botón central para abrir en otra pestaña.

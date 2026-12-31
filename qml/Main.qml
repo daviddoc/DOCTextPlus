@@ -759,7 +759,7 @@ ApplicationWindow {
                 { id: "abrir-fuera", nombre: "Abrir la nota con otro programa", cuando: () => ventana.abierta && !ventana.nota.direccion && !b.esEjemplo, hacer: () => ventana.abrirFuera(ventana.nota.externa ? ventana.nota.ruta : b.ruta + "/" + ventana.nota.ruta) },
                 { id: "compartir", nombre: "Compartir la nota con otra app", cuando: () => ventana.abierta && ventana.externos.android, hacer: () => ventana.compartir() },
                 { id: "ver-adjuntos", nombre: "Mostrar u ocultar los adjuntos en el árbol", cuando: hay, hacer: () => ventana.ponerAdjuntos(!b.arbol.verAdjuntos) },
-                { id: "renombrar", nombre: "Renombrar o mover la nota", atajo: "F2", cuando: editable, hacer: () => ventana.dlg(cRenombrar).pedir(ventana.nota.ruta, false) },
+                { id: "renombrar", nombre: "Renombrar la nota", atajo: "F2", cuando: editable, hacer: () => ventana.dlg(cRenombrar).pedir(ventana.nota.ruta, false) },
                 { id: "mover-a", nombre: "Mover la nota a otra carpeta", cuando: editable, hacer: () => ventana.dlg(cMoverA).pedir(ventana.nota.ruta) },
                 { id: "deshacer-mudanza", nombre: "Deshacer el último cambio de nombre o de carpeta", cuando: () => escribe() && b.puedeDeshacer, hacer: () => ventana.deshacerMudanza() },
                 { id: "leer", nombre: "Editar, las dos cosas o leer", atajo: "Ctrl+E", cuando: () => ventana.abierta && ventana.vista !== null && ventana.vista.ayudas.prosa, hacer: () => ventana.otroModo() },
@@ -1468,7 +1468,7 @@ ApplicationWindow {
             Opcion { text: "Abrir un archivo…"; atajo: ventana.teclasDe("abrir-archivo"); onTriggered: ventana.pedirArchivo() }
             Opcion { text: "Todas las órdenes…"; atajo: ventana.teclasDe("paleta"); onTriggered: ventana.dlg(cPaleta).open() }
             Opcion { text: "Nueva nota…"; atajo: ventana.teclasDe("nueva-nota"); enabled: ventana.boveda.escribible; onTriggered: ventana.dlg(cNueva).pedir("", false) }
-            Opcion { text: "Renombrar o mover…"; atajo: ventana.teclasDe("renombrar"); enabled: ventana.abierta && ventana.boveda.escribible && !ventana.nota.soloLectura && !ventana.nota.externa; onTriggered: ventana.dlg(cRenombrar).pedir(ventana.nota.ruta, false) }
+            Opcion { text: "Renombrar…"; atajo: ventana.teclasDe("renombrar"); enabled: ventana.abierta && ventana.boveda.escribible && !ventana.nota.soloLectura && !ventana.nota.externa; onTriggered: ventana.dlg(cRenombrar).pedir(ventana.nota.ruta, false) }
             Opcion { text: "Mover a…"; enabled: ventana.abierta && ventana.boveda.escribible && !ventana.nota.soloLectura && !ventana.nota.externa; onTriggered: ventana.dlg(cMoverA).pedir(ventana.nota.ruta) }
             Opcion { text: "Versiones anteriores…"; enabled: ventana.abierta && !ventana.boveda.esEjemplo; onTriggered: ventana.dlg(cVersiones).open() }
             Opcion { text: "Borrar la nota…"; enabled: ventana.abierta && ventana.boveda.escribible && !ventana.nota.externa; onTriggered: ventana.dlg(cBorrar).pedir(ventana.nota.ruta) }
@@ -1648,7 +1648,7 @@ ApplicationWindow {
             Opcion { text: "Compartir…"; visible: !menuArbol.esCarpeta && ventana.externos.android && !ventana.boveda.esEjemplo; onTriggered: ventana.externos.compartirArchivo(menuArbol.entera) }
             Opcion { text: "Nueva nota aquí…"; enabled: ventana.boveda.escribible; onTriggered: ventana.dlg(cNueva).pedir(menuArbol.dentro, false) }
             Opcion { text: "Nueva carpeta aquí…"; enabled: ventana.boveda.escribible; onTriggered: ventana.dlg(cNueva).pedir(menuArbol.dentro, true) }
-            Opcion { text: "Renombrar o mover…"; atajo: "F2"; enabled: ventana.boveda.escribible && menuArbol.ruta !== ""; onTriggered: ventana.dlg(cRenombrar).pedir(menuArbol.ruta, menuArbol.esCarpeta) }
+            Opcion { text: "Renombrar…"; atajo: "F2"; enabled: ventana.boveda.escribible && menuArbol.ruta !== ""; onTriggered: ventana.dlg(cRenombrar).pedir(menuArbol.ruta, menuArbol.esCarpeta) }
             Opcion { text: "Mover a…"; enabled: ventana.boveda.escribible && menuArbol.ruta !== ""; onTriggered: ventana.dlg(cMoverA).pedir(menuArbol.ruta) }
             Opcion { text: "Borrar…"; atajo: "Supr"; enabled: ventana.boveda.escribible && menuArbol.ruta !== ""; onTriggered: ventana.dlg(cBorrar).pedir(menuArbol.ruta) }
         }
@@ -2312,39 +2312,37 @@ ApplicationWindow {
             property bool visto: false
             property string ruta: ""
             property bool carpeta: false
-            titulo: carpeta ? "Renombrar o mover la carpeta" : "Renombrar o mover"
+            titulo: carpeta ? "Renombrar la carpeta" : "Renombrar"
             function pedir(que: string, esCarpeta: bool) {
                 ruta = que
                 carpeta = esCarpeta
                 problema = ""
-                nombreNuevo.text = esCarpeta ? que : que.replace(/\.(md|markdown)$/i, "")
+                const nombre = que.slice(que.lastIndexOf("/") + 1)
+                nombreNuevo.text = esCarpeta ? nombre : nombre.replace(/\.(md|markdown)$/i, "")
                 visto = false
                 open()
             }
             function hacer() {
+                if (nombreNuevo.text.includes("/")) {
+                    problema = "Es solo el nombre. Para cambiar de carpeta, usa «Mover a…»."
+                    return
+                }
+                const destino = ruta.slice(0, ruta.lastIndexOf("/") + 1) + nombreNuevo.text
                 if (!visto) {
-                    problema = ventana.boveda.prepararMudanza(ruta, nombreNuevo.text)
+                    problema = ventana.boveda.prepararMudanza(ruta, destino)
                     visto = problema === ""
                     if (!visto || ventana.boveda.afectadas.cuantas > 0)
                         return // enseña a qué notas afecta
                 }
-                problema = ventana.boveda.mudar(ruta, nombreNuevo.text)
+                problema = ventana.boveda.mudar(ruta, destino)
             }
             onClosed: ventana.volverAlArbol()
             onOpened: {
                 nombreNuevo.forceActiveFocus()
-                const punto = nombreNuevo.text.lastIndexOf("."), barra = nombreNuevo.text.lastIndexOf("/") + 1
-                nombreNuevo.select(barra, !dlgRenombrar.carpeta && ventana.boveda.claseDe(dlgRenombrar.ruta) !== "nota" && punto > barra ? punto : nombreNuevo.text.length)
+                const punto = nombreNuevo.text.lastIndexOf(".")
+                nombreNuevo.select(0, !dlgRenombrar.carpeta && ventana.boveda.claseDe(dlgRenombrar.ruta) !== "nota" && punto > 0 ? punto : nombreNuevo.text.length)
             }
             Campo { id: nombreNuevo; width: parent.width; onTextChanged: dlgRenombrar.visto = false; onAccepted: dlgRenombrar.hacer() }
-            Text {
-                width: parent.width
-                visible: !dlgRenombrar.visto
-                wrapMode: Text.Wrap
-                text: "Para moverla, cambia también la carpeta: Carpeta/Nombre."
-                font.pixelSize: 14
-                color: tema.tenue
-            }
             Afectadas { visible: dlgRenombrar.visto }
             botones: [
                 Boton { text: dlgRenombrar.visto ? "Renombrar y cambiar enlaces" : "Renombrar"; relleno: true; onClicked: dlgRenombrar.hacer() },

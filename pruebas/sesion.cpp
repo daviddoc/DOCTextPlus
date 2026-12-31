@@ -504,6 +504,25 @@ int main(int argc, char *argv[])
         VER(s.boveda.prepararMudanza("A/uno.md", "Nueva/Honda/uno.md").isEmpty() && s.boveda.mudar("A/uno.md", "Nueva/Honda/uno.md").isEmpty());
         VER(QFile::exists(t.filePath("Nueva/Honda/uno.md")) && !QFile::exists(t.filePath("A/uno.md")));
     }
+    { // En el móvil: una bóveda con solo «.doctext», y la agenda abierta desde fuera.
+        QTemporaryDir t, fuera;
+        poner(t.filePath(".doctext/etiquetas.md"), "- #-CENTRO\n");
+        poner(t.filePath(".doctext/personas.md"), "| Nombre | Centro |\n| --- | --- |\n| Ana Prueba | Uno |\n");
+        poner(fuera.filePath("agenda.md"), "# Agenda\n");
+        Caso s(t.path());
+        VER(s.boveda.abrirExterna(fuera.filePath("agenda.md")).isEmpty());
+        QTextDocument doc;
+        const auto hay = [&](const QString &antes, const QString &cual) {
+            Contexto c;
+            c.antes = antes;
+            for (const Sugerencia &x : s.boveda.sugerencias(c, {}, &doc).lista)
+                if (x.texto.contains(cual))
+                    return true;
+            return false;
+        };
+        VER(hay("x #CEN", "#-CENTRO"));
+        VER(hay("x @Ana", "Ana Prueba"));
+    }
     { // Carpetas: árbol, crear, mover con lo que llevan dentro, borrar y recuperar.
         QTemporaryDir t;
         poner(t.filePath("A/uno.md"), "[[dos]] ![](img/f.png)");
