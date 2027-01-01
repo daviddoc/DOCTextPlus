@@ -49,6 +49,7 @@ static Nota nota(const QJsonObject &o)
     n.padre = s(o, "padre");
     n.tras = s(o, "tras");
     n.cat = o[QLatin1String("cat")].toInt();
+    n.sec = o[QLatin1String("sec")].toInt(n.sec);
     if (o.contains(QLatin1String("y")))
         n.y = o[QLatin1String("y")].toDouble();
     if (o.contains(QLatin1String("rec")))
@@ -207,6 +208,17 @@ static void casos(const QString &archivo)
         if (sale != debe)
             std::fprintf(stderr, "sale %s\ndebe %s\n", QJsonDocument(sale).toJson().constData(), QJsonDocument(debe).toJson().constData());
     }
+    VER(!todo[QLatin1String("juntar")].toArray().isEmpty());
+    for (const QJsonValue &v : todo[QLatin1String("juntar")].toArray()) {
+        donde = v[QLatin1String("nombre")].toString();
+        const Documento propio = leido(v[QLatin1String("propio")].toString()), otro = leido(v[QLatin1String("otro")].toString());
+        const QString app = v[QLatin1String("app")].toString(), debe = v[QLatin1String("esperado")].toString();
+        const QDateTime ahora = QDateTime::fromString(v[QLatin1String("ahora")].toString(), Qt::ISODate);
+        Datos d = comoDatos(otro, app);
+        d.ahora = ahora;
+        igual(escribir(combinar(&propio, d).doc), debe);
+        igual(escribir(importar(&propio, otro, app, ahora).doc), debe);
+    }
     for (const QJsonValue &v : todo[QLatin1String("importar")].toArray()) {
         donde = v[QLatin1String("archivo")].toString();
         Datos d = deDocListen(v[QLatin1String("texto")].toString(), v[QLatin1String("audio")].toString());
@@ -264,6 +276,16 @@ static void importando()
     donde = QStringLiteral("el nombre propio manda");
     r = junta(archivo({}, QStringLiteral("categorias: {7: \"Mío\"}\n")), archivo({}, cats));
     VER(r.cab.categorias.value(QStringLiteral("7")) == QStringLiteral("Mío"));
+
+    donde = QStringLiteral("el texto que sigue a una anotación borrada");
+    r = junta(archivo(una(QStringLiteral("aa"), QStringLiteral("20270101T100000Z"), QStringLiteral("x")) + QStringLiteral("\n\nSe queda.")), archivo({}, borrada));
+    VER(r.notas.isEmpty() && escribir(r).count(QStringLiteral("Se queda.")) == 1);
+    donde = QStringLiteral("el texto que sigue a una que pasa a derivada");
+    const QString bb = una(QStringLiteral("bb"), QStringLiteral("20270101T100000Z"), QStringLiteral("y"));
+    r = junta(archivo(bb + QStringLiteral("\n\n") + una(QStringLiteral("aa"), QStringLiteral("20270101T100000Z"), QStringLiteral("x")) + QStringLiteral("\n\nSe queda.")),
+              archivo(una(QStringLiteral("bb"), QStringLiteral("20270101T100000Z"), QStringLiteral("y")) + QStringLiteral("\n    ")
+                      + una(QStringLiteral("aa"), QStringLiteral("20270102T100000Z"), QStringLiteral("x")).replace(QStringLiteral("\n    "), QStringLiteral("\n        "))));
+    VER(r.notas.size() == 2 && !r.notas[1].padre.isEmpty() && escribir(r).count(QStringLiteral("Se queda.")) == 1);
 
     donde = QStringLiteral("sin archivo previo");
     const Documento b = leido(archivo(QStringLiteral("Su entrada.\n\n") + una(QStringLiteral("aa"), QStringLiteral("20270101T100000Z"), QStringLiteral("x")), cats));

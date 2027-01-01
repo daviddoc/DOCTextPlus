@@ -328,6 +328,29 @@ QStringList cadena(const Bolsa &N, const QString &id, bool *ciclo = nullptr)
     return c;
 }
 
+// Textos sueltos: no se pierde ninguno.
+QString unir(const QString &a, const QString &b)
+{
+    const QString x = recortar(b);
+    if (x.isEmpty() || a.contains(x))
+        return a;
+    if (recortar(a).isEmpty() || x.contains(recortar(a)))
+        return x;
+    static const RE cola(ESP + QLatin1String("+\\z"));
+    return QString(a).remove(cola) + QLatin1String("\n\n") + x;
+}
+
+// Claves desconocidas: se suman las que aquí no estén.
+QStringList sumar(QStringList a, const QStringList &b)
+{
+    const auto clave = [](const QString &x) { return x.section(u':', 0, 0).trimmed(); };
+    const QStringList propias = a;
+    for (const QString &x : b)
+        if (std::none_of(propias.cbegin(), propias.cend(), [&](const QString &y) { return clave(y) == clave(x); }))
+            a += x;
+    return a;
+}
+
 } // namespace
 
 QString idDe(const Nota &n, const QSet<QString> *usados)
@@ -546,7 +569,7 @@ QString escribir(const Documento &doc)
     };
     const auto lista = [&](int k) {
         for (const Nota &n : doc.notas)
-            if (n.padre.isEmpty() && n.sec == k) {
+            if (n.padre.isEmpty() && (k < 0 ? n.sec < 0 : n.sec == k)) {
                 arbol(arbol, n, 0);
                 if (!n.libre.isEmpty()) {
                     soltar();
@@ -635,9 +658,10 @@ Resultado combinar(const Documento *previo, const Datos &datos)
     QMap<QString, QString> bor = c0.borradas;
     QHash<QString, QString> caidas; // id → su padre
     const QMap<QString, QString> &quit = datos.quitadas;
-    for (auto it = quit.cbegin(); it != quit.cend(); ++it)
-        if (!bor.contains(it.key()) || it.value() > bor[it.key()])
-            bor[it.key()] = it.value();
+    for (const auto *otras : {&quit, &datos.borradas})
+        for (auto it = otras->cbegin(); it != otras->cend(); ++it)
+            if (!bor.contains(it.key()) || it.value() > bor[it.key()])
+                bor[it.key()] = it.value();
     for (const QString &id : bor.keys()) {
         if (!P.tiene(id))
             continue;
@@ -721,8 +745,8 @@ Resultado combinar(const Documento *previo, const Datos &datos)
             n.padre = d.padre;
             n.cita = d.cita;
             n.m = d.m;
-            n.extra = p.extra;
-            n.libre = p.libre;
+            n.extra = sumar(p.extra, a.extra);
+            n.libre = unir(p.libre, a.libre);
             n.o = o_(p.o, a.o);
             n.sec = p.sec;
             ki = kP.value(a.id);
@@ -774,7 +798,7 @@ Resultado combinar(const Documento *previo, const Datos &datos)
     }
 
     // Secciones: las manuales mandan; las del archivo que la aplicación no conoce se conservan si son manuales o tienen texto tuyo.
-    const bool epub = datos.tipo == QLatin1String("epub"), suelto = epub && !datos.abierto; // sin el libro a la vista vale el orden del archivo
+    const bool suelto = !datos.abierto, epub = datos.tipo == QLatin1String("epub"); // sin el documento a la vista valen el orden y las secciones del archivo
     QList<Sec> secs;
     int serie = 0;
     const auto meter = [&](Sec x) {
@@ -824,58 +848,138 @@ Resultado combinar(const Documento *previo, const Datos &datos)
 
     QList<Nota> ord;
     const auto nuevo = [&](const QString &id) { return nuevoId.value(id, id); };
-    if (epub) {
-        // Orden de lectura: el de quien tiene el libro; lo demás, detrás de lo que lo precede en su propio archivo.
-        const auto cuenta = [&](const QString &id) { return N.tiene(id) && !N.de[id].h; };
-        QStringList mio, suyo;
+    const auto cuenta = [&](const QString &id) { return N.tiene(id) && !N.de[id].h; };
+    // Las secciones se mueven al meter otras: se recuerdan por su número de serie (-1: ninguna).
+    const auto posicion = [&](int serial) {
+        for (int i = 0; i < secs.size(); ++i)
+            if (secs[i].k == serial)
+                return i;
+        return -1;
+    };
+    if (suelto) {
+        const QList<Seccion> MS = datos.secciones.value_or(QList<Seccion>());
+        const auto esta = [&](const Seccion &x) {
+            for (const Sec &z : std::as_const(secs))
+                if (x.manual ? z.s.manual && z.s.id == x.id
+                             : !z.s.manual && plano(z.s.titulo) == plano(x.titulo) && z.s.nivel == x.nivel && (epub || z.s.ancla == x.ancla))
+                    return z.k;
+            return -1;
+        };
+        secs.clear();
+        serie = 0;
+        for (const Seccion &x : PS) {
+            if (!x.manual)
+                meter({x, 0});
+            else if (N.tiene(x.id) && N.de[x.id].h)
+                meter(deNota(N.de[x.id]));
+        }
+        // La sección del otro archivo, puesta en su sitio si aquí no estaba; antes, las que la contienen.
+        const auto asegura = [&](const auto &yo, int i, int tras) -> int {
+            const Seccion &x = MS[i];
+            if (const int z = esta(x); z >= 0) {
+                if (!x.manual) {
+                    Sec &q = secs[posicion(z)];
+                    q.s.libre = unir(q.s.libre, x.libre);
+                }
+                return z;
+            }
+            if (x.manual && !(N.tiene(x.id) && N.de[x.id].h))
+                return -1;
+            int madre = -1;
+            for (int j = i - 1; j >= 0; --j)
+                if (MS[j].nivel < x.nivel) {
+                    madre = yo(yo, j, tras);
+                    break;
+                }
+            const Sec z = x.manual ? deNota(N.de[x.id]) : Sec{x, 0};
+            int en = epub ? (tras >= 0 ? posicion(tras) + 1 : 0)
+                          : int(std::count_if(secs.cbegin(), secs.cend(), [&](const Sec &q) { return comparar(q.s.ancla, z.s.ancla) <= 0; }));
+            if (madre >= 0)
+                en = qMax(en, posicion(madre) + 1);
+            const int serial = serie++;
+            secs.insert(en, Sec{z.s, serial});
+            return serial;
+        };
+        QStringList L;
+        QHash<QString, int> de;
+        for (const Nota &n : pre.notas) {
+            if (cuenta(n.id))
+                L += n.id;
+            if (!N.tiene(n.id))
+                continue;
+            int sk = -1;
+            if (n.sec >= 0 && n.sec < PS.size()) {
+                const Seccion &p = PS[n.sec];
+                for (const Sec &z : std::as_const(secs))
+                    if (p.manual ? z.s.id == p.id : !z.s.manual && z.s.ancla == p.ancla && z.s.titulo == p.titulo && z.s.nivel == p.nivel) {
+                        sk = z.k;
+                        break;
+                    }
+            }
+            de.insert(n.id, sk);
+        }
+        QString ant; // la que precede en su propio archivo
+        for (const Nota &a : datos.notas) {
+            const QString id = nuevo(a.id);
+            if (!cuenta(id))
+                continue;
+            const Nota n = N.de[id];
+            const bool dicha = a.sec >= 0 && a.sec < MS.size();
+            if (L.contains(id)) {
+                if (dicha)
+                    asegura(asegura, a.sec, de.value(id, -1));
+                ant = id;
+                continue;
+            }
+            const QString sale = !a.tras.isEmpty() && L.contains(a.tras) ? a.tras : !n.padre.isEmpty() && L.contains(n.padre) ? n.padre : QString();
+            const QString previa = !ant.isEmpty() && L.contains(ant) ? ant : QString();
+            int en = !sale.isEmpty() ? int(L.indexOf(sale))
+                : !previa.isEmpty() && (epub || !comparar(N.de[previa].ancla, n.ancla)) ? int(L.indexOf(previa)) : -1;
+            if (en < 0 && !epub)
+                for (int i = 0; i < L.size(); ++i)
+                    if (comparar(N.de[L[i]].ancla, n.ancla) <= 0)
+                        en = i;
+            L.insert(en + 1, id);
+            const QString vecina = !sale.isEmpty() ? sale : !previa.isEmpty() ? previa : epub || en < 0 ? QString() : L[en];
+            const int sv = vecina.isEmpty() ? -1 : de.value(vecina, -1);
+            int sk = dicha ? asegura(asegura, a.sec, sv) : -1;
+            if (sk < 0)
+                sk = a.sec == -1 && !MS.isEmpty() ? -1 : sv;
+            de.insert(id, sk);
+            ant = id;
+        }
+        for (int i = 0; i < MS.size(); ++i)
+            if (MS[i].manual || !MS[i].libre.isEmpty())
+                asegura(asegura, i, i ? esta(MS[i - 1]) : -1);
+        for (const QString &id : std::as_const(L))
+            ord += N.de[id];
+        for (Nota &n : ord)
+            n.sec = n.padre.isEmpty() && de.value(n.id, -1) >= 0 ? posicion(de.value(n.id)) : -1;
+    } else if (epub) {
+        // Orden de lectura: el de quien tiene el libro; lo demás, detrás de lo que lo precede en el archivo.
+        const QList<Seccion> DS = datos.secciones.value_or(QList<Seccion>());
+        QStringList L, suyo;
         for (const Nota &n : datos.notas)
             if (cuenta(nuevo(n.id)))
-                mio += nuevo(n.id);
+                L += nuevo(n.id);
         for (const Nota &n : pre.notas)
             if (cuenta(n.id))
                 suyo += n.id;
-        QStringList L = suelto ? suyo : mio;
-        const QStringList &otra = suelto ? mio : suyo;
-        QSet<QString> ya(L.begin(), L.end());
-        QHash<QString, QString> tras;
-        for (const Nota &n : datos.notas)
-            if (!n.tras.isEmpty())
-                tras.insert(nuevo(n.id), n.tras);
-        for (int i = 0; i < otra.size(); ++i) {
-            const QString &id = otra[i];
-            if (ya.contains(id))
+        for (int i = 0; i < suyo.size(); ++i) {
+            const QString &id = suyo[i];
+            if (L.contains(id))
                 continue;
-            const QString de = tras.contains(id) ? tras.value(id) : N.de[id].padre;
-            const int en = !de.isEmpty() && L.contains(de) ? int(L.indexOf(de)) : i ? int(L.indexOf(otra[i - 1])) : -1;
+            const QString de = N.de[id].padre;
+            const int en = !de.isEmpty() && L.contains(de) ? int(L.indexOf(de)) : i ? int(L.indexOf(suyo[i - 1])) : -1;
             L.insert(en + 1, id);
-            ya += id;
         }
         for (const QString &id : std::as_const(L))
             ord += N.de[id];
-
-        if (suelto) {
-            secs.clear();
-            serie = 0;
-            for (const Seccion &x : PS) {
-                if (!x.manual)
-                    meter({x, 0});
-                else if (N.tiene(x.id) && N.de[x.id].h)
-                    meter(deNota(N.de[x.id]));
-            }
-        }
-        const QList<Seccion> suyasSec = datos.secciones.value_or(QList<Seccion>());
-        const QList<Seccion> &ajenas = suelto ? suyasSec : PS, &propiasSec = suelto ? PS : suyasSec;
         QHash<QString, int> suyas, propias;
-        for (const Nota &n : suelto ? datos.notas : pre.notas)
-            suyas.insert(suelto ? nuevo(n.id) : n.id, n.sec);
-        for (const Nota &n : suelto ? pre.notas : datos.notas)
-            propias.insert(suelto ? n.id : nuevo(n.id), n.sec);
-        const auto posicion = [&](int serial) {
-            for (int i = 0; i < secs.size(); ++i)
-                if (secs[i].k == serial)
-                    return i;
-            return -1;
-        };
+        for (const Nota &n : pre.notas)
+            suyas.insert(n.id, n.sec);
+        for (const Nota &n : datos.notas)
+            propias.insert(nuevo(n.id), n.sec);
         const auto donde = [&](const Seccion &x) {
             for (const Sec &z : std::as_const(secs))
                 if (x.manual ? z.s.id == x.id : !z.s.manual && plano(z.s.titulo) == plano(x.titulo) && z.s.nivel == x.nivel)
@@ -886,7 +990,7 @@ Resultado combinar(const Documento *previo, const Datos &datos)
         QHash<QString, int> de;
         for (const Nota &n : std::as_const(ord)) {
             const bool propia = propias.contains(n.id);
-            const QList<Seccion> &lista = propia ? propiasSec : ajenas;
+            const QList<Seccion> &lista = propia ? DS : PS;
             const int i = propia ? propias.value(n.id) : suyas.value(n.id, -1);
             const Seccion *x = i >= 0 && i < lista.size() ? &lista[i] : nullptr;
             int sk = x ? donde(*x) : -1;
@@ -989,21 +1093,30 @@ Resultado combinar(const Documento *previo, const Datos &datos)
     c.subtitulo = o_(c0.subtitulo, datos.subtitulo);
     c.fuente = datos.fuente;
     c.duracion = o_(c0.duracion, datos.duracion);
-    c.estructura = datos.secciones && !suelto ? datos.estructura : c0.estructura;
+    c.estructura = datos.secciones && !suelto ? datos.estructura : o_(c0.estructura, datos.estructura);
+    // Nombres de categoría: mandan los puestos aquí; los de otro archivo solo cubren lo que aquí no tiene nombre propio.
+    const auto propios = [](const QMap<QString, QString> &m) {
+        QMap<QString, QString> r;
+        for (auto it = m.cbegin(); it != m.cend(); ++it)
+            if (!it.value().isEmpty() && it.value() != nombres().value(it.key()))
+                r.insert(it.key(), it.value());
+        return r;
+    };
     c.categorias = nombres();
-    c.categorias.insert(c0.categorias);
+    c.categorias.insert(propios(datos.nombres));
+    c.categorias.insert(propios(c0.categorias));
     c.categorias.insert(datos.categorias);
     c.borradas = bor;
     c.app = datos.app;
     c.actualizado = ymd(ahora);
-    doc.cabExtra = pre.cabExtra;
+    doc.cabExtra = sumar(pre.cabExtra, datos.cabExtra);
     doc.titulo = o_(pre.titulo, datos.titulo);
-    doc.libre = pre.libre;
+    doc.libre = unir(pre.libre, datos.libre);
     doc.notas = ord;
     return R;
 }
 
-// ---------------------------------------------------------------- importar
+// ---------------------------------------------------------------- juntar dos archivos (apartado 12.7)
 
 namespace {
 
@@ -1024,14 +1137,58 @@ QList<Suelto> sueltos(const Documento &d)
             r += {n.libre, n.id, {}};
     return r;
 }
+// ¿Se va a ver al escribir el archivo? El de una anotación derivada no se escribe.
 bool contiene(const Documento &d, const QString &texto)
 {
     const auto lo = [&](const auto &x) { return x.libre.contains(texto); };
-    return d.libre.contains(texto) || std::any_of(d.secciones.cbegin(), d.secciones.cend(), lo) || std::any_of(d.notas.cbegin(), d.notas.cend(), lo);
+    return d.libre.contains(texto) || std::any_of(d.secciones.cbegin(), d.secciones.cend(), lo)
+        || std::any_of(d.notas.cbegin(), d.notas.cend(), [&](const Nota &n) { return n.padre.isEmpty() && n.libre.contains(texto); });
 }
-void juntar(QString &a, const QString &b) { a = a.isEmpty() ? b : a + QLatin1String("\n\n") + b; }
+
+// La referencia pierde el texto que sigue a una anotación que desaparece o pasa a derivada (apartado 12.8): aquí se recoge.
+void recoger(Documento &doc, const QList<Suelto> &todos)
+{
+    for (const Suelto &s : todos) {
+        if (contiene(doc, s.texto))
+            continue;
+        QString id = s.nota;
+        for (int g = 0; g < 3; ++g)
+            for (const Nota &n : std::as_const(doc.notas))
+                if (n.id == id && !n.padre.isEmpty())
+                    id = n.padre;
+        QString *sitio = &doc.libre;
+        for (Nota &n : doc.notas)
+            if (!id.isEmpty() && n.id == id && n.padre.isEmpty())
+                sitio = &n.libre;
+        for (Seccion &x : doc.secciones)
+            if (id.isEmpty() ? !s.titulo.isEmpty() && plano(x.titulo) == plano(s.titulo) : x.manual && x.id == id)
+                sitio = &x.libre;
+        *sitio = unir(*sitio, s.texto);
+    }
+}
 
 } // namespace
+
+Datos comoDatos(const Documento &doc, const QString &app)
+{
+    const Cabecera &c = doc.cab;
+    Datos d;
+    d.tipo = c.tipo;
+    d.titulo = c.titulo;
+    d.subtitulo = c.subtitulo;
+    d.duracion = c.duracion;
+    d.fuente = c.fuente;
+    d.estructura = c.estructura;
+    d.app = app;
+    d.abierto = false;
+    d.secciones = doc.secciones;
+    d.notas = doc.notas;
+    d.borradas = c.borradas;
+    d.nombres = c.categorias;
+    d.libre = doc.libre;
+    d.cabExtra = doc.cabExtra;
+    return d;
+}
 
 Resultado importar(const Documento *previo, const Documento &otro, const QString &app, const QDateTime &ahora)
 {
@@ -1043,51 +1200,13 @@ Resultado importar(const Documento *previo, const Documento &otro, const QString
         R.cambios.nuevas = otro.notas;
         return R;
     }
-    Datos d;
+    Datos d = comoDatos(otro, app);
+    d.ahora = ahora;
+    // Los enlaces siguen apuntando al documento de aquí, aunque el otro archivo lo llame de otra forma.
     d.tipo = previo->cab.tipo;
     d.fuente = previo->cab.fuente;
-    d.titulo = otro.cab.titulo;
-    d.subtitulo = otro.cab.subtitulo;
-    d.duracion = otro.cab.duracion;
-    d.estructura = previo->cab.estructura;
-    d.app = app;
-    d.ahora = ahora;
-    d.abierto = false;
-    d.secciones = otro.secciones;
-    d.notas = otro.notas;
-    // Un borrado del otro archivo no se lleva lo que aquí se ha editado después (apartado 12.4).
-    QHash<QString, QString> mias;
-    for (const Nota &n : previo->notas)
-        mias.insert(n.id, n.m);
-    for (const Seccion &x : previo->secciones)
-        if (x.manual)
-            mias.insert(x.id, x.m);
-    for (auto it = otro.cab.borradas.cbegin(); it != otro.cab.borradas.cend(); ++it)
-        if (!std::any_of(otro.notas.cbegin(), otro.notas.cend(), [&](const Nota &n) { return n.id == it.key(); }) && !(mias.value(it.key()) > it.value()))
-            d.quitadas.insert(it.key(), it.value());
-    // Los nombres de categoría del otro, donde aquí no se haya puesto uno propio.
-    for (auto it = otro.cab.categorias.cbegin(); it != otro.cab.categorias.cend(); ++it) {
-        const QString aqui = previo->cab.categorias.value(it.key());
-        if (aqui.isEmpty() || (aqui == nombres().value(it.key()) && it.value() != aqui))
-            d.categorias.insert(it.key(), it.value());
-    }
     R = combinar(previo, d);
-    for (const QString &l : otro.cabExtra)
-        if (!R.doc.cabExtra.contains(l) && std::none_of(R.doc.cabExtra.cbegin(), R.doc.cabExtra.cend(), [&](const QString &x) { return x.section(u':', 0, 0) == l.section(u':', 0, 0); }))
-            R.doc.cabExtra += l;
-    // Ningún texto suelto de ninguno de los dos se pierde.
-    for (const Suelto &s : sueltos(*previo) + sueltos(otro)) {
-        if (contiene(R.doc, s.texto))
-            continue;
-        QString *sitio = &R.doc.libre;
-        for (Nota &n : R.doc.notas)
-            if (!s.nota.isEmpty() && n.id == s.nota && n.padre.isEmpty())
-                sitio = &n.libre;
-        for (Seccion &x : R.doc.secciones)
-            if (s.nota.isEmpty() ? !s.titulo.isEmpty() && plano(x.titulo) == plano(s.titulo) : x.manual && x.id == s.nota)
-                sitio = &x.libre;
-        juntar(*sitio, s.texto);
-    }
+    recoger(R.doc, sueltos(*previo) + sueltos(otro));
     return R;
 }
 

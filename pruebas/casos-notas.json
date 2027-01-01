@@ -2935,6 +2935,72 @@
    }
   }
  ],
+ "juntar": [
+  {
+   "nombre": "un borrado antiguo del otro archivo no quita lo editado después",
+   "propio": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Idea clave\"}\napp: \"X\"\nactualizado: 2027-01-01T00:00:00Z\n---\n\n# D\n\n- [p. 1](<D.pdf#page=1>) 🟡 “aa” <!-- id:aa m:20270101T140000Z -->\n",
+   "otro": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Idea clave\"}\nborradas: {aa: 20270101T120000Z}\napp: \"X\"\nactualizado: 2027-01-01T00:00:00Z\n---\n\n# D\n\n",
+   "app": "DOCTextPlus",
+   "ahora": "2027-01-02T00:00:00Z",
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCTextPlus\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# D\n\n- [p. 1](<D.pdf#page=1>) 🟡 “aa” <!-- id:aa m:20270101T140000Z -->\n"
+  },
+  {
+   "nombre": "un borrado posterior sí, y queda apuntado",
+   "propio": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Idea clave\"}\napp: \"X\"\nactualizado: 2027-01-01T00:00:00Z\n---\n\n# D\n\n- [p. 1](<D.pdf#page=1>) 🟡 “aa” <!-- id:aa m:20270101T120000Z -->\n",
+   "otro": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Idea clave\"}\nborradas: {aa: 20270101T140000Z}\napp: \"X\"\nactualizado: 2027-01-01T00:00:00Z\n---\n\n# D\n\n",
+   "app": "DOCTextPlus",
+   "ahora": "2027-01-02T00:00:00Z",
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\nborradas: {aa: 20270101T140000Z}\napp: \"DOCTextPlus\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# D\n"
+  },
+  {
+   "nombre": "borrada aquí y editada después en el otro: vuelve",
+   "propio": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Idea clave\"}\nborradas: {aa: 20270101T120000Z}\napp: \"X\"\nactualizado: 2027-01-01T00:00:00Z\n---\n\n# D\n\n",
+   "otro": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Idea clave\"}\napp: \"X\"\nactualizado: 2027-01-01T00:00:00Z\n---\n\n# D\n\n- [p. 1](<D.pdf#page=1>) 🟡 “aa” <!-- id:aa m:20270101T140000Z -->\n",
+   "app": "DOCTextPlus",
+   "ahora": "2027-01-02T00:00:00Z",
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCTextPlus\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# D\n\n- [p. 1](<D.pdf#page=1>) 🟡 “aa” <!-- id:aa m:20270101T140000Z -->\n"
+  },
+  {
+   "nombre": "texto suelto, nombres de categoría y claves del otro archivo",
+   "propio": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Lo mío\"}\napp: \"X\"\nactualizado: 2027-01-01T00:00:00Z\n---\n\n# D\n\nMío.\n\n- [p. 1](<D.pdf#page=1>) 🟡 “aa” <!-- id:aa m:20270101T120000Z -->\n",
+   "otro": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Lo suyo\", 2: \"Concepto\", 7: \"Claustro\"}\notra: 7\napp: \"X\"\nactualizado: 2027-01-01T00:00:00Z\n---\n\n# D\n\nSuyo.\n\n- [p. 1](<D.pdf#page=1>) 🟡 “aa” <!-- id:aa m:20270101T120000Z -->\n\n## [S](<D.pdf#page=3>)\n\nEn su sección.\n",
+   "app": "DOCTextPlus",
+   "ahora": "2027-01-02T00:00:00Z",
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Lo mío\", 2: \"Concepto\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\", 7: \"Claustro\"}\napp: \"DOCTextPlus\"\nactualizado: 2027-01-02T00:00:00Z\notra: 7\n---\n\n# D\n\nMío.\n\nSuyo.\n\n- [p. 1](<D.pdf#page=1>) 🟡 “aa” <!-- id:aa m:20270101T120000Z -->\n\n## [S](<D.pdf#page=3>)\n\nEn su sección.\n"
+  },
+  {
+   "nombre": "secciones de los dos, cada nota en la suya",
+   "propio": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Idea clave\"}\napp: \"X\"\nactualizado: 2027-01-01T00:00:00Z\n---\n\n# D\n\n\n## [A](<D.pdf#page=2>)\n\n- [p. 2](<D.pdf#page=2>) 🟡 “aa” <!-- id:aa m:20270101T120000Z -->\n\n## [B](<D.pdf#page=2>)\n\n- [p. 2](<D.pdf#page=2>) 🟡 “bb” <!-- id:bb m:20270101T120000Z -->\n\n## [C](<D.pdf#page=5>)\n\n- [p. 5](<D.pdf#page=5>) 🟡 “cc” <!-- id:cc m:20270101T120000Z -->\n",
+   "otro": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Idea clave\"}\napp: \"X\"\nactualizado: 2027-01-01T00:00:00Z\n---\n\n# D\n\n\n## [B](<D.pdf#page=2>)\n\n- [p. 2](<D.pdf#page=2>) 🟡 “dd” <!-- id:dd m:20270101T120000Z -->\n\n## [E](<D.pdf#page=4>)\n\n- [p. 4](<D.pdf#page=4>) 🟡 “ee” <!-- id:ee m:20270101T120000Z -->\n",
+   "app": "DOCTextPlus",
+   "ahora": "2027-01-02T00:00:00Z",
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCTextPlus\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# D\n\n## [A](<D.pdf#page=2>)\n\n- [p. 2](<D.pdf#page=2>) 🟡 “aa” <!-- id:aa m:20270101T120000Z -->\n\n## [B](<D.pdf#page=2>)\n\n- [p. 2](<D.pdf#page=2>) 🟡 “bb” <!-- id:bb m:20270101T120000Z -->\n- [p. 2](<D.pdf#page=2>) 🟡 “dd” <!-- id:dd m:20270101T120000Z -->\n\n## [E](<D.pdf#page=4>)\n\n- [p. 4](<D.pdf#page=4>) 🟡 “ee” <!-- id:ee m:20270101T120000Z -->\n\n## [C](<D.pdf#page=5>)\n\n- [p. 5](<D.pdf#page=5>) 🟡 “cc” <!-- id:cc m:20270101T120000Z -->\n"
+  },
+  {
+   "nombre": "encabezado manual sin notas del otro archivo",
+   "propio": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Idea clave\"}\napp: \"X\"\nactualizado: 2027-01-01T00:00:00Z\n---\n\n# D\n\n- [p. 1](<D.pdf#page=1>) 🟡 “aa” <!-- id:aa m:20270101T120000Z -->\n",
+   "otro": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Idea clave\"}\napp: \"X\"\nactualizado: 2027-01-01T00:00:00Z\n---\n\n# D\n\n## [Mío](<D.pdf#page=3>) <!-- id:hh h:1 m:20270101T120000Z -->\n",
+   "app": "DOCTextPlus",
+   "ahora": "2027-01-02T00:00:00Z",
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"D\"\nfuente: \"D.pdf\"\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCTextPlus\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# D\n\n- [p. 1](<D.pdf#page=1>) 🟡 “aa” <!-- id:aa m:20270101T120000Z -->\n\n## [Mío](<D.pdf#page=3>) <!-- id:hh h:1 m:20270101T120000Z -->\n"
+  },
+  {
+   "nombre": "EPUB: se intercalan detrás de la que las precede",
+   "propio": "---\ndocnotas: 1\ntipo: epub\ntitulo: \"L\"\nfuente: \"l.epub\"\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCStudy\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# L\n\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/p[1]/text().4>) 🟡 “p1” <!-- id:p1 o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/p[2]/text().15>) 🟡 “p2” <!-- id:p2 o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/h2/text().0>) 🟡 “h2” <!-- id:h2 o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/p[3]/text().2>) 🟡 “p3” <!-- id:p3 o:docpdf m:20270101T100000Z -->\n",
+   "otro": "---\ndocnotas: 1\ntipo: epub\ntitulo: \"L\"\nfuente: \"l.epub\"\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCStudy\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# L\n\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/p[2]/text().15>) 🟡 “p2” <!-- id:p2 o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/div/p[1]/text().1>) 🟡 “q1” <!-- id:q1 o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/p[3]/text().2>) 🟡 “p3” <!-- id:p3 o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/p[9]/text().1>) 🟡 “q2” <!-- id:q2 o:docpdf m:20270101T100000Z -->\n",
+   "app": "DOCTextPlus",
+   "ahora": "2027-01-02T00:00:00Z",
+   "esperado": "---\ndocnotas: 1\ntipo: epub\ntitulo: \"L\"\nfuente: \"l.epub\"\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCTextPlus\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# L\n\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/p[1]/text().4>) 🟡 “p1” <!-- id:p1 o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/p[2]/text().15>) 🟡 “p2” <!-- id:p2 o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/div/p[1]/text().1>) 🟡 “q1” <!-- id:q1 o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/h2/text().0>) 🟡 “h2” <!-- id:h2 o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/p[3]/text().2>) 🟡 “p3” <!-- id:p3 o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/p[9]/text().1>) 🟡 “q2” <!-- id:q2 o:docpdf m:20270101T100000Z -->\n"
+  },
+  {
+   "nombre": "consigo mismo no cambia nada",
+   "propio": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Metodología (apuntes)\"\nfuente: \"Metodologia (apuntes).pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-01T20:40:00Z\n---\n\n# Metodología (apuntes)\n\n## [3. Metodología](<Metodologia (apuntes).pdf#page=12>)\n\n- [p. 12](<Metodologia (apuntes).pdf#page=12>) ⚪ **Resumen del capítulo** <!-- id:a0594c9d o:docpdf -->\n    Explica cómo se elige a quién se pregunta y por qué.\n\n### [3.2 Muestra](<Metodologia (apuntes).pdf#page=15>) <!-- id:d97e8751 h:2 o:docpdf -->\n\n- [p. 16](<Metodologia (apuntes).pdf#page=16>) 🟢 “La muestra es la parte de la población que se analiza.” <!-- id:359d0c50 repaso:repetir o:docpdf -->\n    - [p. 16](<Metodologia (apuntes).pdf#page=16>) ⚪ **Aclaración** <!-- id:9ab45cac o:docpdf -->\n        No confundir con la población, que es el total. #estadística\n- [p. 17](<Metodologia (apuntes).pdf#page=17>) 🟡 “El tamaño depende del error que se acepta.” <!-- id:438aa433 o:docpdf -->\n    Relacionado con [el tema anterior](<Tema 2.pdf#page=8>).\n    - [p. 18](<Metodologia (apuntes).pdf#page=18>) 🔵 “Con un error del 5 % bastan 385 respuestas.” <!-- id:78998345 o:docpdf -->\n    - [p. 19](<Metodologia (apuntes).pdf#page=19>) 🔴 **¿Y si la población es pequeña?** <!-- id:ae05c6b3 o:docpdf -->\n- [p. 20](<Metodologia (apuntes).pdf#page=20&rect=72,140,520,388>) 🔵 **Tabla de tamaños** <!-- id:491a8a8a o:docpdf -->\n",
+   "otro": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Metodología (apuntes)\"\nfuente: \"Metodologia (apuntes).pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-01T20:40:00Z\n---\n\n# Metodología (apuntes)\n\n## [3. Metodología](<Metodologia (apuntes).pdf#page=12>)\n\n- [p. 12](<Metodologia (apuntes).pdf#page=12>) ⚪ **Resumen del capítulo** <!-- id:a0594c9d o:docpdf -->\n    Explica cómo se elige a quién se pregunta y por qué.\n\n### [3.2 Muestra](<Metodologia (apuntes).pdf#page=15>) <!-- id:d97e8751 h:2 o:docpdf -->\n\n- [p. 16](<Metodologia (apuntes).pdf#page=16>) 🟢 “La muestra es la parte de la población que se analiza.” <!-- id:359d0c50 repaso:repetir o:docpdf -->\n    - [p. 16](<Metodologia (apuntes).pdf#page=16>) ⚪ **Aclaración** <!-- id:9ab45cac o:docpdf -->\n        No confundir con la población, que es el total. #estadística\n- [p. 17](<Metodologia (apuntes).pdf#page=17>) 🟡 “El tamaño depende del error que se acepta.” <!-- id:438aa433 o:docpdf -->\n    Relacionado con [el tema anterior](<Tema 2.pdf#page=8>).\n    - [p. 18](<Metodologia (apuntes).pdf#page=18>) 🔵 “Con un error del 5 % bastan 385 respuestas.” <!-- id:78998345 o:docpdf -->\n    - [p. 19](<Metodologia (apuntes).pdf#page=19>) 🔴 **¿Y si la población es pequeña?** <!-- id:ae05c6b3 o:docpdf -->\n- [p. 20](<Metodologia (apuntes).pdf#page=20&rect=72,140,520,388>) 🔵 **Tabla de tamaños** <!-- id:491a8a8a o:docpdf -->\n",
+   "app": "DOCTextPlus",
+   "ahora": "2027-01-02T00:00:00Z",
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Metodología (apuntes)\"\nfuente: \"Metodologia (apuntes).pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCTextPlus\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Metodología (apuntes)\n\n## [3. Metodología](<Metodologia (apuntes).pdf#page=12>)\n\n- [p. 12](<Metodologia (apuntes).pdf#page=12>) ⚪ **Resumen del capítulo** <!-- id:a0594c9d o:docpdf -->\n    Explica cómo se elige a quién se pregunta y por qué.\n\n### [3.2 Muestra](<Metodologia (apuntes).pdf#page=15>) <!-- id:d97e8751 h:2 o:docpdf -->\n\n- [p. 16](<Metodologia (apuntes).pdf#page=16>) 🟢 “La muestra es la parte de la población que se analiza.” <!-- id:359d0c50 repaso:repetir o:docpdf -->\n    - [p. 16](<Metodologia (apuntes).pdf#page=16>) ⚪ **Aclaración** <!-- id:9ab45cac o:docpdf -->\n        No confundir con la población, que es el total. #estadística\n- [p. 17](<Metodologia (apuntes).pdf#page=17>) 🟡 “El tamaño depende del error que se acepta.” <!-- id:438aa433 o:docpdf -->\n    Relacionado con [el tema anterior](<Tema 2.pdf#page=8>).\n    - [p. 18](<Metodologia (apuntes).pdf#page=18>) 🔵 “Con un error del 5 % bastan 385 respuestas.” <!-- id:78998345 o:docpdf -->\n    - [p. 19](<Metodologia (apuntes).pdf#page=19>) 🔴 **¿Y si la población es pequeña?** <!-- id:ae05c6b3 o:docpdf -->\n- [p. 20](<Metodologia (apuntes).pdf#page=20&rect=72,140,520,388>) 🔵 **Tabla de tamaños** <!-- id:491a8a8a o:docpdf -->\n"
+  }
+ ],
  "importar": [
   {
    "archivo": "doclisten-hoy.md",
