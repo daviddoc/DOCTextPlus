@@ -1494,7 +1494,7 @@ ApplicationWindow {
         alto: ventana.altoBarra
         enFilas: ventana.filasBarra
         ids: (ventana.botonesBarra === "" ? deSiempre : ventana.botonesBarra).split(" ")
-        visible: ventana.abierta && !ventana.nota.soloLectura && !!ventana.editor && ventana.editor.activeFocus
+        visible: ventana.abierta && !ventana.leyendo && !ventana.nota.soloLectura && !!ventana.editor && ventana.editor.activeFocus
                  && (ventana.cuandoBarra === 1 || (ventana.cuandoBarra === 0 && tema.tactil))
         height: visible ? implicitHeight : 0
     }

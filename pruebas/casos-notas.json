@@ -1,0 +1,3002 @@
+{
+ "version": 1,
+ "revision": 3,
+ "leer": [
+  {
+   "texto": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Metodología (apuntes)\"\nfuente: \"Metodologia (apuntes).pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-01T20:40:00Z\n---\n\n# Metodología (apuntes)\n\n## [3. Metodología](<Metodologia (apuntes).pdf#page=12>)\n\n- [p. 12](<Metodologia (apuntes).pdf#page=12>) ⚪ **Resumen del capítulo** <!-- id:a0594c9d o:docpdf -->\n    Explica cómo se elige a quién se pregunta y por qué.\n\n### [3.2 Muestra](<Metodologia (apuntes).pdf#page=15>) <!-- id:d97e8751 h:2 o:docpdf -->\n\n- [p. 16](<Metodologia (apuntes).pdf#page=16>) 🟢 “La muestra es la parte de la población que se analiza.” <!-- id:359d0c50 repaso:repetir o:docpdf -->\n    - [p. 16](<Metodologia (apuntes).pdf#page=16>) ⚪ **Aclaración** <!-- id:9ab45cac o:docpdf -->\n        No confundir con la población, que es el total. #estadística\n- [p. 17](<Metodologia (apuntes).pdf#page=17>) 🟡 “El tamaño depende del error que se acepta.” <!-- id:438aa433 o:docpdf -->\n    Relacionado con [el tema anterior](<Tema 2.pdf#page=8>).\n    - [p. 18](<Metodologia (apuntes).pdf#page=18>) 🔵 “Con un error del 5 % bastan 385 respuestas.” <!-- id:78998345 o:docpdf -->\n    - [p. 19](<Metodologia (apuntes).pdf#page=19>) 🔴 **¿Y si la población es pequeña?** <!-- id:ae05c6b3 o:docpdf -->\n- [p. 20](<Metodologia (apuntes).pdf#page=20&rect=72,140,520,388>) 🔵 **Tabla de tamaños** <!-- id:491a8a8a o:docpdf -->\n",
+   "esperado": {
+    "cab": {
+     "docnotas": "1",
+     "tipo": "pdf",
+     "titulo": "Metodología (apuntes)",
+     "fuente": "Metodologia (apuntes).pdf",
+     "estructura": "inferida",
+     "categorias": {
+      "1": "Idea clave",
+      "2": "Definición",
+      "3": "Duda",
+      "4": "Ejemplo",
+      "5": "Acción",
+      "6": "Cita"
+     },
+     "app": "DOCPDF",
+     "actualizado": "2027-01-01T20:40:00Z"
+    },
+    "titulo": "Metodología (apuntes)",
+    "libre": "",
+    "secciones": [
+     {
+      "nivel": 1,
+      "titulo": "3. Metodología",
+      "ancla": "page=12",
+      "manual": false,
+      "id": "",
+      "libre": ""
+     },
+     {
+      "nivel": 2,
+      "titulo": "3.2 Muestra",
+      "ancla": "page=15",
+      "manual": true,
+      "id": "d97e8751",
+      "libre": ""
+     }
+    ],
+    "notas": [
+     {
+      "id": "a0594c9d",
+      "padre": "",
+      "seccion": 0,
+      "ancla": "page=12",
+      "etiqueta": "p. 12",
+      "cat": 0,
+      "titulo": "Resumen del capítulo",
+      "cita": "",
+      "nota": "Explica cómo se elige a quién se pregunta y por qué.",
+      "repaso": "",
+      "o": "docpdf",
+      "m": ""
+     },
+     {
+      "id": "359d0c50",
+      "padre": "",
+      "seccion": 1,
+      "ancla": "page=16",
+      "etiqueta": "p. 16",
+      "cat": 2,
+      "titulo": "",
+      "cita": "La muestra es la parte de la población que se analiza.",
+      "nota": "",
+      "repaso": "repetir",
+      "o": "docpdf",
+      "m": ""
+     },
+     {
+      "id": "9ab45cac",
+      "padre": "359d0c50",
+      "seccion": 1,
+      "ancla": "page=16",
+      "etiqueta": "p. 16",
+      "cat": 0,
+      "titulo": "Aclaración",
+      "cita": "",
+      "nota": "No confundir con la población, que es el total. #estadística",
+      "repaso": "",
+      "o": "docpdf",
+      "m": ""
+     },
+     {
+      "id": "438aa433",
+      "padre": "",
+      "seccion": 1,
+      "ancla": "page=17",
+      "etiqueta": "p. 17",
+      "cat": 1,
+      "titulo": "",
+      "cita": "El tamaño depende del error que se acepta.",
+      "nota": "Relacionado con [el tema anterior](<Tema 2.pdf#page=8>).",
+      "repaso": "",
+      "o": "docpdf",
+      "m": ""
+     },
+     {
+      "id": "78998345",
+      "padre": "438aa433",
+      "seccion": 1,
+      "ancla": "page=18",
+      "etiqueta": "p. 18",
+      "cat": 4,
+      "titulo": "",
+      "cita": "Con un error del 5 % bastan 385 respuestas.",
+      "nota": "",
+      "repaso": "",
+      "o": "docpdf",
+      "m": ""
+     },
+     {
+      "id": "ae05c6b3",
+      "padre": "438aa433",
+      "seccion": 1,
+      "ancla": "page=19",
+      "etiqueta": "p. 19",
+      "cat": 3,
+      "titulo": "¿Y si la población es pequeña?",
+      "cita": "",
+      "nota": "",
+      "repaso": "",
+      "o": "docpdf",
+      "m": ""
+     },
+     {
+      "id": "491a8a8a",
+      "padre": "",
+      "seccion": 1,
+      "ancla": "page=20&rect=72,140,520,388",
+      "etiqueta": "p. 20",
+      "cat": 4,
+      "titulo": "Tabla de tamaños",
+      "cita": "",
+      "nota": "",
+      "repaso": "",
+      "o": "docpdf",
+      "m": ""
+     }
+    ]
+   },
+   "escrito": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Metodología (apuntes)\"\nfuente: \"Metodologia (apuntes).pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-01T20:40:00Z\n---\n\n# Metodología (apuntes)\n\n## [3. Metodología](<Metodologia (apuntes).pdf#page=12>)\n\n- [p. 12](<Metodologia (apuntes).pdf#page=12>) ⚪ **Resumen del capítulo** <!-- id:a0594c9d o:docpdf -->\n    Explica cómo se elige a quién se pregunta y por qué.\n\n### [3.2 Muestra](<Metodologia (apuntes).pdf#page=15>) <!-- id:d97e8751 h:2 o:docpdf -->\n\n- [p. 16](<Metodologia (apuntes).pdf#page=16>) 🟢 “La muestra es la parte de la población que se analiza.” <!-- id:359d0c50 repaso:repetir o:docpdf -->\n    - [p. 16](<Metodologia (apuntes).pdf#page=16>) ⚪ **Aclaración** <!-- id:9ab45cac o:docpdf -->\n        No confundir con la población, que es el total. #estadística\n- [p. 17](<Metodologia (apuntes).pdf#page=17>) 🟡 “El tamaño depende del error que se acepta.” <!-- id:438aa433 o:docpdf -->\n    Relacionado con [el tema anterior](<Tema 2.pdf#page=8>).\n    - [p. 18](<Metodologia (apuntes).pdf#page=18>) 🔵 “Con un error del 5 % bastan 385 respuestas.” <!-- id:78998345 o:docpdf -->\n    - [p. 19](<Metodologia (apuntes).pdf#page=19>) 🔴 **¿Y si la población es pequeña?** <!-- id:ae05c6b3 o:docpdf -->\n- [p. 20](<Metodologia (apuntes).pdf#page=20&rect=72,140,520,388>) 🔵 **Tabla de tamaños** <!-- id:491a8a8a o:docpdf -->\n"
+  },
+  {
+   "texto": "---\ndocnotas: 1\ntipo: audio\ntitulo: \"El nombre del viento\"\nsubtitulo: \"Capítulo 3: La posada Roca de Guía\"\nfuente: \"capitulo_3.mp3\"\nduracion: 2535\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCListen\"\nactualizado: 2027-01-01T10:30:00Z\n---\n\n# El nombre del viento\n\n- [04:12](<capitulo_3.mp3#t=252>) 🟡 **Descripción de la posada** <!-- id:f2493d14 o:doclisten -->\n    Buen ejemplo de ritmo narrativo al presentar el silencio en tres partes. #estilo @Kvothe\n- [18:45](<capitulo_3.mp3#t=1125>) 🟣 **Cita clave** <!-- id:ecbbdd2c repaso:repetir o:doclisten -->\n    Volver a escuchar este pasaje para compararlo con el capítulo 7.\n",
+   "esperado": {
+    "cab": {
+     "docnotas": "1",
+     "tipo": "audio",
+     "titulo": "El nombre del viento",
+     "subtitulo": "Capítulo 3: La posada Roca de Guía",
+     "fuente": "capitulo_3.mp3",
+     "duracion": "2535",
+     "categorias": {
+      "1": "Idea clave",
+      "2": "Definición",
+      "3": "Duda",
+      "4": "Ejemplo",
+      "5": "Acción",
+      "6": "Cita"
+     },
+     "app": "DOCListen",
+     "actualizado": "2027-01-01T10:30:00Z"
+    },
+    "titulo": "El nombre del viento",
+    "libre": "",
+    "secciones": [],
+    "notas": [
+     {
+      "id": "f2493d14",
+      "padre": "",
+      "seccion": -1,
+      "ancla": "t=252",
+      "etiqueta": "04:12",
+      "cat": 1,
+      "titulo": "Descripción de la posada",
+      "cita": "",
+      "nota": "Buen ejemplo de ritmo narrativo al presentar el silencio en tres partes. #estilo @Kvothe",
+      "repaso": "",
+      "o": "doclisten",
+      "m": ""
+     },
+     {
+      "id": "ecbbdd2c",
+      "padre": "",
+      "seccion": -1,
+      "ancla": "t=1125",
+      "etiqueta": "18:45",
+      "cat": 6,
+      "titulo": "Cita clave",
+      "cita": "",
+      "nota": "Volver a escuchar este pasaje para compararlo con el capítulo 7.",
+      "repaso": "repetir",
+      "o": "doclisten",
+      "m": ""
+     }
+    ]
+   },
+   "escrito": "---\ndocnotas: 1\ntipo: audio\ntitulo: \"El nombre del viento\"\nsubtitulo: \"Capítulo 3: La posada Roca de Guía\"\nfuente: \"capitulo_3.mp3\"\nduracion: 2535\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCListen\"\nactualizado: 2027-01-01T10:30:00Z\n---\n\n# El nombre del viento\n\n- [04:12](<capitulo_3.mp3#t=252>) 🟡 **Descripción de la posada** <!-- id:f2493d14 o:doclisten -->\n    Buen ejemplo de ritmo narrativo al presentar el silencio en tres partes. #estilo @Kvothe\n- [18:45](<capitulo_3.mp3#t=1125>) 🟣 **Cita clave** <!-- id:ecbbdd2c repaso:repetir o:doclisten -->\n    Volver a escuchar este pasaje para compararlo con el capítulo 7.\n"
+  },
+  {
+   "texto": "---\ndocnotas: 1\ntipo: epub\ntitulo: \"Libro de ejemplo\"\nfuente: \"libro.epub\"\nestructura: indice\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCStudy\"\nactualizado: 2027-01-01T20:00:00Z\n---\n\n# Libro de ejemplo\n\n## [Capítulo 3. La casa](<libro.epub#xp=/body/DocFragment[3]/body/h1/text().0>)\n\n- [41 %](<libro.epub#xp=/body/DocFragment[3]/body/div/p[12]/text().15,/body/DocFragment[3]/body/div/p[12]/text().58>) 🟡 “Una frase subrayada en el libro.” <!-- id:6aff9c5a repaso:aprendida o:docstudy -->\n    Nota opcional.\n",
+   "esperado": {
+    "cab": {
+     "docnotas": "1",
+     "tipo": "epub",
+     "titulo": "Libro de ejemplo",
+     "fuente": "libro.epub",
+     "estructura": "indice",
+     "categorias": {
+      "1": "Idea clave",
+      "2": "Definición",
+      "3": "Duda",
+      "4": "Ejemplo",
+      "5": "Acción",
+      "6": "Cita"
+     },
+     "app": "DOCStudy",
+     "actualizado": "2027-01-01T20:00:00Z"
+    },
+    "titulo": "Libro de ejemplo",
+    "libre": "",
+    "secciones": [
+     {
+      "nivel": 1,
+      "titulo": "Capítulo 3. La casa",
+      "ancla": "xp=/body/DocFragment[3]/body/h1/text().0",
+      "manual": false,
+      "id": "",
+      "libre": ""
+     }
+    ],
+    "notas": [
+     {
+      "id": "6aff9c5a",
+      "padre": "",
+      "seccion": 0,
+      "ancla": "xp=/body/DocFragment[3]/body/div/p[12]/text().15,/body/DocFragment[3]/body/div/p[12]/text().58",
+      "etiqueta": "41 %",
+      "cat": 1,
+      "titulo": "",
+      "cita": "Una frase subrayada en el libro.",
+      "nota": "Nota opcional.",
+      "repaso": "aprendida",
+      "o": "docstudy",
+      "m": ""
+     }
+    ]
+   },
+   "escrito": "---\ndocnotas: 1\ntipo: epub\ntitulo: \"Libro de ejemplo\"\nfuente: \"libro.epub\"\nestructura: indice\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCStudy\"\nactualizado: 2027-01-01T20:00:00Z\n---\n\n# Libro de ejemplo\n\n## [Capítulo 3. La casa](<libro.epub#xp=/body/DocFragment[3]/body/h1/text().0>)\n\n- [41 %](<libro.epub#xp=/body/DocFragment[3]/body/div/p[12]/text().15,/body/DocFragment[3]/body/div/p[12]/text().58>) 🟡 “Una frase subrayada en el libro.” <!-- id:6aff9c5a repaso:aprendida o:docstudy -->\n    Nota opcional.\n"
+  },
+  {
+   "texto": "---\ndocnotas: 1\ntipo: texto\ntitulo: \"Apuntes de la reunión\"\nfuente: \"apuntes.txt\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCTextPlus\"\nactualizado: 2027-01-01T20:10:00Z\n---\n\n# Apuntes de la reunión\n\n## [2. Acuerdos](<apuntes.txt#L40>)\n\n- [l. 42](<apuntes.txt#L42>) 🟠 “Pendiente de confirmar fechas” <!-- id:8f94d6db o:doctextplus -->\n    Preguntar a coordinación.\n",
+   "esperado": {
+    "cab": {
+     "docnotas": "1",
+     "tipo": "texto",
+     "titulo": "Apuntes de la reunión",
+     "fuente": "apuntes.txt",
+     "estructura": "inferida",
+     "categorias": {
+      "1": "Idea clave",
+      "2": "Definición",
+      "3": "Duda",
+      "4": "Ejemplo",
+      "5": "Acción",
+      "6": "Cita"
+     },
+     "app": "DOCTextPlus",
+     "actualizado": "2027-01-01T20:10:00Z"
+    },
+    "titulo": "Apuntes de la reunión",
+    "libre": "",
+    "secciones": [
+     {
+      "nivel": 1,
+      "titulo": "2. Acuerdos",
+      "ancla": "L40",
+      "manual": false,
+      "id": "",
+      "libre": ""
+     }
+    ],
+    "notas": [
+     {
+      "id": "8f94d6db",
+      "padre": "",
+      "seccion": 0,
+      "ancla": "L42",
+      "etiqueta": "l. 42",
+      "cat": 5,
+      "titulo": "",
+      "cita": "Pendiente de confirmar fechas",
+      "nota": "Preguntar a coordinación.",
+      "repaso": "",
+      "o": "doctextplus",
+      "m": ""
+     }
+    ]
+   },
+   "escrito": "---\ndocnotas: 1\ntipo: texto\ntitulo: \"Apuntes de la reunión\"\nfuente: \"apuntes.txt\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCTextPlus\"\nactualizado: 2027-01-01T20:10:00Z\n---\n\n# Apuntes de la reunión\n\n## [2. Acuerdos](<apuntes.txt#L40>)\n\n- [l. 42](<apuntes.txt#L42>) 🟠 “Pendiente de confirmar fechas” <!-- id:8f94d6db o:doctextplus -->\n    Preguntar a coordinación.\n"
+  },
+  {
+   "texto": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n    Nota de DOCTextPlus.\n    - [p. 1](<Doc.pdf#page=1>) ⚪ **hija** <!-- id:cc o:doctextplus m:20270101T120000Z -->\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T100000Z -->\n",
+   "esperado": {
+    "cab": {
+     "docnotas": "1",
+     "tipo": "pdf",
+     "titulo": "Doc",
+     "fuente": "Doc.pdf",
+     "estructura": "inferida",
+     "categorias": {
+      "1": "Idea clave",
+      "2": "Definición",
+      "3": "Duda",
+      "4": "Ejemplo",
+      "5": "Acción",
+      "6": "Cita"
+     },
+     "app": "DOCPDF",
+     "actualizado": "2027-01-02T00:00:00Z"
+    },
+    "titulo": "Doc",
+    "libre": "",
+    "secciones": [],
+    "notas": [
+     {
+      "id": "a1",
+      "padre": "",
+      "seccion": -1,
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "Nota de DOCTextPlus.",
+      "repaso": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z"
+     },
+     {
+      "id": "cc",
+      "padre": "a1",
+      "seccion": -1,
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 0,
+      "titulo": "hija",
+      "cita": "",
+      "nota": "",
+      "repaso": "",
+      "o": "doctextplus",
+      "m": "20270101T120000Z"
+     },
+     {
+      "id": "b2",
+      "padre": "",
+      "seccion": -1,
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "cat": 1,
+      "titulo": "",
+      "cita": "otra",
+      "nota": "",
+      "repaso": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z"
+     }
+    ]
+   },
+   "escrito": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n    Nota de DOCTextPlus.\n    - [p. 1](<Doc.pdf#page=1>) ⚪ **hija** <!-- id:cc o:doctextplus m:20270101T120000Z -->\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T100000Z -->\n"
+  },
+  {
+   "texto": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\nmia: 7\n---\n\n# Doc\n\nMi introducción.\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T100000Z -->\n",
+   "esperado": {
+    "cab": {
+     "docnotas": "1",
+     "tipo": "pdf",
+     "titulo": "Doc",
+     "fuente": "Doc.pdf",
+     "estructura": "inferida",
+     "categorias": {
+      "1": "Idea clave",
+      "2": "Definición",
+      "3": "Duda",
+      "4": "Ejemplo",
+      "5": "Acción",
+      "6": "Cita"
+     },
+     "app": "DOCPDF",
+     "actualizado": "2027-01-02T00:00:00Z"
+    },
+    "titulo": "Doc",
+    "libre": "Mi introducción.",
+    "secciones": [],
+    "notas": [
+     {
+      "id": "a1",
+      "padre": "",
+      "seccion": -1,
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "",
+      "repaso": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z"
+     },
+     {
+      "id": "b2",
+      "padre": "",
+      "seccion": -1,
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "cat": 1,
+      "titulo": "",
+      "cita": "otra",
+      "nota": "",
+      "repaso": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z"
+     }
+    ]
+   },
+   "escrito": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\nmia: 7\n---\n\n# Doc\n\nMi introducción.\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T100000Z -->\n"
+  },
+  {
+   "texto": "---\ndocnotas: 1\ntipo: texto\ntitulo: \"Apuntes de la reunión\"\nfuente: \"apuntes.txt\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCTextPlus\"\nactualizado: 2027-01-01T20:10:00Z\n---\n\n# Apuntes de la reunión\n\n## [2. Acuerdos](<apuntes.txt#L40>)\n\n- [l. 42](<apuntes.txt#L42>) 🟠 “Pendiente de confirmar fechas” <!-- id:8f94d6db o:doctextplus -->\n    Preguntar a coordinación.\n\n- [l. 50](<apuntes.txt#L50>) “algo”\n    una nota\n    - una viñeta normal\n    - [ver](<otro.pdf#page=3>) enlace dentro de la nota\n    - [l. 51](<apuntes.txt#L51>) 🔵 “derivada”\n",
+   "esperado": {
+    "cab": {
+     "docnotas": "1",
+     "tipo": "texto",
+     "titulo": "Apuntes de la reunión",
+     "fuente": "apuntes.txt",
+     "estructura": "inferida",
+     "categorias": {
+      "1": "Idea clave",
+      "2": "Definición",
+      "3": "Duda",
+      "4": "Ejemplo",
+      "5": "Acción",
+      "6": "Cita"
+     },
+     "app": "DOCTextPlus",
+     "actualizado": "2027-01-01T20:10:00Z"
+    },
+    "titulo": "Apuntes de la reunión",
+    "libre": "",
+    "secciones": [
+     {
+      "nivel": 1,
+      "titulo": "2. Acuerdos",
+      "ancla": "L40",
+      "manual": false,
+      "id": "",
+      "libre": ""
+     }
+    ],
+    "notas": [
+     {
+      "id": "8f94d6db",
+      "padre": "",
+      "seccion": 0,
+      "ancla": "L42",
+      "etiqueta": "l. 42",
+      "cat": 5,
+      "titulo": "",
+      "cita": "Pendiente de confirmar fechas",
+      "nota": "Preguntar a coordinación.",
+      "repaso": "",
+      "o": "doctextplus",
+      "m": ""
+     },
+     {
+      "id": "6d0194ef",
+      "padre": "",
+      "seccion": 0,
+      "ancla": "L50",
+      "etiqueta": "l. 50",
+      "cat": 0,
+      "titulo": "",
+      "cita": "algo",
+      "nota": "una nota\n- una viñeta normal\n- [ver](<otro.pdf#page=3>) enlace dentro de la nota",
+      "repaso": "",
+      "o": "",
+      "m": ""
+     },
+     {
+      "id": "3573433c",
+      "padre": "6d0194ef",
+      "seccion": 0,
+      "ancla": "L51",
+      "etiqueta": "l. 51",
+      "cat": 4,
+      "titulo": "",
+      "cita": "derivada",
+      "nota": "",
+      "repaso": "",
+      "o": "",
+      "m": ""
+     }
+    ]
+   },
+   "escrito": "---\ndocnotas: 1\ntipo: texto\ntitulo: \"Apuntes de la reunión\"\nfuente: \"apuntes.txt\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCTextPlus\"\nactualizado: 2027-01-01T20:10:00Z\n---\n\n# Apuntes de la reunión\n\n## [2. Acuerdos](<apuntes.txt#L40>)\n\n- [l. 42](<apuntes.txt#L42>) 🟠 “Pendiente de confirmar fechas” <!-- id:8f94d6db o:doctextplus -->\n    Preguntar a coordinación.\n- [l. 50](<apuntes.txt#L50>) ⚪ “algo” <!-- id:6d0194ef -->\n    una nota\n    - una viñeta normal\n    - [ver](<otro.pdf#page=3>) enlace dentro de la nota\n    - [l. 51](<apuntes.txt#L51>) 🔵 “derivada” <!-- id:3573433c -->\n"
+  }
+ ],
+ "errores": [
+  {
+   "texto": "# Mis notas\n",
+   "codigo": "FORMATO"
+  },
+  {
+   "texto": "---\ntitulo: \"x\"\n---\n",
+   "codigo": "FORMATO"
+  },
+  {
+   "texto": "---\ndocnotas: 2\ntipo: pdf\ntitulo: \"Metodología (apuntes)\"\nfuente: \"Metodologia (apuntes).pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-01T20:40:00Z\n---\n\n# Metodología (apuntes)\n\n## [3. Metodología](<Metodologia (apuntes).pdf#page=12>)\n\n- [p. 12](<Metodologia (apuntes).pdf#page=12>) ⚪ **Resumen del capítulo** <!-- id:a0594c9d o:docpdf -->\n    Explica cómo se elige a quién se pregunta y por qué.\n\n### [3.2 Muestra](<Metodologia (apuntes).pdf#page=15>) <!-- id:d97e8751 h:2 o:docpdf -->\n\n- [p. 16](<Metodologia (apuntes).pdf#page=16>) 🟢 “La muestra es la parte de la población que se analiza.” <!-- id:359d0c50 repaso:repetir o:docpdf -->\n    - [p. 16](<Metodologia (apuntes).pdf#page=16>) ⚪ **Aclaración** <!-- id:9ab45cac o:docpdf -->\n        No confundir con la población, que es el total. #estadística\n- [p. 17](<Metodologia (apuntes).pdf#page=17>) 🟡 “El tamaño depende del error que se acepta.” <!-- id:438aa433 o:docpdf -->\n    Relacionado con [el tema anterior](<Tema 2.pdf#page=8>).\n    - [p. 18](<Metodologia (apuntes).pdf#page=18>) 🔵 “Con un error del 5 % bastan 385 respuestas.” <!-- id:78998345 o:docpdf -->\n    - [p. 19](<Metodologia (apuntes).pdf#page=19>) 🔴 **¿Y si la población es pequeña?** <!-- id:ae05c6b3 o:docpdf -->\n- [p. 20](<Metodologia (apuntes).pdf#page=20&rect=72,140,520,388>) 🔵 **Tabla de tamaños** <!-- id:491a8a8a o:docpdf -->\n",
+   "codigo": "VERSION"
+  }
+ ],
+ "ids": [
+  {
+   "clase": "cita",
+   "ancla": "page=16",
+   "texto": "La muestra es la parte de la población que se analiza.",
+   "id": "359d0c50"
+  },
+  {
+   "clase": "nota",
+   "ancla": "t=252",
+   "texto": "Descripción de la posada",
+   "id": "f2493d14"
+  },
+  {
+   "clase": "nota",
+   "ancla": "page=3",
+   "texto": "",
+   "id": "386113c7"
+  },
+  {
+   "clase": "region",
+   "ancla": "page=5&rect=72,140,520,388",
+   "texto": "Tabla",
+   "id": "6d5064fe"
+  },
+  {
+   "clase": "h",
+   "ancla": "L40",
+   "texto": "2. Acuerdos",
+   "id": "71ade465"
+  },
+  {
+   "clase": "cita",
+   "ancla": "page=1",
+   "texto": "ñandú",
+   "id": "12002778"
+  }
+ ],
+ "combinar": [
+  {
+   "nombre": "archivo nuevo",
+   "previo": null,
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "a1"
+     },
+     {
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "cat": 1,
+      "titulo": "",
+      "cita": "otra",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "b2"
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T100000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "idea",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "a1",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T100000Z"
+      }
+     },
+     {
+      "id": "b2",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "otra",
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "b2",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "otra",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "repetir no cambia nada salvo la fecha",
+   "previo": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T100000Z -->\n",
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "a1"
+     },
+     {
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "cat": 1,
+      "titulo": "",
+      "cita": "otra",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "b2"
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T100000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "idea",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "a1",
+      "arch": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "m": "20270101T100000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T100000Z"
+      }
+     },
+     {
+      "id": "b2",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "otra",
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "b2",
+      "arch": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "m": "20270101T100000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "otra",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "conserva lo de otra aplicación y la nota escrita a mano",
+   "previo": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n    Nota de DOCTextPlus.\n    - [p. 1](<Doc.pdf#page=1>) ⚪ **hija** <!-- id:cc o:doctextplus m:20270101T120000Z -->\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T100000Z -->\n",
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "a1"
+     },
+     {
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "cat": 1,
+      "titulo": "",
+      "cita": "otra",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "b2"
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n    Nota de DOCTextPlus.\n    - [p. 1](<Doc.pdf#page=1>) ⚪ **hija** <!-- id:cc o:doctextplus m:20270101T120000Z -->\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T100000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "Nota de DOCTextPlus.",
+      "repaso": "",
+      "padre": "",
+      "cita": "idea",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "a1",
+      "arch": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "Nota de DOCTextPlus.",
+       "repaso": "",
+       "padre": "",
+       "m": "20270101T100000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "Nota de DOCTextPlus.",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T100000Z"
+      }
+     },
+     {
+      "id": "b2",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "otra",
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "b2",
+      "arch": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "m": "20270101T100000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "otra",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "nuevas": [
+     {
+      "id": "cc",
+      "h": 0,
+      "cat": 0,
+      "titulo": "hija",
+      "nota": "",
+      "repaso": "",
+      "padre": "a1",
+      "cita": "",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T120000Z",
+      "o": "doctextplus"
+     }
+    ]
+   }
+  },
+  {
+   "nombre": "subrayar por primera vez una frase que ya tenía nota",
+   "previo": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟢 “idea” <!-- id:a1 repaso:repetir o:docpdf m:20270101T100000Z -->\n    Nota valiosa\n",
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T120000Z",
+      "y": 100,
+      "id": "a1"
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 repaso:repetir o:docpdf m:20270101T120000Z -->\n    Nota valiosa\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "Nota valiosa",
+      "repaso": "repetir",
+      "padre": "",
+      "cita": "idea",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T120000Z",
+      "o": "docpdf",
+      "antes": "a1",
+      "arch": {
+       "h": 0,
+       "cat": 2,
+       "titulo": "",
+       "nota": "Nota valiosa",
+       "repaso": "repetir",
+       "padre": "",
+       "m": "20270101T100000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "Nota valiosa",
+       "repaso": "repetir",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T120000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "cambiar el color no borra la nota escrita en otra aplicación",
+   "previo": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T120000Z -->\n    Escrita aquí.\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T100000Z -->\n",
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 3,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T140000Z",
+      "y": 100,
+      "id": "a1",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T100000Z"
+      }
+     },
+     {
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "cat": 1,
+      "titulo": "",
+      "cita": "otra",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "b2"
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🔴 “idea” <!-- id:a1 o:docpdf m:20270101T140000Z -->\n    Escrita aquí.\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T100000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 3,
+      "titulo": "",
+      "nota": "Escrita aquí.",
+      "repaso": "",
+      "padre": "",
+      "cita": "idea",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T140000Z",
+      "o": "docpdf",
+      "antes": "a1",
+      "arch": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "Escrita aquí.",
+       "repaso": "",
+       "padre": "",
+       "m": "20270101T120000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 3,
+       "titulo": "",
+       "nota": "Escrita aquí.",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T140000Z"
+      }
+     },
+     {
+      "id": "b2",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "otra",
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "b2",
+      "arch": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "m": "20270101T100000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "otra",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "vaciar cuenta si ya se había combinado",
+   "previo": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n    x\n",
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T120000Z",
+      "y": 100,
+      "id": "a1",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "x",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T120000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "idea",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T120000Z",
+      "o": "docpdf",
+      "antes": "a1",
+      "arch": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "x",
+       "repaso": "",
+       "padre": "",
+       "m": "20270101T100000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T120000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "conflicto: gana la m más reciente",
+   "previo": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟢 “idea” <!-- id:a1 o:docpdf m:20270101T120000Z -->\n",
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 3,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T140000Z",
+      "y": 100,
+      "id": "a1",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🔴 “idea” <!-- id:a1 o:docpdf m:20270101T140000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 3,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "idea",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T140000Z",
+      "o": "docpdf",
+      "antes": "a1",
+      "arch": {
+       "h": 0,
+       "cat": 2,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "m": "20270101T120000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 3,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T140000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "conflicto con la misma m: gana el archivo",
+   "previo": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟢 “idea” <!-- id:a1 o:docpdf m:20270101T120000Z -->\n",
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 3,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T120000Z",
+      "y": 100,
+      "id": "a1",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟢 “idea” <!-- id:a1 o:docpdf m:20270101T120000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 2,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "idea",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T120000Z",
+      "o": "docpdf",
+      "antes": "a1",
+      "arch": {
+       "h": 0,
+       "cat": 2,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "m": "20270101T120000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 2,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T120000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "dos notas distintas se conservan",
+   "previo": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n    del archivo\n",
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "de la app",
+      "o": "docpdf",
+      "m": "20270101T120000Z",
+      "y": 100,
+      "id": "a1"
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T120000Z -->\n    del archivo\n\n    de la app\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "del archivo\n\nde la app",
+      "repaso": "",
+      "padre": "",
+      "cita": "idea",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T120000Z",
+      "o": "docpdf",
+      "antes": "a1",
+      "arch": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "del archivo",
+       "repaso": "",
+       "padre": "",
+       "m": "20270101T100000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "del archivo\n\nde la app",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T120000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "copia antigua del archivo: vale lo de la aplicación",
+   "previo": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟢 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n    vieja\n",
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 4,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "nueva",
+      "o": "docpdf",
+      "m": "20270101T140000Z",
+      "y": 100,
+      "id": "a1",
+      "rec": {
+       "h": 0,
+       "cat": 4,
+       "titulo": "",
+       "nota": "nueva",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T140000Z"
+      }
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🔵 “idea” <!-- id:a1 o:docpdf m:20270101T140000Z -->\n    nueva\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 1,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 4,
+      "titulo": "",
+      "nota": "nueva",
+      "repaso": "",
+      "padre": "",
+      "cita": "idea",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T140000Z",
+      "o": "docpdf",
+      "antes": "a1",
+      "arch": {
+       "h": 0,
+       "cat": 4,
+       "titulo": "",
+       "nota": "nueva",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T140000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 4,
+       "titulo": "",
+       "nota": "nueva",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T140000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "cita ampliada en un sitio y categoría cambiada en otro",
+   "previo": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea más larga” <!-- id:a1 o:docpdf m:20270101T120000Z -->\n",
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 5,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T140000Z",
+      "y": 100,
+      "id": "a1",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟠 “idea más larga” <!-- id:a1 o:docpdf m:20270101T140000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 5,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "idea más larga",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T140000Z",
+      "o": "docpdf",
+      "antes": "a1",
+      "arch": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "m": "20270101T120000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 5,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T140000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "misma cita con otro corte: adopta el identificador",
+   "previo": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “auto-evaluación” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n    x\n",
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "autoevaluación",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T120000Z",
+      "y": 100,
+      "id": "zz"
+     },
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "hija",
+      "cita": "",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "hh",
+      "padre": "zz"
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “auto-evaluación” <!-- id:a1 o:docpdf m:20270101T120000Z -->\n    x\n    - [p. 1](<Doc.pdf#page=1>) 🟡 **hija** <!-- id:hh o:docpdf m:20270101T100000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "x",
+      "repaso": "",
+      "padre": "",
+      "cita": "auto-evaluación",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T120000Z",
+      "o": "docpdf",
+      "antes": "zz",
+      "arch": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "x",
+       "repaso": "",
+       "padre": "",
+       "m": "20270101T100000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "x",
+       "repaso": "",
+       "padre": "",
+       "cita": "autoevaluación",
+       "m": "20270101T120000Z"
+      }
+     },
+     {
+      "id": "hh",
+      "h": 0,
+      "cat": 1,
+      "titulo": "hija",
+      "nota": "",
+      "repaso": "",
+      "padre": "a1",
+      "cita": "",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "hh",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "hija",
+       "nota": "",
+       "repaso": "",
+       "padre": "a1",
+       "cita": "",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "borrada en otra aplicación: se quita también aquí",
+   "previo": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\nborradas: {b2: 20270101T140000Z}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n",
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "a1"
+     },
+     {
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "cat": 1,
+      "titulo": "",
+      "cita": "otra",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "b2"
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\nborradas: {b2: 20270101T140000Z}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n",
+   "cambios": {
+    "quitar": [
+     "b2"
+    ],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "idea",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "a1",
+      "arch": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "m": "20270101T100000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "editada después del borrado: vuelve",
+   "previo": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\nborradas: {b2: 20270101T120000Z}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n",
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "a1"
+     },
+     {
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "cat": 1,
+      "titulo": "",
+      "cita": "otra",
+      "nota": "sigo",
+      "o": "docpdf",
+      "m": "20270101T140000Z",
+      "y": 100,
+      "id": "b2"
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T140000Z -->\n    sigo\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "idea",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "a1",
+      "arch": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "m": "20270101T100000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T100000Z"
+      }
+     },
+     {
+      "id": "b2",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "sigo",
+      "repaso": "",
+      "padre": "",
+      "cita": "otra",
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "m": "20270101T140000Z",
+      "o": "docpdf",
+      "antes": "b2",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "sigo",
+       "repaso": "",
+       "padre": "",
+       "cita": "otra",
+       "m": "20270101T140000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "borrada y vuelta a marcar: nueva, sin la nota anterior",
+   "previo": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n    anterior\n",
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 4,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T140000Z",
+      "y": 100,
+      "id": "a1"
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z",
+    "quitadas": {
+     "a1": "20270101T120000Z"
+    }
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🔵 “idea” <!-- id:a1 o:docpdf m:20270101T140000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 4,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "idea",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T140000Z",
+      "o": "docpdf",
+      "antes": "a1",
+      "rec": {
+       "h": 0,
+       "cat": 4,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T140000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "EPUB sin el libro abierto: orden del archivo, y la nueva detrás de la suya",
+   "previo": "---\ndocnotas: 1\ntipo: epub\ntitulo: \"L\"\nfuente: \"l.epub\"\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCStudy\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# L\n\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/p[1]/text().4>) 🟡 “p1” <!-- id:p1 o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/p[2]/text().15>) 🟡 “p2” <!-- id:p2 o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/h2/text().0>) 🟡 “h2” <!-- id:h2 o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/p[3]/text().2>) 🟡 “p3” <!-- id:p3 o:docpdf m:20270101T100000Z -->\n",
+   "datos": {
+    "tipo": "epub",
+    "titulo": "L",
+    "fuente": "l.epub",
+    "app": "DOCTextPlus",
+    "abierto": false,
+    "ahora": "2027-01-02T00:00:00Z",
+    "notas": [
+     {
+      "ancla": "xp=/body/DocFragment[3]/body/p[2]/text().15",
+      "etiqueta": "10 %",
+      "cat": 0,
+      "titulo": "nueva",
+      "cita": "",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "nn",
+      "tras": "p2"
+     }
+    ]
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: epub\ntitulo: \"L\"\nfuente: \"l.epub\"\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCTextPlus\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# L\n\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/p[1]/text().4>) 🟡 “p1” <!-- id:p1 o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/p[2]/text().15>) 🟡 “p2” <!-- id:p2 o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/p[2]/text().15>) ⚪ **nueva** <!-- id:nn o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/h2/text().0>) 🟡 “h2” <!-- id:h2 o:docpdf m:20270101T100000Z -->\n- [10 %](<l.epub#xp=/body/DocFragment[3]/body/p[3]/text().2>) 🟡 “p3” <!-- id:p3 o:docpdf m:20270101T100000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "nn",
+      "h": 0,
+      "cat": 0,
+      "titulo": "nueva",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "",
+      "ancla": "xp=/body/DocFragment[3]/body/p[2]/text().15",
+      "etiqueta": "10 %",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "nn",
+      "rec": {
+       "h": 0,
+       "cat": 0,
+       "titulo": "nueva",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "nuevas": [
+     {
+      "id": "p1",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "p1",
+      "ancla": "xp=/body/DocFragment[3]/body/p[1]/text().4",
+      "etiqueta": "10 %",
+      "m": "20270101T100000Z",
+      "o": "docpdf"
+     },
+     {
+      "id": "p2",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "p2",
+      "ancla": "xp=/body/DocFragment[3]/body/p[2]/text().15",
+      "etiqueta": "10 %",
+      "m": "20270101T100000Z",
+      "o": "docpdf"
+     },
+     {
+      "id": "h2",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "h2",
+      "ancla": "xp=/body/DocFragment[3]/body/h2/text().0",
+      "etiqueta": "10 %",
+      "m": "20270101T100000Z",
+      "o": "docpdf"
+     },
+     {
+      "id": "p3",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "p3",
+      "ancla": "xp=/body/DocFragment[3]/body/p[3]/text().2",
+      "etiqueta": "10 %",
+      "m": "20270101T100000Z",
+      "o": "docpdf"
+     }
+    ]
+   }
+  },
+  {
+   "nombre": "una copia antigua del documento no borra nada",
+   "previo": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n    Nota de DOCTextPlus.\n    - [p. 1](<Doc.pdf#page=1>) ⚪ **hija** <!-- id:cc o:doctextplus m:20270101T120000Z -->\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T100000Z -->\n",
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n    Nota de DOCTextPlus.\n    - [p. 1](<Doc.pdf#page=1>) ⚪ **hija** <!-- id:cc o:doctextplus m:20270101T120000Z -->\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T100000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [],
+    "nuevas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "Nota de DOCTextPlus.",
+      "repaso": "",
+      "padre": "",
+      "cita": "idea",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T100000Z",
+      "o": "docpdf"
+     },
+     {
+      "id": "cc",
+      "h": 0,
+      "cat": 0,
+      "titulo": "hija",
+      "nota": "",
+      "repaso": "",
+      "padre": "a1",
+      "cita": "",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T120000Z",
+      "o": "doctextplus"
+     },
+     {
+      "id": "b2",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "otra",
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "m": "20270101T100000Z",
+      "o": "docpdf"
+     }
+    ]
+   }
+  },
+  {
+   "nombre": "borrada: se quita y su hija sube",
+   "previo": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n    Nota de DOCTextPlus.\n    - [p. 1](<Doc.pdf#page=1>) ⚪ **hija** <!-- id:cc o:doctextplus m:20270101T120000Z -->\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T100000Z -->\n",
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "cat": 1,
+      "titulo": "",
+      "cita": "otra",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "b2"
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z",
+    "quitadas": {
+     "a1": "20270101T100000Z"
+    }
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\nborradas: {a1: 20270101T100000Z}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) ⚪ **hija** <!-- id:cc o:doctextplus m:20270101T120000Z -->\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T100000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "b2",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "otra",
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "b2",
+      "arch": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "m": "20270101T100000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "otra",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "nuevas": [
+     {
+      "id": "cc",
+      "h": 0,
+      "cat": 0,
+      "titulo": "hija",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T120000Z",
+      "o": "doctextplus"
+     }
+    ]
+   }
+  },
+  {
+   "nombre": "cuelga de otra",
+   "previo": null,
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "a1"
+     },
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 0,
+      "titulo": "Aclaración",
+      "cita": "",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "h1",
+      "padre": "a1"
+     },
+     {
+      "ancla": "page=3",
+      "etiqueta": "p. 3",
+      "cat": 1,
+      "titulo": "",
+      "cita": "nieta",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "h2",
+      "padre": "h1"
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n    - [p. 1](<Doc.pdf#page=1>) ⚪ **Aclaración** <!-- id:h1 o:docpdf m:20270101T100000Z -->\n        - [p. 3](<Doc.pdf#page=3>) 🟡 “nieta” <!-- id:h2 o:docpdf m:20270101T100000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "idea",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "a1",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T100000Z"
+      }
+     },
+     {
+      "id": "h1",
+      "h": 0,
+      "cat": 0,
+      "titulo": "Aclaración",
+      "nota": "",
+      "repaso": "",
+      "padre": "a1",
+      "cita": "",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "h1",
+      "rec": {
+       "h": 0,
+       "cat": 0,
+       "titulo": "Aclaración",
+       "nota": "",
+       "repaso": "",
+       "padre": "a1",
+       "cita": "",
+       "m": "20270101T100000Z"
+      }
+     },
+     {
+      "id": "h2",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "h1",
+      "cita": "nieta",
+      "ancla": "page=3",
+      "etiqueta": "p. 3",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "h2",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "h1",
+       "cita": "nieta",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "cuatro niveles se quedan en tres",
+   "previo": null,
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "a1"
+     },
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "b",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "h1",
+      "padre": "a1"
+     },
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "c",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "h2",
+      "padre": "h1"
+     },
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "d",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "h3",
+      "padre": "h2"
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n    - [p. 1](<Doc.pdf#page=1>) 🟡 “b” <!-- id:h1 o:docpdf m:20270101T100000Z -->\n        - [p. 1](<Doc.pdf#page=1>) 🟡 “c” <!-- id:h2 o:docpdf m:20270101T100000Z -->\n        - [p. 1](<Doc.pdf#page=1>) 🟡 “d” <!-- id:h3 o:docpdf m:20270101T100000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "idea",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "a1",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T100000Z"
+      }
+     },
+     {
+      "id": "h1",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "a1",
+      "cita": "b",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "h1",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "a1",
+       "cita": "b",
+       "m": "20270101T100000Z"
+      }
+     },
+     {
+      "id": "h2",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "h1",
+      "cita": "c",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "h2",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "h1",
+       "cita": "c",
+       "m": "20270101T100000Z"
+      }
+     },
+     {
+      "id": "h3",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "h1",
+      "cita": "d",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "h3",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "h1",
+       "cita": "d",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "solo secciones con notas y las que las contienen",
+   "previo": null,
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [
+     {
+      "nivel": 1,
+      "titulo": "Uno",
+      "ancla": "page=1",
+      "y": 0
+     },
+     {
+      "nivel": 2,
+      "titulo": "1.1",
+      "ancla": "page=2",
+      "y": 0
+     },
+     {
+      "nivel": 1,
+      "titulo": "Dos",
+      "ancla": "page=4",
+      "y": 0
+     },
+     {
+      "nivel": 2,
+      "titulo": "2.1",
+      "ancla": "page=4",
+      "y": 300
+     },
+     {
+      "nivel": 2,
+      "titulo": "2.2",
+      "ancla": "page=6",
+      "y": 0
+     }
+    ],
+    "notas": [
+     {
+      "ancla": "page=5",
+      "etiqueta": "p. 5",
+      "cat": 1,
+      "titulo": "",
+      "cita": "c",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "x"
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n## [Dos](<Doc.pdf#page=4>)\n\n### [2.1](<Doc.pdf#page=4>)\n\n- [p. 5](<Doc.pdf#page=5>) 🟡 “c” <!-- id:x o:docpdf m:20270101T100000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "x",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "c",
+      "ancla": "page=5",
+      "etiqueta": "p. 5",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "x",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "c",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "en la misma página cuenta la altura",
+   "previo": null,
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [
+     {
+      "nivel": 1,
+      "titulo": "A",
+      "ancla": "page=1",
+      "y": 200
+     }
+    ],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "antes",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 50,
+      "id": "x"
+     },
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "después",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 400,
+      "id": "y"
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “antes” <!-- id:x o:docpdf m:20270101T100000Z -->\n\n## [A](<Doc.pdf#page=1>)\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “después” <!-- id:y o:docpdf m:20270101T100000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "x",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "antes",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "x",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "antes",
+       "m": "20270101T100000Z"
+      }
+     },
+     {
+      "id": "y",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "después",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "y",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "después",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "encabezado manual por encima del inferido, sin notas",
+   "previo": null,
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [
+     {
+      "nivel": 1,
+      "titulo": "3.2 Muestra",
+      "ancla": "page=1",
+      "y": 200
+     },
+     {
+      "nivel": 2,
+      "titulo": "3.2 Muestra",
+      "ancla": "page=1",
+      "y": 198,
+      "manual": true,
+      "id": "h1",
+      "o": "docpdf",
+      "m": "20270101T100000Z"
+     }
+    ],
+    "notas": [],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n### [3.2 Muestra](<Doc.pdf#page=1>) <!-- id:h1 h:2 o:docpdf m:20270101T100000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "h1",
+      "h": 2,
+      "cat": 0,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "3.2 Muestra",
+      "ancla": "page=1",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "h1",
+      "rec": {
+       "h": 2,
+       "cat": 0,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "3.2 Muestra",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "texto suelto y claves desconocidas",
+   "previo": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\nmia: 7\n---\n\n# Doc\n\nMi introducción.\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T100000Z -->\n",
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "Doc.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "",
+      "cita": "idea",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "a1"
+     },
+     {
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "cat": 1,
+      "titulo": "",
+      "cita": "otra",
+      "nota": "",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "b2"
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"Doc.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\nmia: 7\n---\n\n# Doc\n\nMi introducción.\n\n- [p. 1](<Doc.pdf#page=1>) 🟡 “idea” <!-- id:a1 o:docpdf m:20270101T100000Z -->\n- [p. 2](<Doc.pdf#page=2>) 🟡 “otra” <!-- id:b2 o:docpdf m:20270101T100000Z -->\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "a1",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "idea",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "a1",
+      "arch": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "m": "20270101T100000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "idea",
+       "m": "20270101T100000Z"
+      }
+     },
+     {
+      "id": "b2",
+      "h": 0,
+      "cat": 1,
+      "titulo": "",
+      "nota": "",
+      "repaso": "",
+      "padre": "",
+      "cita": "otra",
+      "ancla": "page=2",
+      "etiqueta": "p. 2",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "b2",
+      "arch": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "m": "20270101T100000Z"
+      },
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "",
+       "nota": "",
+       "repaso": "",
+       "padre": "",
+       "cita": "otra",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  },
+  {
+   "nombre": "caracteres especiales",
+   "previo": null,
+   "datos": {
+    "tipo": "pdf",
+    "titulo": "Doc",
+    "fuente": "100% (a) #1.pdf",
+    "app": "DOCPDF",
+    "estructura": "inferida",
+    "secciones": [],
+    "notas": [
+     {
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "cat": 1,
+      "titulo": "T**x",
+      "cita": "Con * _ [x] <b> \\ `c` “dentro” – guion",
+      "nota": "uno\n\n- lista\n- [enlace](<Otro.pdf#page=3>)\n\n    código",
+      "o": "docpdf",
+      "m": "20270101T100000Z",
+      "y": 100,
+      "id": "aa"
+     }
+    ],
+    "ahora": "2027-01-02T00:00:00Z"
+   },
+   "esperado": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Doc\"\nfuente: \"100% (a) #1.pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# Doc\n\n- [p. 1](<100%25 (a) %231.pdf#page=1>) 🟡 **T\\*\\*x** “Con \\* \\_ \\[x\\] \\<b\\> \\\\ \\`c\\` “dentro” – guion” <!-- id:aa o:docpdf m:20270101T100000Z -->\n    uno\n\n    - lista\n    - [enlace](<Otro.pdf#page=3>)\n\n        código\n",
+   "cambios": {
+    "quitar": [],
+    "antiguas": 0,
+    "notas": [
+     {
+      "id": "aa",
+      "h": 0,
+      "cat": 1,
+      "titulo": "T**x",
+      "nota": "uno\n\n- lista\n- [enlace](<Otro.pdf#page=3>)\n\n    código",
+      "repaso": "",
+      "padre": "",
+      "cita": "Con * _ [x] <b> \\ `c` “dentro” – guion",
+      "ancla": "page=1",
+      "etiqueta": "p. 1",
+      "m": "20270101T100000Z",
+      "o": "docpdf",
+      "antes": "aa",
+      "rec": {
+       "h": 0,
+       "cat": 1,
+       "titulo": "T**x",
+       "nota": "uno\n\n- lista\n- [enlace](<Otro.pdf#page=3>)\n\n    código",
+       "repaso": "",
+       "padre": "",
+       "cita": "Con * _ [x] <b> \\ `c` “dentro” – guion",
+       "m": "20270101T100000Z"
+      }
+     }
+    ],
+    "nuevas": []
+   }
+  }
+ ],
+ "importar": [
+  {
+   "archivo": "doclisten-hoy.md",
+   "texto": "# El nombre del viento\n\n- **Programa / Capítulo:** Capítulo 3: La posada Roca de Guía\n- **Formato:** Audiolibro\n- **Duración:** 42:15\n- **Archivo de audio:** `capitulo_3.mp3`\n- **Exportado:** 2027-01-01 11:30\n\n## Notas de estudio (2)\n\n- **[04:12]** **Descripción de la posada**\n  Buen ejemplo de ritmo narrativo al presentar el silencio en tres partes. #estilo @Kvothe\n- **[18:45]** **Cita clave**\n  Volver a escuchar este pasaje para compararlo con el capítulo 7.\n\n## Transcripción (1 segmentos)\n\n- **[00:01]** _Narrador:_ Texto de la transcripción que no se importa.\n",
+   "audio": "capitulo_3.mp3",
+   "notas": [
+    {
+     "ancla": "t=252",
+     "etiqueta": "04:12",
+     "cat": 0,
+     "cita": "",
+     "titulo": "Descripción de la posada",
+     "nota": "Buen ejemplo de ritmo narrativo al presentar el silencio en tres partes. #estilo @Kvothe",
+     "o": "doclisten",
+     "id": "f2493d14"
+    },
+    {
+     "ancla": "t=1125",
+     "etiqueta": "18:45",
+     "cat": 0,
+     "cita": "",
+     "titulo": "Cita clave",
+     "nota": "Volver a escuchar este pasaje para compararlo con el capítulo 7.",
+     "o": "doclisten",
+     "id": "ecbbdd2c"
+    }
+   ],
+   "esperado": "---\ndocnotas: 1\ntipo: audio\ntitulo: \"El nombre del viento\"\nsubtitulo: \"Capítulo 3: La posada Roca de Guía\"\nfuente: \"capitulo_3.mp3\"\nduracion: 2535\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCTextPlus\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# El nombre del viento\n\n- [04:12](<capitulo_3.mp3#t=252>) ⚪ **Descripción de la posada** <!-- id:f2493d14 o:doclisten -->\n    Buen ejemplo de ritmo narrativo al presentar el silencio en tres partes. #estilo @Kvothe\n- [18:45](<capitulo_3.mp3#t=1125>) ⚪ **Cita clave** <!-- id:ecbbdd2c o:doclisten -->\n    Volver a escuchar este pasaje para compararlo con el capítulo 7.\n"
+  },
+  {
+   "archivo": "doclisten-hoy.vtt",
+   "texto": "WEBVTT\nNOTE El nombre del viento\nNOTE Capítulo 3: La posada Roca de Guía\n\n1\n00:00:01.000 --> 00:00:05.000\n<v Narrador>Texto de la transcripción que no se importa.\n\n2\n00:04:12.000 --> 00:04:24.000\n<v Nota>[NOTA] Descripción de la posada\nBuen ejemplo de ritmo narrativo al presentar el silencio en tres partes. #estilo @Kvothe\n\n3\n00:18:45.000 --> 00:18:57.000\n<v Nota>[NOTA] Cita clave\nVolver a escuchar este pasaje para compararlo con el capítulo 7.\n\n",
+   "audio": "capitulo_3.mp3",
+   "notas": [
+    {
+     "ancla": "t=252",
+     "etiqueta": "04:12",
+     "cat": 0,
+     "cita": "",
+     "titulo": "Descripción de la posada",
+     "nota": "Buen ejemplo de ritmo narrativo al presentar el silencio en tres partes. #estilo @Kvothe",
+     "o": "doclisten",
+     "id": "f2493d14"
+    },
+    {
+     "ancla": "t=1125",
+     "etiqueta": "18:45",
+     "cat": 0,
+     "cita": "",
+     "titulo": "Cita clave",
+     "nota": "Volver a escuchar este pasaje para compararlo con el capítulo 7.",
+     "o": "doclisten",
+     "id": "ecbbdd2c"
+    }
+   ],
+   "esperado": "---\ndocnotas: 1\ntipo: audio\ntitulo: \"El nombre del viento\"\nsubtitulo: \"Capítulo 3: La posada Roca de Guía\"\nfuente: \"capitulo_3.mp3\"\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCTextPlus\"\nactualizado: 2027-01-02T00:00:00Z\n---\n\n# El nombre del viento\n\n- [04:12](<capitulo_3.mp3#t=252>) ⚪ **Descripción de la posada** <!-- id:f2493d14 o:doclisten -->\n    Buen ejemplo de ritmo narrativo al presentar el silencio en tres partes. #estilo @Kvothe\n- [18:45](<capitulo_3.mp3#t=1125>) ⚪ **Cita clave** <!-- id:ecbbdd2c o:doclisten -->\n    Volver a escuchar este pasaje para compararlo con el capítulo 7.\n"
+  }
+ ],
+ "categorias": [
+  {
+   "texto": "---\ndocnotas: 1\ntipo: pdf\ntitulo: \"Metodología (apuntes)\"\nfuente: \"Metodologia (apuntes).pdf\"\nestructura: inferida\ncategorias: {1: \"Idea clave\", 2: \"Definición\", 3: \"Duda\", 4: \"Ejemplo\", 5: \"Acción\", 6: \"Cita\"}\napp: \"DOCPDF\"\nactualizado: 2027-01-01T20:40:00Z\n---\n\n# Metodología (apuntes)\n\n## [3. Metodología](<Metodologia (apuntes).pdf#page=12>)\n\n- [p. 12](<Metodologia (apuntes).pdf#page=12>) ⚪ **Resumen del capítulo** <!-- id:a0594c9d o:docpdf -->\n    Explica cómo se elige a quién se pregunta y por qué.\n\n### [3.2 Muestra](<Metodologia (apuntes).pdf#page=15>) <!-- id:d97e8751 h:2 o:docpdf -->\n\n- [p. 16](<Metodologia (apuntes).pdf#page=16>) 🟢 “La muestra es la parte de la población que se analiza.” <!-- id:359d0c50 repaso:repetir o:docpdf -->\n    - [p. 16](<Metodologia (apuntes).pdf#page=16>) ⚪ **Aclaración** <!-- id:9ab45cac o:docpdf -->\n        No confundir con la población, que es el total. #estadística\n- [p. 17](<Metodologia (apuntes).pdf#page=17>) 🟡 “El tamaño depende del error que se acepta.” <!-- id:438aa433 o:docpdf -->\n    Relacionado con [el tema anterior](<Tema 2.pdf#page=8>).\n    - [p. 18](<Metodologia (apuntes).pdf#page=18>) 🔵 “Con un error del 5 % bastan 385 respuestas.” <!-- id:78998345 o:docpdf -->\n    - [p. 19](<Metodologia (apuntes).pdf#page=19>) 🔴 **¿Y si la población es pequeña?** <!-- id:ae05c6b3 o:docpdf -->\n- [p. 20](<Metodologia (apuntes).pdf#page=20&rect=72,140,520,388>) 🔵 **Tabla de tamaños** <!-- id:491a8a8a o:docpdf -->\n",
+   "esperado": "# Metodología (apuntes)\n\n*Vista por categoría de Metodologia (apuntes).pdf.notas.md. Los cambios hechos aquí no se importan.*\n\n## 🟡 Idea clave (1)\n\n- [p. 17](<Metodologia (apuntes).pdf#page=17>) “El tamaño depende del error que se acepta.” · 3.2 Muestra\n    Relacionado con [el tema anterior](<Tema 2.pdf#page=8>).\n\n## 🟢 Definición (1)\n\n- [p. 16](<Metodologia (apuntes).pdf#page=16>) “La muestra es la parte de la población que se analiza.” · 3.2 Muestra\n\n## 🔴 Duda (1)\n\n- [p. 19](<Metodologia (apuntes).pdf#page=19>) **¿Y si la población es pequeña?** · 3.2 Muestra\n    - ↳ de: «El tamaño depende del error que se acepta.»\n\n## 🔵 Ejemplo (2)\n\n- [p. 18](<Metodologia (apuntes).pdf#page=18>) “Con un error del 5 % bastan 385 respuestas.” · 3.2 Muestra\n    - ↳ de: «El tamaño depende del error que se acepta.»\n- [p. 20](<Metodologia (apuntes).pdf#page=20&rect=72,140,520,388>) **Tabla de tamaños** · 3.2 Muestra\n\n## ⚪ Sin categoría (2)\n\n- [p. 12](<Metodologia (apuntes).pdf#page=12>) **Resumen del capítulo** · 3. Metodología\n    Explica cómo se elige a quién se pregunta y por qué.\n- [p. 16](<Metodologia (apuntes).pdf#page=16>) **Aclaración** · 3.2 Muestra\n    No confundir con la población, que es el total. #estadística\n    - ↳ de: «La muestra es la parte de la población que se analiza.»\n"
+  }
+ ]
+}

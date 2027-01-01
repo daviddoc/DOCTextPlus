@@ -267,6 +267,12 @@ if(PRUEBAS)
     target_include_directories(procesos PRIVATE src)
     target_link_libraries(procesos PRIVATE Qt6::Core)
     add_test(NAME procesos COMMAND procesos)
+    # El formato común de anotaciones, con los casos de DOCPDF.
+    qt_add_executable(notasdoc pruebas/notasdoc.cpp src/notasdoc.cpp src/notasdoc.h)
+    target_include_directories(notasdoc PRIVATE src)
+    target_link_libraries(notasdoc PRIVATE Qt6::Core)
+    target_compile_definitions(notasdoc PRIVATE CASOS="${CMAKE_CURRENT_SOURCE_DIR}/pruebas/casos-notas.json")
+    add_test(NAME notasdoc COMMAND notasdoc)
     # Se pasa a mano: paridad <casos.json>
     qt_add_executable(paridad pruebas/paridad.cpp src/datos.cpp src/datos.h src/hallar.cpp src/enlaces.cpp src/disco.cpp src/red.cpp src/red.h src/listas.cpp src/tablas.cpp src/texto.cpp src/sugerir.cpp src/indice.cpp src/nombres.cpp src/agenda.cpp src/organizar.cpp src/procesos.cpp)
     target_include_directories(paridad PRIVATE src)
