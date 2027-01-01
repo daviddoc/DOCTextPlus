@@ -137,12 +137,26 @@ ApplicationWindow {
                 avisar(visorPdf.falta())
                 abrirFuera(archivo)
             }
+        } else if (clase === "audio") {
+            cajon.close()
+            if (moduloAudio.hay()) {
+                sonar(archivo, false)
+            } else {
+                avisar(moduloAudio.falta())
+                abrirFuera(archivo)
+            }
         } else if (clase === "imagen") {
             cajon.close()
             dlg(cVisor).ver(archivo, enBoveda(archivo))
         } else {
             abrirFuera(archivo)
         }
+    }
+    readonly property var reproductor: cargaAudio.item
+    function sonar(archivo: string, desdeCero: bool) {
+        cargaAudio.active = true
+        if (cargaAudio.item)
+            cargaAudio.item.reproducir(archivo, desdeCero)
     }
     function abrirPdf(archivo: string) {
         const dentro = enBoveda(archivo)
@@ -804,6 +818,15 @@ ApplicationWindow {
                 { id: "abrir-rapido", nombre: "Abrir una nota", atajo: "Ctrl+O", cuando: hay, hacer: () => ventana.dlg(cRapida).open() },
                 { id: "abrir-archivo", nombre: "Abrir un archivo de fuera de la bóveda", atajo: "Ctrl+Shift+O", hacer: () => ventana.pedirArchivo() },
                 { id: "paleta", nombre: "Todas las órdenes y los ajustes", atajo: "Ctrl+K", otro: "Ctrl+P", hacer: () => ventana.dlg(cPaleta).open() },
+                { id: "audio-alternar", nombre: "Audio: reproducir o pausar", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.alternar() },
+                { id: "audio-atras", nombre: "Audio: saltar atrás", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.saltar(-ventana.reproductor.atras) },
+                { id: "audio-adelante", nombre: "Audio: saltar adelante", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.saltar(ventana.reproductor.adelante) },
+                { id: "audio-mas-rapido", nombre: "Audio: más rápido", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.cambiarVelocidad(1) },
+                { id: "audio-mas-lento", nombre: "Audio: más lento", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.cambiarVelocidad(-1) },
+                { id: "audio-siguiente", nombre: "Audio: siguiente de la carpeta", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.siguiente() },
+                { id: "audio-anterior", nombre: "Audio: anterior", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.anterior() },
+                { id: "audio-foco", nombre: "Audio: ir al reproductor (teclado)", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.forceActiveFocus() },
+                { id: "audio-cerrar", nombre: "Audio: cerrar el reproductor", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.cerrar() },
                 { id: "buscar-en-nota", nombre: "Buscar en la nota", atajo: "Ctrl+F", cuando: abierta, hacer: () => ventana.buscarEnNota(false) },
                 { id: "reemplazar-en-nota", nombre: "Buscar y reemplazar en la nota", atajo: "Ctrl+H", cuando: () => ventana.abierta && !ventana.nota.soloLectura, hacer: () => ventana.buscarEnNota(true) },
                 { id: "buscar-siguiente", nombre: "Buscar el siguiente", atajo: "F3", cuando: abierta, hacer: () => ventana.buscarOtro(1) },
@@ -1451,9 +1474,22 @@ ApplicationWindow {
     property string botonesBarra: prefs.valor("barra-botones", "")
     property int altoBarra: prefs.valor("barra-alto", 50)
     property bool filasBarra: prefs.valor("barra-filas", false)
+    Loader { // el reproductor, mientras haya algo puesto
+        id: cargaAudio
+        anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; bottom: pie.top }
+        height: item ? item.implicitHeight : 0
+        active: false
+        source: active ? "Reproductor.qml" : ""
+        Connections {
+            target: cargaAudio.item
+            function onSalir() { ventana.enfocar() }
+            function onCerrado() { cargaAudio.active = false; ventana.enfocar() }
+            function onAviso(texto) { ventana.avisar(texto) }
+        }
+    }
     BarraMovil {
         id: barraMovil
-        anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; bottom: pie.top }
+        anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; bottom: cargaAudio.top }
         comandos: ventana.ordenes
         alto: ventana.altoBarra
         enFilas: ventana.filasBarra

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DOCTextPlus VERSION 0.5.1 LANGUAGES C CXX)
+project(DOCTextPlus VERSION 0.5.2 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -198,12 +198,28 @@ qt_add_resources(doctextplus recursos
         qml/Exportar.qml
         qml/Visor.qml
         qml/VisorPdf.qml
+        qml/Reproductor.qml
         qml/Vista.qml
         ${EJEMPLO}
         ${RECURSOS}
 )
 
 target_link_libraries(doctextplus PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Svg)
+
+# El audio, igual que el visor de PDF: en Linux, aparte («libqt6multimedia6»).
+find_package(Qt6 QUIET COMPONENTS Multimedia)
+if(Qt6Multimedia_FOUND)
+    if(UNIX AND NOT APPLE AND NOT ANDROID)
+        qt_add_library(audio MODULE src/audio/motor.cpp src/audio/motor.h)
+        target_link_libraries(audio PRIVATE Qt6::Qml Qt6::Multimedia)
+        target_compile_definitions(doctextplus PRIVATE AUDIO_APARTE)
+        add_dependencies(doctextplus audio)
+    else()
+        target_sources(doctextplus PRIVATE src/audio/motor.cpp src/audio/motor.h)
+        target_link_libraries(doctextplus PRIVATE Qt6::Multimedia)
+        target_compile_definitions(doctextplus PRIVATE AUDIO_DENTRO)
+    endif()
+endif()
 
 # El visor de PDF. En Linux va en una librería aparte: sin «libqt6pdf6», lo demás funciona igual.
 find_package(Qt6 QUIET COMPONENTS Pdf)
@@ -290,6 +306,11 @@ if(PRUEBAS)
     target_include_directories(escribir PRIVATE src)
     target_link_libraries(escribir PRIVATE Qt6::Quick Qt6::Svg Qt6::Test)
     target_compile_definitions(escribir PRIVATE QML="${CMAKE_CURRENT_SOURCE_DIR}/qml")
+    if(TARGET audio)
+        target_sources(escribir PRIVATE src/audio/motor.cpp src/audio/motor.h)
+        target_link_libraries(escribir PRIVATE Qt6::Multimedia)
+        target_compile_definitions(escribir PRIVATE AUDIO_DENTRO)
+    endif()
     if(TARGET visorpdf) # las pruebas lo llevan dentro
         target_sources(escribir PRIVATE src/pdf/visorpdf.cpp src/pdf/visorpdf.h)
         target_link_libraries(escribir PRIVATE Qt6::Pdf)
@@ -307,7 +328,7 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "es.doc.doctextplus"
         QT_ANDROID_APP_NAME "DOCText Plus"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
-        QT_ANDROID_VERSION_CODE 32
+        QT_ANDROID_VERSION_CODE 33
         # 34, como DOCText: la barra de estado no tapa la app.
         QT_ANDROID_TARGET_SDK_VERSION 34
         QT_ANDROID_COMPILE_SDK_VERSION 36

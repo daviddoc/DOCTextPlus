@@ -75,12 +75,14 @@ struct Vistas {
     Preferencias prefs;
     Progreso progreso;
     Visor visorPdf;
+    Visor moduloAudio{Visor::Audio};
     explicit Vistas(Tema *tema)
     {
         motor.addImageProvider("icono", new Iconos);
         motor.rootContext()->setContextProperty("tema", tema);
         motor.rootContext()->setContextProperty("prefs", &prefs);
         motor.rootContext()->setContextProperty("visorPdf", &visorPdf);
+        motor.rootContext()->setContextProperty("moduloAudio", &moduloAudio);
         QQmlComponent c(&motor);
         c.setData(R"(
 import QtQuick

@@ -107,6 +107,14 @@ Los PDF se abren en una pestaña (también desde `[[apuntes.pdf]]`, y `![[apunte
 
 Recuerda por dónde ibas en cada PDF. En Linux hace falta el paquete `libqt6pdf6`; sin él, el PDF se abre con otro programa y lo demás funciona igual.
 
+## Audio
+
+Al abrir un audio (desde el árbol o un enlace) suena en una barra fija abajo, aunque cambies de nota. Lista de la misma carpeta, velocidad de 0,5× a 3×, saltos, repetir, y recuerda por dónde ibas.
+
+Con el foco en la barra: Espacio o K, ← → (5 s), J y L (saltos), `<` y `>` (velocidad), Esc. Las órdenes «Audio: …» están en Ctrl+K.
+
+En Linux hace falta `libqt6multimedia6`. En el móvil no suena en segundo plano.
+
 ## Exportar
 
 - **Exportar…** (menú de la nota, botón derecho en el árbol o Ctrl+K): **PDF**, **Word**, **EPUB** o **HTML**. Se recuerda lo último que se eligió.

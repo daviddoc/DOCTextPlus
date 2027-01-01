@@ -83,6 +83,7 @@ int main(int argc, char *argv[])
     Viaje viaje;
     Progreso progreso; // de las tarjetas
     Visor visorPdf;
+    Visor moduloAudio(Visor::Audio);
     for (const auto s : {&Tema::cambio, &Tema::cambioLetra, &Tema::cambioCursor, &Tema::cambioAncho})
         QObject::connect(&tema, s, &viaje, &Viaje::tocar);
     QObject::connect(&teclas, &Teclas::cambio, &viaje, &Viaje::tocar);
@@ -114,6 +115,7 @@ int main(int argc, char *argv[])
     motor.rootContext()->setContextProperty(QStringLiteral("prefs"), &prefs);
     motor.rootContext()->setContextProperty(QStringLiteral("viaje"), &viaje);
     motor.rootContext()->setContextProperty(QStringLiteral("visorPdf"), &visorPdf);
+    motor.rootContext()->setContextProperty(QStringLiteral("moduloAudio"), &moduloAudio);
     motor.rootContext()->setContextProperty(QStringLiteral("progreso"), &progreso);
     motor.rootContext()->setContextProperty(QStringLiteral("exportador"), &exportador);
     motor.setInitialProperties({{QStringLiteral("boveda"), QVariant::fromValue(&boveda)},
