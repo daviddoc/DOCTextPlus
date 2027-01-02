@@ -266,7 +266,7 @@ def pdf_y_audio():
             adb("shell", "input", "draganddrop", "200", "600", "700", "600", "1500")
             time.sleep(1)
             foto("seleccion")
-            pulsa("Categoría 2", 2)
+            pulsa("Definición", 2)
             foto("subrayado")
             t = adb("shell", "cat", "/sdcard/Download/prueba.pdf.notas.md")
             print(t)
@@ -310,7 +310,7 @@ def desde_otras():
     def subraya():
         adb("shell", "input", "draganddrop", "200", "600", "700", "600", "1500")
         time.sleep(1)
-        pulsa("Categoría 3", 2)
+        pulsa("Duda", 2)
     # Del dispositivo: las notas, al lado.
     adb("push", "/tmp/prueba.pdf", "/sdcard/Download/local.pdf")
     adb("shell", "rm", "-f", "/sdcard/Download/local.pdf.notas.md")
@@ -427,7 +427,7 @@ def pestanas_y_cursores():
     foto("tres-escritos")
     t = guardado()
     print(t)
-    ver("varios cursores con el teclado de la pantalla", t.lower().count("casa y perro") == 3 and len(t) == 29 + 3 * 12)
+    ver("varios cursores con el teclado de la pantalla", t.lower().count("casa y perro") == 3 and len(t) == 28 + 3 * 12)
     adb("shell", "am", "force-stop", P)
 
 
