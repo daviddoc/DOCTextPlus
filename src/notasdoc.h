@@ -32,6 +32,7 @@ struct Nota {
     std::optional<double> y;   // altura en la página (solo al combinar)
     std::optional<Recuerdo> rec;
     QString tras;              // en EPUB sin el libro abierto: detrás de cuál va
+    int linea = -1;            // al leer: en qué línea del archivo está
 };
 
 struct Seccion {
@@ -40,6 +41,7 @@ struct Seccion {
     QString titulo, ancla, id, o, m, libre;
     QStringList extra;
     std::optional<double> y;
+    int linea = -1;            // al leer: en qué línea del archivo está
 };
 
 struct Cabecera {
@@ -105,5 +107,9 @@ Resultado importar(const Documento *previo, const Documento &otro, const QString
 Datos deDocListen(const QString &texto, const QString &audio);
 
 QString porCategoria(const Documento &doc);
+
+// Para cambiar una anotación sin tocar nada más del archivo: su primera línea con esos datos, y la cabecera sola.
+QString retocar(const QString &linea, const QString &id, int cat, const QString &repaso, const QString &m);
+QString soloCabecera(const Documento &doc);
 
 } // namespace notasdoc

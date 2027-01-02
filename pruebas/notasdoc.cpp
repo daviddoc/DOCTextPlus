@@ -297,11 +297,29 @@ static void importando()
     igual(despues(ahora, {}), QStringLiteral("20270103T000000Z"));
 }
 
+// Lo que usa la vista para cambiar una anotación sin tocar lo demás.
+static void retoques()
+{
+    const QString donde = QStringLiteral("retoques");
+    const QString t = QStringLiteral("---\ndocnotas: 1\ntipo: pdf\n---\n\n# D\n\n## [Uno](<a.pdf#page=1>)\n\n- [p. 2](<a.pdf#page=2>) 🟡 **T** “c” <!-- id:aa o:docpdf x:1 -->\n    nota\n\n    - [p. 3](<b (2).pdf#page=3>) 🔴 “d”\n");
+    notasdoc::Documento d;
+    VER(notasdoc::leer(t, d) == notasdoc::Bien);
+    const QStringList l = t.split(u'\n');
+    VER(d.secciones.size() == 1 && l[d.secciones[0].linea].startsWith(QLatin1String("## [Uno]")));
+    VER(d.notas.size() == 2 && l[d.notas[0].linea].contains(QLatin1String("id:aa")) && l[d.notas[1].linea].startsWith(QLatin1String("    - [p. 3]")));
+    VER(notasdoc::retocar(l[d.notas[0].linea], "aa", 5, "repetir", "20270101T000000Z")
+        == QStringLiteral("- [p. 2](<a.pdf#page=2>) 🟠 **T** “c” <!-- id:aa repaso:repetir o:docpdf m:20270101T000000Z x:1 -->"));
+    // Sin datos todavía, el enlace a otro archivo se respeta y gana su identificador.
+    VER(notasdoc::retocar(l[d.notas[1].linea], "bb", 0, "", "20270101T000000Z")
+        == QStringLiteral("    - [p. 3](<b (2).pdf#page=3>) ⚪ “d” <!-- id:bb m:20270101T000000Z -->"));
+}
+
 int main(int argc, char *argv[])
 {
     QCoreApplication app(argc, argv);
     casos(argc > 1 ? QString::fromLocal8Bit(argv[1]) : QStringLiteral(CASOS));
     importando();
+    retoques();
     std::printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos ? 1 : 0;
 }

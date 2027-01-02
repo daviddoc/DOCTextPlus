@@ -10,7 +10,8 @@
 class Boveda;
 
 // Las anotaciones de un «.notas.md», para estudiarlas sin el original. Como la agenda, no tiene copia propia:
-// lee el texto del editor. Aquí no se cambia nada.
+// lee el texto del editor y cada cambio es
+// una edición suya, que toca solo las líneas de esa anotación (y la cabecera, al borrar).
 class VistaAnotaciones : public QObject
 {
     Q_OBJECT
@@ -53,6 +54,18 @@ public:
     Q_INVOKABLE int filaEn(int linea) const; // la que está en esa línea del texto o la anterior; -1 si ninguna
     Q_INVOKABLE void mirar();
 
+    // ---------- Cambiar (por el identificador). Devuelven el aviso si no se puede; vacío, si ha ido bien. ----------
+    Q_INVOKABLE QVariantMap anotacion(const QString &id) const; // { titulo, cita, nota, cat, categoria, etiqueta, repaso, nivel }
+    Q_INVOKABLE QVariantList todasLasCategorias() const;       // las nueve: { n, nombre }
+    Q_INVOKABLE QString ponerCategoria(const QString &id, int cat);
+    Q_INVOKABLE QString alternarRepetir(const QString &id);
+    Q_INVOKABLE QString ponerNota(const QString &id, const QString &texto);
+    Q_INVOKABLE QString borrar(const QString &id);
+    Q_INVOKABLE QString colgar(const QString &id);  // de la anterior de su nivel
+    Q_INVOKABLE QString soltar(const QString &id);  // un nivel arriba
+    Q_INVOKABLE void deshacer();
+    Q_INVOKABLE int filaDe(const QString &id) const;
+
 signals:
     void cambioEditor();
     void cambioEs();
@@ -62,6 +75,12 @@ signals:
 private:
     QString nombreDe(int cat) const;
     void rellenar();
+    int de(const QString &id) const;
+    int nivelDe(int i) const;
+    int finDe(int i) const; // la línea siguiente a lo último suyo: su texto y lo que cuelga
+    QString impedimento();
+    QString aplicar(const QStringList &lineas, int cuantas);
+    QString retocada(int i, int cat, const QString &repaso) const;
 
     QPointer<QObject> m_editor;
     QPointer<QTextDocument> m_texto;

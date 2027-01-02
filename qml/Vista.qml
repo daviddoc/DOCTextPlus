@@ -505,6 +505,7 @@ Item {
             modelo: anotaciones
             onEnfocada: { raiz.enElTexto = false; raiz.enfocada() }
             onAbrirPedido: (archivo, ancla, cita) => raiz.sitioPedido(archivo, ancla, cita)
+            onAviso: (texto, conDeshacer, grave) => raiz.aviso(texto, conDeshacer, grave)
             onEnlacePedido: enlace => raiz.enlaceLeido(/^[a-z]+:/i.test(enlace) ? enlace : "nota:" + decodeURI(enlace), false, -1)
             onTextoPedido: linea => { raiz.mostrarTexto(); Qt.callLater(() => { raiz.irALinea(linea); raiz.enfocar() }) }
         }

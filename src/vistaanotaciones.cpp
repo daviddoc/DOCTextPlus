@@ -176,17 +176,6 @@ void VistaAnotaciones::plegarTodo()
 
 void VistaAnotaciones::rellenar()
 {
-    // En qué línea del texto está cada cosa: por su id, y las secciones del índice, por su destino.
-    QHash<QString, int> porId;
-    QList<int> cabeceras;
-    static const QRegularExpression reId(QStringLiteral("<!--.*?\\bid:([^\\s>]+)")), reCab(QStringLiteral("^#{2,4} \\["));
-    for (int i = 0; i < m_lineas.size(); ++i) {
-        if (const auto m = reId.match(m_lineas[i]); m.hasMatch() && !porId.contains(m.captured(1)))
-            porId.insert(m.captured(1), i);
-        if (reCab.match(m_lineas[i]).hasMatch())
-            cabeceras += i;
-    }
-
     const bool filtra = filtrando();
     const QStringList consulta = m_consulta.split(u' ', Qt::SkipEmptyParts);
     static const QRegularExpression noPalabra(QStringLiteral("[^\\p{L}\\p{N}#@]+"));
@@ -215,7 +204,7 @@ void VistaAnotaciones::rellenar()
             if (pasa[i])
                 m_filas += QVariantMap{{QStringLiteral("clase"), QStringLiteral("nota")}, {QStringLiteral("titulo"), n.titulo}, {QStringLiteral("cita"), n.cita}, {QStringLiteral("nota"), n.nota},
                                        {QStringLiteral("cat"), n.cat}, {QStringLiteral("categoria"), nombreDe(n.cat)}, {QStringLiteral("etiqueta"), n.etiqueta}, {QStringLiteral("ancla"), n.ancla},
-                                       {QStringLiteral("repaso"), n.repaso}, {QStringLiteral("nivel"), nivel.value(n.id)}, {QStringLiteral("linea"), porId.value(n.id, -1)}};
+                                       {QStringLiteral("repaso"), n.repaso}, {QStringLiteral("nivel"), nivel.value(n.id)}, {QStringLiteral("linea"), n.linea}, {QStringLiteral("id"), n.id}};
             libre(n.libre);
         }
     };
@@ -235,10 +224,9 @@ void VistaAnotaciones::rellenar()
                     tope = m_doc.secciones[j].nivel;
                 }
         }
-    int oculto = 0, cab = 0; // «oculto»: el nivel de la sección plegada que se está saltando
+    int oculto = 0; // «oculto»: el nivel de la sección plegada que se está saltando
     for (int k = 0; k < S; ++k) {
         const notasdoc::Seccion &x = m_doc.secciones[k];
-        const int linea = cab < cabeceras.size() ? cabeceras[cab++] : -1;
         if (oculto && x.nivel > oculto)
             continue;
         oculto = 0;
@@ -246,7 +234,7 @@ void VistaAnotaciones::rellenar()
             continue;
         const bool plegada = !filtra && m_plegadas.contains(x.ancla + u'|' + x.titulo); // lo que se busca se ve siempre
         m_filas += QVariantMap{{QStringLiteral("clase"), QStringLiteral("seccion")}, {QStringLiteral("titulo"), x.titulo}, {QStringLiteral("nivel"), x.nivel - 1}, {QStringLiteral("seccion"), k},
-                               {QStringLiteral("plegada"), plegada}, {QStringLiteral("cuantas"), cuantas[k]}, {QStringLiteral("ancla"), x.ancla}, {QStringLiteral("linea"), linea}};
+                               {QStringLiteral("plegada"), plegada}, {QStringLiteral("cuantas"), cuantas[k]}, {QStringLiteral("ancla"), x.ancla}, {QStringLiteral("linea"), x.linea}};
         if (plegada) {
             oculto = x.nivel;
             continue;
@@ -268,4 +256,303 @@ int VistaAnotaciones::filaEn(int linea) const
         }
     }
     return mejor;
+}
+
+// ---------- Cambiar ----------
+
+namespace {
+
+int sangradoDe(const QString &l)
+{
+    int n = 0;
+    while (n < l.size() && l[n] == u' ')
+        ++n;
+    return n;
+}
+
+bool vacia(const QString &l) { return l.trimmed().isEmpty(); }
+
+// Sin dos renglones en blanco seguidos donde se ha quitado algo.
+void juntar(QStringList &l, int en)
+{
+    while (en > 0 && en < l.size() && vacia(l[en - 1]) && vacia(l[en]))
+        l.removeAt(en);
+}
+
+QString horaDespues(const QString &m) { return notasdoc::despues(QDateTime::currentDateTimeUtc(), {m}); }
+
+} // namespace
+
+int VistaAnotaciones::de(const QString &id) const
+{
+    for (int i = 0; i < m_doc.notas.size(); ++i)
+        if (m_doc.notas[i].id == id)
+            return i;
+    return -1;
+}
+
+int VistaAnotaciones::nivelDe(int i) const
+{
+    int n = 0;
+    while (i >= 0 && !m_doc.notas[i].padre.isEmpty() && n < 8) {
+        i = de(m_doc.notas[i].padre);
+        ++n;
+    }
+    return n;
+}
+
+int VistaAnotaciones::finDe(int i) const
+{
+    const int desde = m_doc.notas[i].linea, sangrado = sangradoDe(m_lineas[desde]);
+    int fin = desde + 1;
+    for (int k = desde + 1; k < m_lineas.size(); ++k) {
+        if (vacia(m_lineas[k]))
+            continue;
+        if (sangradoDe(m_lineas[k]) < sangrado + 4)
+            break;
+        fin = k + 1;
+    }
+    return fin;
+}
+
+QString VistaAnotaciones::impedimento()
+{
+    if (!m_documento || !m_es)
+        return tr("Las anotaciones no están abiertas.");
+    if (m_documento->soloLectura())
+        return tr("Está abierto en solo lectura.");
+    if (m_documento->conflicto())
+        return tr("El archivo tiene cambios de fuera: resuélvelos antes.");
+    if (m_documento->texto() != m_lineas.join(u'\n')) {
+        m_sucio = true;
+        mirar();
+    }
+    return m_es ? QString() : tr("El archivo ha cambiado y ya no son anotaciones.");
+}
+
+// «cuantas»: las anotaciones que tiene que haber después. Si lo escrito se leyera como otra cosa, no se cambia.
+QString VistaAnotaciones::aplicar(const QStringList &lineas, int cuantas)
+{
+    const QString nuevo = lineas.join(u'\n');
+    notasdoc::Documento d;
+    if (notasdoc::leer(nuevo, d) != notasdoc::Bien || d.notas.size() != cuantas)
+        return tr("Así se leería como otra anotación: no se ha cambiado nada.");
+    m_documento->cambiarTexto(nuevo);
+    m_sucio = true;
+    mirar();
+    return {};
+}
+
+QString VistaAnotaciones::retocada(int i, int cat, const QString &repaso) const
+{
+    const notasdoc::Nota &n = m_doc.notas[i];
+    return notasdoc::retocar(m_lineas[n.linea], n.id, cat, repaso, horaDespues(n.m));
+}
+
+QVariantMap VistaAnotaciones::anotacion(const QString &id) const
+{
+    const int i = de(id);
+    if (i < 0)
+        return {};
+    const notasdoc::Nota &n = m_doc.notas[i];
+    return {{QStringLiteral("titulo"), n.titulo}, {QStringLiteral("cita"), n.cita}, {QStringLiteral("nota"), n.nota}, {QStringLiteral("cat"), n.cat}, {QStringLiteral("categoria"), nombreDe(n.cat)},
+            {QStringLiteral("etiqueta"), n.etiqueta}, {QStringLiteral("repaso"), n.repaso}, {QStringLiteral("nivel"), nivelDe(i)}};
+}
+
+QVariantList VistaAnotaciones::todasLasCategorias() const
+{
+    QVariantList salida;
+    for (int i = 0; i < 9; ++i)
+        salida += QVariantMap{{QStringLiteral("n"), i}, {QStringLiteral("nombre"), nombreDe(i)}};
+    return salida;
+}
+
+QString VistaAnotaciones::ponerCategoria(const QString &id, int cat)
+{
+    if (const QString no = impedimento(); !no.isEmpty())
+        return no;
+    const int i = de(id);
+    if (i < 0 || cat < 0 || cat > 8 || m_doc.notas[i].cat == cat)
+        return {};
+    QStringList l = m_lineas;
+    l[m_doc.notas[i].linea] = retocada(i, cat, m_doc.notas[i].repaso);
+    return aplicar(l, total());
+}
+
+QString VistaAnotaciones::alternarRepetir(const QString &id)
+{
+    if (const QString no = impedimento(); !no.isEmpty())
+        return no;
+    const int i = de(id);
+    if (i < 0)
+        return {};
+    QStringList l = m_lineas;
+    l[m_doc.notas[i].linea] = retocada(i, m_doc.notas[i].cat, m_doc.notas[i].repaso == QLatin1String("repetir") ? QString() : QStringLiteral("repetir"));
+    return aplicar(l, total());
+}
+
+QString VistaAnotaciones::ponerNota(const QString &id, const QString &texto)
+{
+    if (const QString no = impedimento(); !no.isEmpty())
+        return no;
+    const int i = de(id);
+    if (i < 0)
+        return tr("Esa anotación ya no está.");
+    QStringList nueva = QString(texto).replace(QChar(0x2028), u'\n').replace(QChar(0x2029), u'\n').replace(QLatin1Char('\t'), QLatin1String("    ")).split(u'\n');
+    while (!nueva.isEmpty() && vacia(nueva.first()))
+        nueva.removeFirst();
+    while (!nueva.isEmpty() && vacia(nueva.last()))
+        nueva.removeLast();
+    for (QString &x : nueva)
+        while (!x.isEmpty() && x.back().isSpace())
+            x.chop(1);
+    if (nueva.join(u'\n') == m_doc.notas[i].nota)
+        return {};
+    const int cabeza = m_doc.notas[i].linea, fin = finDe(i);
+    const QString margen(sangradoDe(m_lineas[cabeza]) + 4, u' ');
+    // Lo suyo es lo que no es de las que cuelgan; lo nuevo va antes que ellas.
+    QStringList colgadas;
+    for (int k = cabeza + 1; k < fin;) {
+        int hija = -1;
+        for (int j = 0; j < m_doc.notas.size() && hija < 0; ++j)
+            if (m_doc.notas[j].linea == k && m_doc.notas[j].padre == id)
+                hija = j;
+        if (hija < 0) {
+            ++k;
+            continue;
+        }
+        const int hasta = finDe(hija);
+        colgadas += m_lineas.mid(k, hasta - k);
+        k = hasta;
+    }
+    QStringList l = m_lineas.mid(0, cabeza);
+    l += retocada(i, m_doc.notas[i].cat, m_doc.notas[i].repaso);
+    for (const QString &x : std::as_const(nueva))
+        l += x.isEmpty() ? QString() : margen + x;
+    if (!colgadas.isEmpty() && !nueva.isEmpty())
+        l += QString();
+    l += colgadas;
+    l += m_lineas.mid(fin);
+    return aplicar(l, total());
+}
+
+QString VistaAnotaciones::borrar(const QString &id)
+{
+    if (const QString no = impedimento(); !no.isEmpty())
+        return no;
+    const int i = de(id);
+    if (i < 0)
+        return {};
+    const int cabeza = m_doc.notas[i].linea, fin = finDe(i);
+    QStringList quedan; // las que colgaban suben un nivel
+    for (int k = cabeza + 1; k < fin;) {
+        int hija = -1;
+        for (int j = 0; j < m_doc.notas.size() && hija < 0; ++j)
+            if (m_doc.notas[j].linea == k && m_doc.notas[j].padre == id)
+                hija = j;
+        if (hija < 0) {
+            ++k;
+            continue;
+        }
+        const int hasta = finDe(hija);
+        for (; k < hasta; ++k)
+            quedan += m_lineas[k].mid(qMin(4, sangradoDe(m_lineas[k])));
+    }
+    QStringList l = m_lineas.mid(0, cabeza) + quedan + m_lineas.mid(fin);
+    juntar(l, cabeza + int(quedan.size()));
+    juntar(l, cabeza);
+    // Se apunta en la cabecera, para que ningún otro programa la vuelva a traer.
+    notasdoc::Documento d = m_doc;
+    d.cab.borradas.insert(id, horaDespues(m_doc.notas[i].m));
+    int cierre = 1;
+    while (cierre < l.size() && l[cierre] != QLatin1String("---"))
+        ++cierre;
+    if (cierre >= l.size())
+        return tr("No se encuentra la cabecera del archivo.");
+    // De la cabecera solo cambia ese renglón.
+    QString apunte;
+    for (const QString &x : notasdoc::soloCabecera(d).split(u'\n'))
+        if (x.startsWith(QLatin1String("borradas:")))
+            apunte = x;
+    int donde = -1, antes = cierre;
+    for (int k = 1; k < cierre; ++k) {
+        if (l[k].startsWith(QLatin1String("borradas:")))
+            donde = k;
+        else if (antes == cierre && (l[k].startsWith(QLatin1String("app:")) || l[k].startsWith(QLatin1String("actualizado:"))))
+            antes = k;
+    }
+    if (donde >= 0)
+        l[donde] = apunte;
+    else
+        l.insert(antes, apunte);
+    return aplicar(l, total() - 1);
+}
+
+QString VistaAnotaciones::colgar(const QString &id)
+{
+    if (const QString no = impedimento(); !no.isEmpty())
+        return no;
+    const int i = de(id);
+    if (i < 0)
+        return {};
+    const notasdoc::Nota &n = m_doc.notas[i];
+    int previa = -1;
+    for (int j = 0; j < i; ++j)
+        if (m_doc.notas[j].padre == n.padre && m_doc.notas[j].sec == n.sec)
+            previa = j;
+    if (previa < 0)
+        return tr("No tiene ninguna encima de la que colgar.");
+    for (int k = finDe(previa); k < n.linea; ++k)
+        if (!vacia(m_lineas[k]))
+            return tr("Hay texto suelto en medio: no se puede colgar.");
+    const int fin = finDe(i);
+    for (int j = i; j < m_doc.notas.size() && m_doc.notas[j].linea < fin; ++j)
+        if (nivelDe(j) + 1 > 2)
+            return tr("Solo hay tres niveles.");
+    QStringList l = m_lineas;
+    l[n.linea] = retocada(i, n.cat, n.repaso);
+    for (int k = n.linea; k < fin; ++k)
+        if (!vacia(l[k]))
+            l[k].prepend(QStringLiteral("    "));
+    return aplicar(l, total());
+}
+
+QString VistaAnotaciones::soltar(const QString &id)
+{
+    if (const QString no = impedimento(); !no.isEmpty())
+        return no;
+    const int i = de(id);
+    if (i < 0 || m_doc.notas[i].padre.isEmpty())
+        return {};
+    const int padre = de(m_doc.notas[i].padre), cabeza = m_doc.notas[i].linea, fin = finDe(i), finPadre = finDe(padre);
+    QStringList suya = m_lineas.mid(cabeza, fin - cabeza);
+    suya[0] = retocada(i, m_doc.notas[i].cat, m_doc.notas[i].repaso);
+    for (QString &x : suya)
+        x.remove(0, qMin(4, sangradoDe(x)));
+    // Sale detrás de todo lo de la que la tenía.
+    QStringList l = m_lineas.mid(0, cabeza) + m_lineas.mid(fin, finPadre - fin);
+    while (!l.isEmpty() && vacia(l.last()))
+        l.removeLast();
+    if (sangradoDe(suya.first()) == 0)
+        l += QString();
+    l += suya;
+    l += m_lineas.mid(finPadre);
+    return aplicar(l, total());
+}
+
+void VistaAnotaciones::deshacer()
+{
+    if (!m_documento)
+        return;
+    m_documento->deshacer(false);
+    m_sucio = true;
+    mirar();
+}
+
+int VistaAnotaciones::filaDe(const QString &id) const
+{
+    for (int i = 0; i < m_filas.size(); ++i)
+        if (m_filas[i].toMap().value(QStringLiteral("id")).toString() == id)
+            return i;
+    return -1;
 }

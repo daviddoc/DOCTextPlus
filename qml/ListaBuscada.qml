@@ -9,6 +9,7 @@ ListView {
     property var buscador: null // su Campo
     property int marcada: 0
     property var elegible: i => true
+    property var atender: e => false // las teclas propias de esta lista, antes que las de todas
     // Lo que se elegiría con Intro: en la lista, donde se esté; escribiendo, el primero.
     readonly property int senalada: activeFocus || (buscador && buscador.activeFocus && buscador.displayText !== "") ? marcada : -1
     signal elegidaFila(int fila, bool otra) // «otra»: con Ctrl
@@ -61,6 +62,10 @@ ListView {
     }
 
     Keys.onPressed: e => {
+        if (atender(e)) {
+            e.accepted = true
+            return
+        }
         const mandos = e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)
         const intro = e.key === Qt.Key_Return || e.key === Qt.Key_Enter
         if (mandos && !(intro && mandos === Qt.ControlModifier)) {

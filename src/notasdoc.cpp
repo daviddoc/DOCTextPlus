@@ -429,7 +429,9 @@ Error leer(const QString &texto, Documento &doc)
     const auto suelta = [&](const QString &l) {
         (ult == Arriba ? libreDoc : ult == EnSeccion ? libreSec[iUlt] : libreNota[iUlt]) += l;
     };
+    int numero_ = int(fm.captured(0).count(u'\n')) - 1;
     for (const QString &l : s.mid(fm.capturedEnd()).split(u'\n')) {
+        ++numero_;
         if (!hayTitulo && l.startsWith(QLatin1String("# "))) {
             doc.titulo = desescapar(recortar(l.mid(2)));
             hayTitulo = true;
@@ -446,6 +448,7 @@ Error leer(const QString &texto, Documento &doc)
             x.o = m.o;
             x.m = m.m;
             x.extra = m.extra;
+            x.linea = numero_;
             if (x.manual) {
                 if (!x.id.isEmpty())
                     usados += x.id;
@@ -476,6 +479,7 @@ Error leer(const QString &texto, Documento &doc)
             n.m = m.m;
             n.extra = m.extra;
             n.sec = sec;
+            n.linea = numero_;
             if (!m.id.isEmpty() && !usados.contains(m.id)) {
                 n.id = m.id;
                 usados += m.id;
@@ -1316,6 +1320,20 @@ Datos deDocListen(const QString &texto, const QString &audio)
 }
 
 // ---------------------------------------------------------------- vista por categoría (no se vuelve a importar)
+
+QString soloCabecera(const Documento &doc) { return cabecera(doc.cab, doc.cabExtra); }
+
+QString retocar(const QString &linea, const QString &id, int cat, const QString &repaso, const QString &m)
+{
+    static const RE reCom(QStringLiteral("%1*<!--%1*(.*?)%1*-->%1*\\z").arg(ESP));
+    const auto c = reCom.match(linea);
+    Meta x = c.hasMatch() ? meta(c.captured(1)) : Meta();
+    QString s = c.hasMatch() ? linea.left(c.capturedStart(0)) : linea;
+    static const RE reEnlace(QStringLiteral(R"x(\A( *- \[(?:\\.|[^\]\\])*\]\(<[^<>]*>\))(?: (?:)x") + simbolos().join(u'|') + QStringLiteral("))?"));
+    if (const auto e = reEnlace.match(s); e.hasMatch())
+        s = e.captured(1) + u' ' + simbolo(cat) + s.mid(e.capturedEnd());
+    return s + comentario(id, x.h.toInt(), repaso, x.o, m, x.extra);
+}
 
 QString porCategoria(const Documento &doc)
 {

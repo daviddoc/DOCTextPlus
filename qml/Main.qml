@@ -1473,7 +1473,7 @@ ApplicationWindow {
         onAAgenda: (etiqueta, texto) => ventana.enAgenda(a => a.anadirEn({ clase: "dia", dia: "", texto: texto, proyectos: [etiqueta] }))
         onFiltroQuitado: { panel.olvidar(); ventana.enfocar() }
         onBuscarPedido: texto => { ventana.verIzquierda(); if (panel.reemplazando) panel.ponerReemplazar(false); panel.irABuscar(texto) }
-        onAviso: (texto, conDeshacer, grave) => ventana.mostrarAviso(texto, conDeshacer ? () => { const v = ventana.vista; if (v && (v.enAgenda || v.enProcesos || v.enTarjetas)) (v.enAgenda ? v.agenda : v.enProcesos ? v.procesos : v.tarjetas).deshacer() } : null, grave, "")
+        onAviso: (texto, conDeshacer, grave) => ventana.mostrarAviso(texto, conDeshacer ? () => { const v = ventana.vista; if (v && (v.enAgenda || v.enProcesos || v.enTarjetas || v.enAnotaciones)) (v.enAgenda ? v.agenda : v.enProcesos ? v.procesos : v.enAnotaciones ? v.anotaciones : v.tarjetas).deshacer() } : null, grave, "")
         anchors { left: tiradorIzquierdo.right; right: tiradorDerecho.left; top: cabecera.bottom; bottom: barraMovil.top }
         visible: ventana.hayBoveda
         sesion: ventana.sesion

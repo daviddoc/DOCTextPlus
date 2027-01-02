@@ -4,6 +4,7 @@ import DOCText
 
 // Las anotaciones de un documento, para estudiarlas sin el original. Con el teclado: escribir busca, ↓ pasa a la lista,
 // Intro abre el original por ese punto (en una sección, la pliega), ← → pliegan, T va al texto.
+// Sobre una anotación: 0-8 categoría, R repetir, E escribir la nota, Supr borrar, Tab colgar, Mayús+Tab soltar, Ctrl+Z deshacer.
 FocusScope {
     id: raiz
 
@@ -14,6 +15,65 @@ FocusScope {
     signal abrirPedido(string archivo, string ancla, string cita)
     signal textoPedido(int linea)
     signal enlacePedido(string enlace)
+    signal aviso(string texto, bool conDeshacer, bool grave)
+
+    // ---------- Cambiar ----------
+
+    property string editando: "" // el identificador de la que está en la ficha
+    property var suya: ({})
+    function hecho(mensaje: string, id: string) {
+        if (mensaje !== "") {
+            aviso(mensaje, false, true)
+            return
+        }
+        Qt.callLater(() => {
+            const i = modelo.filaDe(id)
+            if (i >= 0)
+                lista.irA(i)
+        })
+    }
+    function cambiar(que: string, id: string, valor: var) {
+        const mensaje = que === "cat" ? modelo.ponerCategoria(id, valor) : que === "repetir" ? modelo.alternarRepetir(id) : que === "colgar" ? modelo.colgar(id) : modelo.soltar(id)
+        hecho(mensaje, id)
+        if (editando === id)
+            suya = modelo.anotacion(id)
+    }
+    function borrar(id: string) {
+        const mensaje = modelo.borrar(id)
+        if (mensaje !== "")
+            aviso(mensaje, false, true)
+        else
+            aviso("Anotación borrada", true, false)
+    }
+    function abrirFicha(id: string, escribir: bool) {
+        suya = modelo.anotacion(id)
+        if (suya.cat === undefined)
+            return
+        escrito.text = suya.nota
+        editando = id
+        if (escribir || !tema.tactil)
+            escrito.forceActiveFocus()
+        else
+            ficha.forceActiveFocus()
+        escrito.cursorPosition = escrito.length
+    }
+    function cerrarFicha(guardar: bool) {
+        if (editando === "")
+            return
+        const id = editando
+        if (guardar) {
+            Qt.inputMethod.commit()
+            const mensaje = modelo.ponerNota(id, escrito.text)
+            if (mensaje !== "") { // no se pierde lo escrito
+                aviso(mensaje, false, true)
+                return
+            }
+        }
+        editando = ""
+        lista.forceActiveFocus()
+        hecho("", id)
+    }
+    Component.onDestruction: if (editando !== "") modelo.ponerNota(editando, escrito.text) // al cambiar de pestaña no se pierde
 
     readonly property var oscuros: ["#8a9199", "#ffd43b", "#51cf66", "#ff6b6b", "#4dabf7", "#ffa94d", "#b197fc", "#3bc9db", "#a9b665"]
     readonly property var claros: ["#6b737c", "#c99700", "#2b8a3e", "#d6336c", "#1971c2", "#e8590c", "#7048e8", "#0c8599", "#66800b"]
@@ -22,7 +82,9 @@ FocusScope {
     readonly property real margen: Math.max(12, (width - 760) / 2)
 
     function enfocar() {
-        if (tema.tactil) // que no salga el teclado
+        if (editando !== "")
+            escrito.forceActiveFocus()
+        else if (tema.tactil) // que no salga el teclado
             lista.forceActiveFocus()
         else
             buscar.forceActiveFocus()
@@ -155,21 +217,39 @@ FocusScope {
             else
                 raiz.abrir(f)
         }
-        Keys.onPressed: e => {
-            const f = model[marcada]
-            if (!f || (e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
-                return
-            if ((e.key === Qt.Key_Left || e.key === Qt.Key_Right) && f.clase === "seccion" && !raiz.modelo.filtrando) {
+        Keys.onShortcutOverride: e => e.accepted = (!e.modifiers && e.text !== "" && "012345678ret/".includes(e.text)) || e.key === Qt.Key_Delete || (e.modifiers === Qt.ControlModifier && e.key === Qt.Key_Z)
+        atender: e => {
+            const f = model[marcada], solo = !(e.modifiers & ~Qt.ShiftModifier)
+            if (e.modifiers === Qt.ControlModifier && e.key === Qt.Key_Z) {
+                raiz.modelo.deshacer()
+                raiz.aviso("", false, false)
+            } else if (!f) {
+                return false
+            } else if (f.clase === "nota" && (e.key === Qt.Key_Backtab || (e.key === Qt.Key_Tab && (e.modifiers & Qt.ShiftModifier)))) {
+                raiz.cambiar("soltar", f.id)
+            } else if (!solo) {
+                return false
+            } else if (f.clase === "nota" && e.key === Qt.Key_Tab) {
+                raiz.cambiar("colgar", f.id)
+            } else if (f.clase === "nota" && e.text.length === 1 && e.text >= "0" && e.text <= "8") {
+                raiz.cambiar("cat", f.id, parseInt(e.text))
+            } else if (f.clase === "nota" && e.text === "r") {
+                raiz.cambiar("repetir", f.id)
+            } else if (f.clase === "nota" && (e.text === "e" || e.key === Qt.Key_F2)) {
+                raiz.abrirFicha(f.id, true)
+            } else if (f.clase === "nota" && e.key === Qt.Key_Delete) {
+                raiz.borrar(f.id)
+            } else if ((e.key === Qt.Key_Left || e.key === Qt.Key_Right) && f.clase === "seccion" && !raiz.modelo.filtrando) {
                 if (f.plegada === (e.key === Qt.Key_Right))
                     raiz.modelo.plegar(f.seccion)
-                e.accepted = true
             } else if (e.text === "t" && f.linea >= 0) {
                 raiz.textoPedido(f.linea)
-                e.accepted = true
             } else if (e.text === "/") {
                 buscar.enfocarTodo()
-                e.accepted = true
+            } else {
+                return false
             }
+            return true
         }
         footer: Item { width: 1; height: 40 }
 
@@ -247,7 +327,7 @@ FocusScope {
                         height: Math.max(nombre.implicitHeight, punto.height)
                         Text {
                             id: nombre
-                            width: parent.width - punto.width - 8
+                            width: parent.width - punto.width - mas.width - 10
                             anchors.verticalCenter: parent.verticalCenter
                             text: fila.clase === "nota" ? (fila.modelData.titulo || fila.modelData.categoria) + (fila.modelData.repaso === "repetir" ? "  ↻" : fila.modelData.repaso === "aprendida" ? "  ✓" : "") : ""
                             textFormat: Text.PlainText
@@ -256,9 +336,22 @@ FocusScope {
                             font.weight: fila.modelData.titulo ? Font.Bold : Font.Normal
                             color: fila.modelData.titulo ? tema.texto : tema.tenue
                         }
+                        Rectangle { // cambiarla
+                            id: mas
+                            anchors.right: parent.right
+                            width: tema.tactil ? 40 : 26
+                            height: punto.height
+                            radius: 4
+                            color: ratonMas.containsMouse ? tema.sobre : "transparent"
+                            Text { anchors.centerIn: parent; text: "⋯"; font.pixelSize: 16; color: tema.tenue }
+                            Accessible.role: Accessible.Button
+                            Accessible.name: "Cambiar la anotación"
+                            Accessible.onPressAction: raiz.abrirFicha(fila.modelData.id, false)
+                            MouseArea { id: ratonMas; anchors.fill: parent; hoverEnabled: true; onClicked: { lista.marcada = fila.index; raiz.abrirFicha(fila.modelData.id, false) } }
+                        }
                         Rectangle { // dónde está: abre el original
                             id: punto
-                            anchors.right: parent.right
+                            anchors.right: mas.left
                             width: donde.implicitWidth + 12
                             height: tema.tactil ? 32 : 20
                             radius: 4
@@ -318,6 +411,109 @@ FocusScope {
             text: "Nada coincide"
             color: tema.tenue
             font.pixelSize: raiz.normal
+        }
+    }
+
+    // La ficha de una anotación: arriba, para que el teclado del móvil no la tape.
+    Rectangle {
+        anchors.fill: parent
+        visible: raiz.editando !== ""
+        color: Qt.rgba(0, 0, 0, 0.45)
+        MouseArea { anchors.fill: parent; onClicked: raiz.cerrarFicha(true); onWheel: e => e.accepted = true }
+    }
+    FocusScope {
+        id: ficha
+        objectName: "fichaAnotacion"
+        visible: raiz.editando !== ""
+        x: raiz.margen
+        y: 8
+        width: raiz.width - 2 * raiz.margen
+        height: Math.min(dentro.implicitHeight + 24, raiz.height - 16)
+        onActiveFocusChanged: if (activeFocus) raiz.enfocada()
+        Keys.onEscapePressed: raiz.cerrarFicha(false)
+        Rectangle { anchors.fill: parent; radius: 10; color: tema.ventana; border.width: 1; border.color: tema.borde }
+        MouseArea { anchors.fill: parent }
+        Flickable {
+            anchors { fill: parent; margins: 12 }
+            clip: true
+            contentHeight: dentro.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            Column {
+                id: dentro
+                width: parent.width
+                spacing: 10
+                Text {
+                    width: parent.width
+                    text: (raiz.suya.etiqueta || "") + "  ·  " + (raiz.suya.titulo || raiz.suya.cita || raiz.suya.categoria || "")
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    maximumLineCount: 2
+                    wrapMode: Text.Wrap
+                    font.pixelSize: raiz.normal
+                    color: tema.tenue
+                }
+                ScrollView {
+                    width: parent.width
+                    height: Math.max(90, Math.min(escrito.implicitHeight, Math.max(90, raiz.height * 0.35)))
+                    TextArea {
+                        id: escrito
+                        objectName: "notaAnotacion"
+                        placeholderText: "Tu nota"
+                        wrapMode: TextEdit.Wrap
+                        font.pixelSize: raiz.normal
+                        color: tema.texto
+                        placeholderTextColor: tema.tenue
+                        selectionColor: tema.seleccion
+                        selectedTextColor: tema.texto
+                        selectByMouse: true
+                        background: Rectangle { color: tema.vista; radius: 6; border.width: 1; border.color: escrito.activeFocus ? tema.acento : tema.borde }
+                        Keys.onPressed: e => {
+                            if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && (e.modifiers & Qt.ControlModifier)) {
+                                e.accepted = true
+                                raiz.cerrarFicha(true)
+                            }
+                        }
+                    }
+                }
+                Flow {
+                    width: parent.width
+                    spacing: 6
+                    Repeater {
+                        model: raiz.editando !== "" ? raiz.modelo.todasLasCategorias() : []
+                        Ficha {
+                            required property var modelData
+                            texto: modelData.n + "  " + modelData.nombre
+                            punto: raiz.color(modelData.n)
+                            puesta: raiz.suya.cat === modelData.n
+                            onPulsada: raiz.cambiar("cat", raiz.editando, modelData.n)
+                        }
+                    }
+                }
+                Flow {
+                    width: parent.width
+                    spacing: 6
+                    Ficha { texto: "Para repetir"; puesta: raiz.suya.repaso === "repetir"; onPulsada: raiz.cambiar("repetir", raiz.editando) }
+                    Ficha { texto: "Colgar de la anterior"; visible: raiz.suya.nivel < 2; onPulsada: raiz.cambiar("colgar", raiz.editando) }
+                    Ficha { texto: "Soltar"; visible: raiz.suya.nivel > 0; onPulsada: raiz.cambiar("soltar", raiz.editando) }
+                    Ficha {
+                        texto: "Ver en el texto"
+                        onPulsada: {
+                            const id = raiz.editando
+                            raiz.cerrarFicha(true)
+                            const f = raiz.modelo.filas[raiz.modelo.filaDe(id)]
+                            if (raiz.editando === "" && f)
+                                raiz.textoPedido(f.linea)
+                        }
+                    }
+                    Ficha { texto: "Borrar"; punto: tema.negativo; onPulsada: { const id = raiz.editando; raiz.editando = ""; lista.forceActiveFocus(); raiz.borrar(id) } }
+                }
+                Row {
+                    anchors.right: parent.right
+                    spacing: 8
+                    Boton { text: "Cancelar"; onClicked: raiz.cerrarFicha(false) }
+                    Boton { text: "Guardar"; onClicked: raiz.cerrarFicha(true) }
+                }
+            }
         }
     }
 }
