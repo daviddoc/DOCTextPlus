@@ -52,7 +52,7 @@ jobs:
   windows:
     if: inputs.plataforma == 'todas' || inputs.plataforma == 'windows'
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       QT_VERSION: 6.12.1
     defaults:
@@ -102,7 +102,8 @@ jobs:
         run: |
           export PATH="/c/Qt/$QT_VERSION/msvc2022_64/bin:$PATH"
           cmake -S . -B pruebas-build -A x64 -DPRUEBAS=ON -DCMAKE_PREFIX_PATH="C:/Qt/$QT_VERSION/msvc2022_64"
-          cmake --build pruebas-build --config Release
+          # Sin esto, el compilador de Microsoft va archivo a archivo y las pruebas no acaban a tiempo. (Con «-», que bash no lo tome por una ruta.)
+          CL=-MP cmake --build pruebas-build --config Release --parallel 2
           ctest --test-dir pruebas-build -C Release --output-on-failure
 
   android:
