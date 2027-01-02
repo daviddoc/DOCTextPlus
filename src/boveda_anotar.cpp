@@ -8,7 +8,13 @@
 
 QStringList Boveda::nombresDeCategorias() const { return anotar::nombres(m_datos.carpeta()); }
 
-QVariantMap Boveda::anotarAudio(const QString &archivo, qint64 ms, qint64 duracion, const QString &texto, int cat)
+QString Boveda::archivoDeNotas(const QString &archivo) const
+{
+    const QString n = archivo + QStringLiteral(".notas.md");
+    return !archivo.isEmpty() && !archivo.startsWith(QLatin1String("content:")) && QFileInfo(n).isFile() ? n : QString();
+}
+
+QVariantMap Boveda::anotarAudio(const QString &archivo, qint64 ms, qint64 duracion, const QString &titulo, const QString &texto, int cat)
 {
     const auto no = [](const QString &porque) { return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("mensaje"), porque}}; };
     if (archivo.startsWith(QLatin1String("content:")))
@@ -18,7 +24,7 @@ QVariantMap Boveda::anotarAudio(const QString &archivo, qint64 ms, qint64 duraci
     if (dentro && !m_escribible)
         return no(tr("La bóveda está en solo lectura."));
     const QString ruta = dentro ? destino.mid(m_raiz.size() + 1) : destino;
-    const anotar::Audio a{QFileInfo(archivo).fileName(), ms, duracion, texto, cat, QDateTime::currentDateTimeUtc()};
+    const anotar::Audio a{QFileInfo(archivo).fileName(), ms, duracion, titulo, texto, cat, QDateTime::currentDateTimeUtc()};
     const auto bien = [&] { return QVariantMap{{QStringLiteral("ok"), true}, {QStringLiteral("destino"), destino}}; };
     QString error;
 

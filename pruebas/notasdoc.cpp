@@ -315,18 +315,29 @@ static void retoques()
         == QStringLiteral("    - [p. 3](<b (2).pdf#page=3>) ⚪ “d” <!-- id:bb m:20270101T000000Z -->"));
 }
 
+// El título de una anotación: ponerlo, cambiarlo y quitarlo.
+static void titulos()
+{
+    const QString donde = QStringLiteral("titulos");
+    const QString sin = QStringLiteral("    - [p. 3](<b.pdf#page=3>) 🔴 “**d**” <!-- id:bb -->"), con = QStringLiteral("    - [p. 3](<b.pdf#page=3>) 🔴 **Uno \\* dos** “**d**” <!-- id:bb -->");
+    VER(notasdoc::retitular(sin, "Uno *  dos") == con);
+    VER(notasdoc::retitular(con, "") == sin);
+    VER(notasdoc::retitular(con, "Uno * dos") == con);
+    VER(notasdoc::retitular(QStringLiteral("- [01:00](<a.mp3#t=60>) ⚪ <!-- id:cc -->"), "T") == QStringLiteral("- [01:00](<a.mp3#t=60>) ⚪ **T** <!-- id:cc -->"));
+}
+
 // Lo que se escribe al anotar un audio.
 static void anotarUnAudio()
 {
     const QString donde = QStringLiteral("anotar audio");
     const auto en = [](qint64 s, const char *texto, int cat) {
-        return anotar::Audio{QStringLiteral("La clase (1).mp3"), s * 1000 + 700, 3600000, QString::fromUtf8(texto), cat, QDateTime::fromString(QStringLiteral("2027-01-02T01:00:00Z"), Qt::ISODate)};
+        return anotar::Audio{QStringLiteral("La clase (1).mp3"), s * 1000 + 700, 3600000, QStringLiteral("Un título"), QString::fromUtf8(texto), cat, QDateTime::fromString(QStringLiteral("2027-01-02T01:00:00Z"), Qt::ISODate)};
     };
     QString error;
     const QString uno = anotar::audio({}, en(252, "Primera\nsegunda línea", 3), &error);
     notasdoc::Documento d;
     VER(notasdoc::leer(uno, d) == notasdoc::Bien && d.cab.tipo == QLatin1String("audio") && d.cab.duracion == QLatin1String("3600") && d.cab.fuente == QLatin1String("La clase (1).mp3"));
-    VER(d.notas.size() == 1 && d.notas[0].ancla == QLatin1String("t=252") && d.notas[0].etiqueta == QLatin1String("04:12") && d.notas[0].cat == 3 && d.notas[0].nota == QStringLiteral("Primera\nsegunda línea"));
+    VER(d.notas.size() == 1 && d.notas[0].ancla == QLatin1String("t=252") && d.notas[0].etiqueta == QLatin1String("04:12") && d.notas[0].cat == 3 && d.notas[0].titulo == QStringLiteral("Un título") && d.notas[0].nota == QStringLiteral("Primera\nsegunda línea"));
     VER(notasdoc::escribir(d) == uno);
     // Una antes, otra después y otra en el mismo segundo: en orden, sin tocar lo que había.
     const QString conSuelto = uno + QStringLiteral("\nEscrito a mano.\n");
@@ -345,6 +356,7 @@ int main(int argc, char *argv[])
     casos(argc > 1 ? QString::fromLocal8Bit(argv[1]) : QStringLiteral(CASOS));
     importando();
     retoques();
+    titulos();
     anotarUnAudio();
     std::printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos ? 1 : 0;

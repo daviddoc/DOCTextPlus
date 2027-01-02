@@ -78,6 +78,7 @@ QString audio(const QString &previo, const Audio &a, QString *error)
     notasdoc::Nota n;
     n.ancla = QStringLiteral("t=%1").arg(segundo);
     n.etiqueta = reloj(segundo);
+    n.titulo = a.titulo.simplified();
     n.nota = limpio(a.texto);
     n.cat = qBound(0, a.cat, 8);
     n.o = QStringLiteral("doctextplus");

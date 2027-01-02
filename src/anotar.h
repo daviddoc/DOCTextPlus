@@ -9,7 +9,7 @@ namespace anotar {
 struct Audio {
     QString archivo;      // solo el nombre
     qint64 ms = 0, duracion = 0;
-    QString texto;        // lo que escribe la persona
+    QString titulo, texto; // lo que escribe la persona
     int cat = 0;
     QDateTime ahora;
 };

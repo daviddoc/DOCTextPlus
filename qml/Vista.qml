@@ -54,6 +54,7 @@ Item {
     readonly property bool enAnotaciones: anotaciones.es && !agenda.es && !procesos.es && !tarjetas.es && modoPropio > 0
     readonly property var anotacionesVista: cargaAnotaciones.item
     signal sitioPedido(string archivo, string ancla, string cita)
+    signal anotacionesPedidas(string archivo)
     readonly property bool enPdf: documento.pdf
     readonly property var visor: cargaPdf.item
     onDocumentoChanged: { // otra nota en la misma pestaña
@@ -537,6 +538,7 @@ Item {
         Connections {
             target: cargaPdf.item
             function onEnfocada() { raiz.enElTexto = false; raiz.enfocada() }
+            function onAnotacionesPedidas() { raiz.anotacionesPedidas(raiz.documento.archivo) }
             function onAviso(texto, conDeshacer, grave) { raiz.aviso(texto, conDeshacer, grave) }
         }
     }

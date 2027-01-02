@@ -3,13 +3,14 @@ import QtQuick.Controls.Basic
 import DOCTextAudio
 
 // El reproductor: una barra fija abajo que sigue sonando al cambiar de nota.
-// Con el foco en ella: Espacio o K, ← → (5 s), J y L (saltos), < y > (velocidad), N (anotar), Esc (volver a la nota).
+// Con el foco en ella: Espacio o K, ← → (5 s), J y L (saltos), < y > (velocidad), N (anotar), V (ver sus anotaciones), Esc (volver a la nota).
 FocusScope {
     id: raiz
 
     signal salir()
     signal cerrado()
     signal aviso(string texto)
+    signal anotacionesPedidas(string archivo)
     signal anotarPedido(var datos) // { archivo, ms, duracion, momento, seguir }
 
     readonly property bool estrecho: width < 720
@@ -33,7 +34,10 @@ FocusScope {
             i = velocidades.length - 1
         if (velocidades[i] !== motor.velocidad && paso > 0)
             paso = 0
-        motor.velocidad = velocidades[Math.max(0, Math.min(velocidades.length - 1, i + paso))]
+        ponerVelocidad(velocidades[Math.max(0, Math.min(velocidades.length - 1, i + paso))])
+    }
+    function ponerVelocidad(v: double) {
+        motor.velocidad = v
         prefs.poner("audio-velocidad", motor.velocidad)
     }
     function otro(paso: int): bool {
@@ -62,6 +66,8 @@ FocusScope {
         anotarPedido({ archivo: suyo, ms: motor.posicion, duracion: motor.duracion, momento: motor.reloj(motor.posicion),
                        seguir: () => { if (sonaba && motor.archivo === suyo && !motor.sonando) motor.alternar() } })
     }
+
+    function verNotas() { if (motor.archivo !== "") anotacionesPedidas(motor.archivo) }
 
     MotorAudio {
         id: motor
@@ -97,6 +103,7 @@ FocusScope {
         else if (k === Qt.Key_Less || k === Qt.Key_Comma) cambiarVelocidad(-1)
         else if (k === Qt.Key_Greater || k === Qt.Key_Period) cambiarVelocidad(1)
         else if (k === Qt.Key_N) anotar()
+        else if (k === Qt.Key_V) verNotas()
         else if (k === Qt.Key_Escape) salir()
         else return
         e.accepted = true
@@ -109,6 +116,21 @@ FocusScope {
     component Salto: Boton {
         property int segundos
         implicitWidth: tema.tactil ? 48 : 42
+    }
+
+    component Anotar: Boton { objectName: "audioAnotar"; soloIcono: true; icono: "document-edit"; text: "Anotar este momento"; atajo: "N"; onClicked: raiz.anotar() }
+    component VerNotas: Boton { objectName: "audioNotas"; soloIcono: true; icono: "draw-highlight"; text: "Ver sus anotaciones"; atajo: "V"; onClicked: raiz.verNotas() }
+    Menus {
+        id: velocidadesA
+        Repeater {
+            model: raiz.velocidades
+            Opcion {
+                required property double modelData
+                text: String(modelData).replace(".", ",") + "×"
+                puesta: Math.abs(modelData - motor.velocidad) < 0.001
+                onTriggered: raiz.ponerVelocidad(modelData)
+            }
+        }
     }
 
     // En pantalla estrecha: la barra arriba y los botones debajo.
@@ -127,6 +149,8 @@ FocusScope {
             Boton { objectName: "audioPlay"; soloIcono: true; icono: motor.sonando ? "media-playback-pause" : "media-playback-start"; text: motor.sonando ? "Pausar" : "Reproducir"; atajo: "Espacio"; activo: true; onClicked: raiz.alternar() }
             Salto { text: "+" + raiz.adelante; Accessible.name: "Adelante"; onClicked: raiz.saltar(raiz.adelante) }
             Boton { soloIcono: true; icono: "media-skip-forward"; text: "Siguiente"; onClicked: raiz.siguiente() }
+            Anotar { visible: raiz.estrecho }
+            VerNotas { visible: raiz.estrecho }
         }
         Row {
             id: derechos
@@ -150,9 +174,12 @@ FocusScope {
                     implicitWidth: tema.tactil ? 50 : 48
                     Accessible.name: "Velocidad"
                     onClicked: raiz.cambiarVelocidad(motor.velocidad >= 3 ? -99 : 1)
-                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: raiz.cambiarVelocidad(-1) }
+                    onPressAndHold: velocidadesA.popup(this, 0, -velocidadesA.implicitHeight)
+                    // Con el dedo no hay botón derecho: sin decir que es el ratón, el toque contaba también aquí y deshacía el cambio.
+                    TapHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; acceptedButtons: Qt.RightButton; onTapped: raiz.cambiarVelocidad(-1) }
                 }
-                Boton { objectName: "audioAnotar"; soloIcono: true; icono: "document-edit"; text: "Anotar este momento"; atajo: "N"; onClicked: raiz.anotar() }
+                Anotar { visible: !raiz.estrecho }
+                VerNotas { visible: !raiz.estrecho }
                 Boton { soloIcono: true; icono: "view-media-playlist"; text: "Lista y ajustes"; elegido: raiz.conLista; onClicked: raiz.conLista = !raiz.conLista }
                 Boton { soloIcono: true; icono: "window-close"; text: "Cerrar el reproductor"; onClicked: raiz.cerrar() }
             }

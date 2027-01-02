@@ -8,6 +8,7 @@ FocusScope {
 
     required property string archivo
     signal enfocada()
+    signal anotacionesPedidas()
     signal aviso(string texto, bool conDeshacer, bool grave)
 
     // ---------- Tamaño ----------
@@ -109,28 +110,36 @@ FocusScope {
     // ---------- Índice ----------
 
     property bool conIndice: false
+    property int ficha: 0 // 0 índice, 1 páginas
     function indice() {
-        if (doc.indice.length === 0) {
-            aviso("Este PDF no tiene índice.", false, false)
-            return
-        }
         conIndice = !conIndice
-        if (conIndice) {
+        if (conIndice)
+            verFicha(doc.indice.length === 0 ? 1 : prefs.valor("pdf-ficha", 0))
+        else
+            paginas.forceActiveFocus()
+    }
+    function verFicha(n: int) {
+        ficha = n
+        if (n === 0) {
             let i = 0
             while (i + 1 < doc.indice.length && doc.indice[i + 1].pagina <= pagina)
                 ++i
-            lista.currentIndex = i
+            lista.currentIndex = doc.indice.length > 0 ? i : -1
             lista.positionViewAtIndex(i, ListView.Center)
             lista.forceActiveFocus()
         } else {
-            paginas.forceActiveFocus()
+            miniaturas.currentIndex = pagina
+            miniaturas.forceLayout()
+            miniaturas.positionViewAtIndex(pagina, GridView.Center)
+            miniaturas.forceActiveFocus()
         }
     }
-    function irAlIndice(i: int) {
-        ir(doc.indice[i].pagina, 0)
+    function irYCerrar(p: int) {
+        ir(p, 0)
         conIndice = false
         paginas.forceActiveFocus()
     }
+    function irAlIndice(i: int) { if (i >= 0 && i < doc.indice.length) irYCerrar(doc.indice[i].pagina) }
     function pedirPagina() { numero.forceActiveFocus(); numero.selectAll() }
     function copiar() { if (doc.copiar()) aviso("Copiado", false, false) }
 
@@ -162,7 +171,7 @@ FocusScope {
         Row {
             anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
             spacing: 2
-            Boton { visible: doc.indice.length > 0; soloIcono: true; icono: "view-list-tree"; text: "Índice"; atajo: "I"; elegido: raiz.conIndice; onClicked: raiz.indice() }
+            Boton { objectName: "pdfIndice"; soloIcono: true; icono: "view-list-tree"; text: "Índice y páginas"; atajo: "I"; elegido: raiz.conIndice; onClicked: raiz.indice() }
             Boton { text: "−"; Accessible.name: "Alejar"; onClicked: raiz.ampliar(1 / 1.2) }
             Boton { text: "+"; Accessible.name: "Acercar"; onClicked: raiz.ampliar(1.2) }
             Boton { soloIcono: true; icono: "zoom-fit-width"; text: "Ajustar al ancho"; atajo: "0"; elegido: raiz.alAncho; onClicked: raiz.ajustar() }
@@ -182,6 +191,7 @@ FocusScope {
                 onSalir: paginas.forceActiveFocus()
             }
             Text { anchors.verticalCenter: parent.verticalCenter; text: "/ " + doc.paginas; font.pixelSize: 14; color: tema.tenue; rightPadding: 4 }
+            Boton { objectName: "pdfNotas"; soloIcono: true; icono: "draw-highlight"; text: "Ver sus anotaciones"; atajo: "V"; onClicked: raiz.anotacionesPedidas() }
             Boton { soloIcono: true; icono: "edit-find"; text: "Buscar"; atajo: "Ctrl+F"; elegido: raiz.conBuscador; onClicked: raiz.conBuscador ? raiz.cerrarBuscador() : raiz.buscar() }
         }
     }
@@ -263,6 +273,7 @@ FocusScope {
                 else if (ctrl) e.accepted = false
                 else if (k === Qt.Key_0) raiz.ajustar()
                 else if (k === Qt.Key_I) raiz.indice()
+                else if (k === Qt.Key_V) raiz.anotacionesPedidas()
                 else if (k === Qt.Key_Down) raiz.desplazar(60)
                 else if (k === Qt.Key_Up) raiz.desplazar(-60)
                 else if (k === Qt.Key_PageDown || k === Qt.Key_Space && !(e.modifiers & Qt.ShiftModifier)) raiz.desplazar(height * 0.9)
@@ -361,16 +372,101 @@ FocusScope {
 
     // ---------- Índice ----------
 
+    MouseArea { // pulsar fuera lo cierra
+        visible: raiz.conIndice
+        anchors.fill: horizontal
+        onClicked: raiz.indice()
+    }
     Rectangle {
         visible: raiz.conIndice
         anchors { top: horizontal.top; bottom: parent.bottom; left: parent.left }
-        width: Math.min(parent.width, 300)
+        width: Math.min(parent.width - (tema.tactil ? 48 : 0), 320)
         color: tema.ventana
         border.color: tema.borde
+        MouseArea { anchors.fill: parent }
+        Segmentos {
+            id: fichas
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
+            opciones: [{ texto: "Índice" }, { texto: "Páginas" }]
+            actual: raiz.ficha
+            onElegida: n => { prefs.poner("pdf-ficha", n); raiz.verFicha(n) }
+        }
+        Text {
+            visible: raiz.ficha === 0 && doc.indice.length === 0
+            anchors { left: parent.left; right: parent.right; top: fichas.bottom; margins: 16 }
+            text: "Este PDF no trae índice."
+            wrapMode: Text.Wrap
+            font.pixelSize: 14
+            color: tema.tenue
+        }
+        GridView {
+            id: miniaturas
+            objectName: "miniaturasPdf"
+            visible: raiz.ficha === 1
+            anchors { left: parent.left; right: parent.right; top: fichas.bottom; bottom: parent.bottom; margins: 6 }
+            readonly property int columnas: Math.max(2, Math.floor(width / 140))
+            cellWidth: Math.floor(width / columnas)
+            cellHeight: Math.round((cellWidth - 16) * 1.4142) + 30
+            model: raiz.conIndice && visible ? doc.paginas : 0
+            cacheBuffer: 0 // solo las que se ven
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            highlightMoveDuration: 0
+            ScrollBar.vertical: ScrollBar {}
+            Keys.onReturnPressed: raiz.irYCerrar(currentIndex)
+            Keys.onEnterPressed: raiz.irYCerrar(currentIndex)
+            Keys.onEscapePressed: raiz.indice()
+            Keys.onTabPressed: raiz.verFicha(0)
+            Keys.onPressed: e => {
+                const salto = columnas * Math.max(1, Math.floor(height / cellHeight))
+                if (e.key === Qt.Key_Home) currentIndex = 0
+                else if (e.key === Qt.Key_End) currentIndex = count - 1
+                else if (e.key === Qt.Key_PageDown) currentIndex = Math.min(count - 1, currentIndex + salto)
+                else if (e.key === Qt.Key_PageUp) currentIndex = Math.max(0, currentIndex - salto)
+                else if (e.key === Qt.Key_I) raiz.indice()
+                else return
+                e.accepted = true
+            }
+            delegate: Item {
+                id: mini
+                required property int index
+                readonly property size puntos: doc.tamanos[index] || Qt.size(595, 842)
+                readonly property real cabe: Math.min((width - 16) / puntos.width, (height - 30) / puntos.height)
+                width: GridView.view.cellWidth
+                height: GridView.view.cellHeight
+                property bool listo: false // las que solo pasan de largo no se dibujan
+                Timer { interval: 120; running: true; onTriggered: mini.listo = true }
+                Rectangle { anchors.fill: parent; radius: 5; color: mini.GridView.isCurrentItem ? tema.marcado : "transparent" }
+                Rectangle {
+                    id: papel
+                    x: (parent.width - width) / 2
+                    y: 6 + (parent.height - 30 - height) / 2
+                    width: Math.round(mini.puntos.width * mini.cabe)
+                    height: Math.round(mini.puntos.height * mini.cabe)
+                    color: "white"
+                    Loader {
+                        anchors.fill: parent
+                        active: mini.listo
+                        sourceComponent: PaginaPdf { documento: doc; pagina: mini.index }
+                    }
+                }
+                Text {
+                    anchors { bottom: parent.bottom; bottomMargin: 3; horizontalCenter: parent.horizontalCenter }
+                    text: mini.index + 1
+                    font.pixelSize: 12
+                    font.bold: mini.index === raiz.pagina
+                    color: mini.index === raiz.pagina ? tema.acento : tema.tenue
+                }
+                MouseArea { anchors.fill: parent; onClicked: raiz.irYCerrar(mini.index) }
+            }
+        }
         ListView {
             id: lista
             objectName: "indicePdf"
-            anchors { fill: parent; margins: 4 }
+            visible: raiz.ficha === 0
+            anchors { left: parent.left; right: parent.right; top: fichas.bottom; bottom: parent.bottom; margins: 4 }
+            Keys.onTabPressed: raiz.verFicha(1)
+            ScrollBar.vertical: ScrollBar {}
             model: raiz.conIndice ? doc.indice : []
             clip: true
             Keys.onReturnPressed: raiz.irAlIndice(currentIndex)

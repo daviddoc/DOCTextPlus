@@ -24,11 +24,12 @@ Popup {
         seguir = datos.seguir
         cat = 0
         problema = ""
+        titulo.clear()
         texto.clear()
     }
     function guardar() {
         Qt.inputMethod.commit()
-        const r = boveda.anotarAudio(archivo, ms, duracion, texto.text, cat)
+        const r = boveda.anotarAudio(archivo, ms, duracion, titulo.text, texto.text, cat)
         if (!r.ok) { // lo escrito no se pierde
             problema = r.mensaje
             return
@@ -43,9 +44,9 @@ Popup {
     padding: 14
     modal: true
     focus: true
-    closePolicy: texto.length === 0 ? Popup.CloseOnEscape | Popup.CloseOnPressOutside : Popup.CloseOnEscape
+    closePolicy: texto.length + titulo.length === 0 ? Popup.CloseOnEscape | Popup.CloseOnPressOutside : Popup.CloseOnEscape
     background: Rectangle { color: tema.ventana; radius: 10; border.color: tema.borde }
-    onOpened: texto.forceActiveFocus()
+    onOpened: titulo.forceActiveFocus() // Intro pasa a la nota
     onClosed: if (seguir) seguir()
 
     contentItem: Column {
@@ -58,6 +59,19 @@ Popup {
             font.pixelSize: 15
             font.bold: true
             color: tema.texto
+        }
+        Campo {
+            id: titulo
+            objectName: "tituloDeAudio"
+            width: parent.width
+            placeholderText: "Título (opcional)"
+            Keys.onPressed: e => {
+                if (e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter && e.key !== Qt.Key_Down)
+                    return
+                e.accepted = true
+                if (e.modifiers & Qt.ControlModifier) caja.guardar(); else texto.forceActiveFocus()
+            }
+            onSalir: caja.close()
         }
         ScrollView {
             width: parent.width
@@ -75,6 +89,8 @@ Popup {
                 selectByMouse: true
                 background: Rectangle { color: tema.vista; radius: 6; border.width: 1; border.color: texto.activeFocus ? tema.acento : tema.borde }
                 Keys.onShortcutOverride: e => e.accepted = (e.modifiers === Qt.AltModifier && e.key >= Qt.Key_0 && e.key <= Qt.Key_8)
+                KeyNavigation.priority: KeyNavigation.BeforeItem
+                KeyNavigation.backtab: titulo
                 Keys.onPressed: e => {
                     if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && (e.modifiers & Qt.ControlModifier))
                         caja.guardar()

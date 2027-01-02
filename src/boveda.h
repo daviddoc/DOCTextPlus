@@ -165,7 +165,8 @@ public:
     // Operaciones. Las rutas de notas llevan extensión; las de carpetas, no. Devuelven el error, o vacío si ha ido bien.
     Q_INVOKABLE QString crear(const QString &escrita, const QString &texto = {});
     // Anota ese momento de un audio en su «.notas.md»: { ok, mensaje, destino }. Ver anotar.h.
-    Q_INVOKABLE QVariantMap anotarAudio(const QString &archivo, qint64 ms, qint64 duracion, const QString &texto, int cat);
+    Q_INVOKABLE QVariantMap anotarAudio(const QString &archivo, qint64 ms, qint64 duracion, const QString &titulo, const QString &texto, int cat);
+    Q_INVOKABLE QString archivoDeNotas(const QString &archivo) const; // su «.notas.md», si lo hay
     Q_INVOKABLE QStringList nombresDeCategorias() const;
     Q_INVOKABLE QString crearCarpeta(const QString &escrita);
     Q_INVOKABLE QString prepararMudanza(const QString &ruta, const QString &escrita); // rellena «afectadas»

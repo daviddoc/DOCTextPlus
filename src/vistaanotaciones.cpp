@@ -387,7 +387,7 @@ QString VistaAnotaciones::alternarRepetir(const QString &id)
     return aplicar(l, total());
 }
 
-QString VistaAnotaciones::ponerNota(const QString &id, const QString &texto)
+QString VistaAnotaciones::ponerNota(const QString &id, const QString &titulo, const QString &texto)
 {
     if (const QString no = impedimento(); !no.isEmpty())
         return no;
@@ -402,7 +402,8 @@ QString VistaAnotaciones::ponerNota(const QString &id, const QString &texto)
     for (QString &x : nueva)
         while (!x.isEmpty() && x.back().isSpace())
             x.chop(1);
-    if (nueva.join(u'\n') == m_doc.notas[i].nota)
+    const QString t = titulo.simplified();
+    if (nueva.join(u'\n') == m_doc.notas[i].nota && t == m_doc.notas[i].titulo)
         return {};
     const int cabeza = m_doc.notas[i].linea, fin = finDe(i);
     const QString margen(sangradoDe(m_lineas[cabeza]) + 4, u' ');
@@ -422,7 +423,7 @@ QString VistaAnotaciones::ponerNota(const QString &id, const QString &texto)
         k = hasta;
     }
     QStringList l = m_lineas.mid(0, cabeza);
-    l += retocada(i, m_doc.notas[i].cat, m_doc.notas[i].repaso);
+    l += notasdoc::retitular(retocada(i, m_doc.notas[i].cat, m_doc.notas[i].repaso), t);
     for (const QString &x : std::as_const(nueva))
         l += x.isEmpty() ? QString() : margen + x;
     if (!colgadas.isEmpty() && !nueva.isEmpty())

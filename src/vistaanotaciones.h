@@ -59,7 +59,7 @@ public:
     Q_INVOKABLE QVariantList todasLasCategorias() const;       // las nueve: { n, nombre }
     Q_INVOKABLE QString ponerCategoria(const QString &id, int cat);
     Q_INVOKABLE QString alternarRepetir(const QString &id);
-    Q_INVOKABLE QString ponerNota(const QString &id, const QString &texto);
+    Q_INVOKABLE QString ponerNota(const QString &id, const QString &titulo, const QString &texto);
     Q_INVOKABLE QString borrar(const QString &id);
     Q_INVOKABLE QString colgar(const QString &id);  // de la anterior de su nivel
     Q_INVOKABLE QString soltar(const QString &id);  // un nivel arriba

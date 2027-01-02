@@ -1335,6 +1335,16 @@ QString retocar(const QString &linea, const QString &id, int cat, const QString 
     return s + comentario(id, x.h.toInt(), repaso, x.o, m, x.extra);
 }
 
+QString retitular(const QString &linea, const QString &titulo)
+{
+    static const RE re(QStringLiteral(R"x(\A( *- \[(?:\\.|[^\]\\])*\]\(<[^<>]*>\)(?: (?:)x") + simbolos().join(u'|') + QStringLiteral(R"x())?)(?: \*\*(?:\\.|[^*\\])+\*\*)?)x"));
+    const auto e = re.match(linea);
+    if (!e.hasMatch())
+        return linea;
+    const QString t = escapar(titulo);
+    return e.captured(1) + (t.isEmpty() ? QString() : QLatin1String(" **") + t + QLatin1String("**")) + linea.mid(e.capturedEnd());
+}
+
 QString porCategoria(const Documento &doc)
 {
     const QString f = doc.cab.fuente;

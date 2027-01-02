@@ -110,6 +110,8 @@ QString porCategoria(const Documento &doc);
 
 // Para cambiar una anotación sin tocar nada más del archivo: su primera línea con esos datos, y la cabecera sola.
 QString retocar(const QString &linea, const QString &id, int cat, const QString &repaso, const QString &m);
+// La misma línea con otro título; vacío, sin él.
+QString retitular(const QString &linea, const QString &titulo);
 QString soloCabecera(const Documento &doc);
 
 } // namespace notasdoc

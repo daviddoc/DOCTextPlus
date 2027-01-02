@@ -158,6 +158,16 @@ ApplicationWindow {
         if (cargaAudio.item)
             cargaAudio.item.reproducir(archivo, desdeCero)
     }
+    // Las anotaciones de un audio o un PDF, ya ordenadas.
+    function verAnotacionesDe(archivo: string) {
+        const notas = boveda.archivoDeNotas(archivo)
+        if (notas === "") {
+            avisar(archivo.startsWith("content:") ? "Abierto desde otra aplicación no se pueden ver sus anotaciones." : "Todavía no tiene anotaciones.")
+            return
+        }
+        abrirArchivo(notas)
+        Qt.callLater(() => { if (vista && vista.anotaciones.es) { vista.mostrarPropia(); vista.enfocar() } })
+    }
     function abrirPdf(archivo: string) {
         const dentro = enBoveda(archivo)
         cajon.close()
@@ -777,7 +787,16 @@ ApplicationWindow {
     function compartir() { dlg(cCompartir).popup(Math.max(8, width / 2 - 110), height / 4) }
     Connections {
         target: ventana.externos
-        function onAbierta(ruta) { ventana.abrirExterna(ruta) }
+        function onAbierta(ruta) {
+            if (ventana.boveda.claseDe(ruta) !== "audio") {
+                ventana.abrirExterna(ruta)
+                return
+            }
+            if (!ventana.hayBoveda)
+                ventana.boveda.abrirSinBoveda()
+            ventana.eligiendo = false
+            ventana.abrirArchivo(ruta)
+        }
         function onFallo(texto) { ventana.fallo(texto) }
         function onPermiso(vale) { if (vale) ventana.externos.elegirCarpeta(); else ventana.fallo("Sin ese permiso no se puede tener la bóveda en una carpeta. Los archivos sueltos sí se pueden abrir.") }
         function onCarpeta(ruta) { ventana.carpetaElegida(ruta) }
@@ -827,6 +846,8 @@ ApplicationWindow {
                 { id: "audio-anterior", nombre: "Audio: anterior", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.anterior() },
                 { id: "audio-foco", nombre: "Audio: ir al reproductor (teclado)", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.forceActiveFocus() },
                 { id: "audio-anotar", nombre: "Audio: anotar este momento", atajo: "Ctrl+Alt+G", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.anotar() },
+                { id: "audio-notas", nombre: "Audio: ver sus anotaciones", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.verNotas() },
+                { id: "pdf-notas", nombre: "PDF: ver sus anotaciones", cuando: () => ventana.abierta && ventana.nota.pdf, hacer: () => ventana.verAnotacionesDe(ventana.nota.archivo) },
                 { id: "audio-cerrar", nombre: "Audio: cerrar el reproductor", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.cerrar() },
                 { id: "buscar-en-nota", nombre: "Buscar en la nota", atajo: "Ctrl+F", cuando: abierta, hacer: () => ventana.buscarEnNota(false) },
                 { id: "reemplazar-en-nota", nombre: "Buscar y reemplazar en la nota", atajo: "Ctrl+H", cuando: () => ventana.abierta && !ventana.nota.soloLectura, hacer: () => ventana.buscarEnNota(true) },
@@ -1504,6 +1525,7 @@ ApplicationWindow {
         onEnlacePulsado: posicion => ventana.seguirEnlace(posicion, true)
         onRenombrar: (ruta, nombre) => ventana.renombrarA(ruta, nombre)
         onEnlaceLeido: (enlace, nueva, linea) => ventana.seguirLeido(enlace, nueva, linea)
+        onAnotacionesPedidas: archivo => ventana.verAnotacionesDe(archivo)
         onSitioPedido: (archivo, ancla, cita) => ventana.abrirAnotado(archivo, ancla, cita)
     }
     property int cuandoBarra: prefs.valor("barra", 0) // 0: en pantallas táctiles, 1: siempre, 2: nunca
@@ -1521,6 +1543,7 @@ ApplicationWindow {
             function onSalir() { ventana.enfocar() }
             function onCerrado() { cargaAudio.active = false; ventana.enfocar() }
             function onAviso(texto) { ventana.avisar(texto) }
+            function onAnotacionesPedidas(archivo) { ventana.verAnotacionesDe(archivo) }
             function onAnotarPedido(datos) { const d = ventana.dlg(cAnotarAudio); d.preparar(datos); d.open() }
         }
     }
@@ -1528,7 +1551,7 @@ ApplicationWindow {
         id: cAnotarAudio
         AnotarAudio {
             boveda: ventana.boveda
-            onGuardado: (destino, momento) => ventana.mostrarAviso("Anotado en " + momento, () => ventana.abrirArchivo(destino), false, "Ver")
+            onGuardado: (destino, momento) => ventana.mostrarAviso("Anotado en " + momento, () => ventana.verAnotacionesDe(destino.replace(/\.notas\.md$/, "")), false, "Ver")
         }
     }
     BarraMovil {

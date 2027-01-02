@@ -49,6 +49,7 @@ FocusScope {
         suya = modelo.anotacion(id)
         if (suya.cat === undefined)
             return
+        rotulo.text = suya.titulo
         escrito.text = suya.nota
         editando = id
         if (escribir || !tema.tactil)
@@ -63,7 +64,7 @@ FocusScope {
         const id = editando
         if (guardar) {
             Qt.inputMethod.commit()
-            const mensaje = modelo.ponerNota(id, escrito.text)
+            const mensaje = modelo.ponerNota(id, rotulo.text, escrito.text)
             if (mensaje !== "") { // no se pierde lo escrito
                 aviso(mensaje, false, true)
                 return
@@ -73,7 +74,7 @@ FocusScope {
         lista.forceActiveFocus()
         hecho("", id)
     }
-    Component.onDestruction: if (editando !== "") modelo.ponerNota(editando, escrito.text) // al cambiar de pestaña no se pierde
+    Component.onDestruction: if (editando !== "") modelo.ponerNota(editando, rotulo.text, escrito.text) // al cambiar de pestaña no se pierde
 
     readonly property var oscuros: ["#8a9199", "#ffd43b", "#51cf66", "#ff6b6b", "#4dabf7", "#ffa94d", "#b197fc", "#3bc9db", "#a9b665"]
     readonly property var claros: ["#6b737c", "#c99700", "#2b8a3e", "#d6336c", "#1971c2", "#e8590c", "#7048e8", "#0c8599", "#66800b"]
@@ -444,13 +445,26 @@ FocusScope {
                 spacing: 10
                 Text {
                     width: parent.width
-                    text: (raiz.suya.etiqueta || "") + "  ·  " + (raiz.suya.titulo || raiz.suya.cita || raiz.suya.categoria || "")
+                    text: (raiz.suya.etiqueta || "") + "  ·  " + (raiz.suya.cita || raiz.suya.categoria || "")
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     maximumLineCount: 2
                     wrapMode: Text.Wrap
                     font.pixelSize: raiz.normal
                     color: tema.tenue
+                }
+                Campo {
+                    id: rotulo
+                    objectName: "tituloAnotacion"
+                    width: parent.width
+                    placeholderText: "Título (opcional)"
+                    Keys.onPressed: e => {
+                        if (e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter && e.key !== Qt.Key_Down)
+                            return
+                        e.accepted = true
+                        if (e.modifiers & Qt.ControlModifier) raiz.cerrarFicha(true); else escrito.forceActiveFocus()
+                    }
+                    onSalir: raiz.cerrarFicha(false)
                 }
                 ScrollView {
                     width: parent.width
@@ -467,6 +481,8 @@ FocusScope {
                         selectedTextColor: tema.texto
                         selectByMouse: true
                         background: Rectangle { color: tema.vista; radius: 6; border.width: 1; border.color: escrito.activeFocus ? tema.acento : tema.borde }
+                        KeyNavigation.priority: KeyNavigation.BeforeItem
+                        KeyNavigation.backtab: rotulo
                         Keys.onPressed: e => {
                             if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && (e.modifiers & Qt.ControlModifier)) {
                                 e.accepted = true

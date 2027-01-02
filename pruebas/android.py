@@ -226,6 +226,8 @@ def arranque():
 
 # Un PDF y un audio inventados, abiertos desde fuera: sus bibliotecas solo se cargan entonces.
 def pdf_y_audio():
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+    adb("shell", "am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS")
     objetos = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
                None, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
@@ -254,7 +256,44 @@ def pdf_y_audio():
         print("\n".join([l for l in registro.split("\n") if re.search(r"UnsatisfiedLink|dlopen failed|Can't load|qml|FATAL|Fatal signal", l)][-20:]))
         ver(nombre + ": la app sigue viva", bool(adb("shell", "pidof", P).strip()) and "UnsatisfiedLink" not in registro)
         foto(nombre)
+        if nombre.endswith(".pdf"):
+            pulsa("Índice y páginas", 2)
+            foto("paginas")
+        else:
+            adb("shell", "rm", "-f", "/sdcard/Download/prueba.wav.notas.md")
+            pulsa("Velocidad", 1)
+            foto("velocidad") # 1,1×
+            pulsa("Velocidad", 1, largo=True)
+            foto("velocidades")
+            adb("shell", "input", "keyevent", "KEYCODE_BACK")
+            time.sleep(1)
+            pulsa("Anotar este momento", 2)
+            adb("shell", "input", "text", "Titulo")
+            time.sleep(1)
+            foto("anotar")
+            pulsa("Guardar", 2)
+            t = adb("shell", "cat", "/sdcard/Download/prueba.wav.notas.md")
+            print(t)
+            ver("anotar un audio, con título", "**Titulo**" in t and "#t=" in t)
+            pulsa("Ver sus anotaciones", 3)
+            foto("anotaciones")
     adb("shell", "am", "force-stop", P)
+
+
+def pulsa(nombre, espera, largo=False):
+    """Toca de verdad el botón que se llama así."""
+    for p, _, t, d, b in nodos():
+        if p == P and (d or t).startswith(nombre) and len(b) == 4:
+            x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+            if largo:
+                adb("shell", "input", "swipe", *map(str, (x, y, x, y, 1200)))
+            else:
+                adb("shell", "input", "tap", str(x), str(y))
+            time.sleep(espera)
+            return True
+    ver("está el botón «" + nombre + "»", False)
+    print([(t, d) for p, _, t, d, _ in nodos() if p == P and (t or d)][:40])
+    return False
 
 
 adb("install", "-r", "app.apk", falla=True)
