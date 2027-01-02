@@ -56,10 +56,12 @@ public:
     Q_INVOKABLE void mirar();
 
     // ---------- Cambiar (por el identificador). Devuelven el aviso si no se puede; vacío, si ha ido bien. ----------
-    Q_INVOKABLE QVariantMap anotacion(const QString &id) const; // { titulo, cita, nota, cat, categoria, etiqueta, repaso, nivel }
+    Q_INVOKABLE QVariantMap anotacion(const QString &id) const; // { titulo, cita, nota, cat, categoria, etiqueta, repaso, nivel, ancla, seccion, hijas }
     Q_INVOKABLE QVariantList todasLasCategorias() const;       // las nueve: { n, nombre }
     Q_INVOKABLE QString ponerCategoria(const QString &id, int cat);
     Q_INVOKABLE QString alternarRepetir(const QString &id);
+    Q_INVOKABLE QString ponerRepaso(const QString &id, const QString &repaso); // «repetir», «aprendida» o nada
+    Q_INVOKABLE QStringList paraRepasar(bool todas) const; // las de repetir; «todas»: las que no están aprendidas
     Q_INVOKABLE QString ponerNota(const QString &id, const QString &titulo, const QString &texto);
     Q_INVOKABLE QString borrar(const QString &id);
     Q_INVOKABLE QString colgar(const QString &id);  // de la anterior de su nivel

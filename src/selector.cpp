@@ -42,6 +42,8 @@ void Selector::pedir(const QString &titulo, const QString &que, const QString &n
     } else {
         opciones.insert(QStringLiteral("directory"), que == QLatin1String("carpeta"));
         opciones.insert(QStringLiteral("multiple"), que == QLatin1String("varios"));
+        if (!carpeta.isEmpty())
+            opciones.insert(QStringLiteral("current_folder"), QFile::encodeName(carpeta).append('\0'));
     }
     m << QString() << titulo << opciones;
     auto *espera = new QDBusPendingCallWatcher(bus.asyncCall(m), this);
@@ -72,6 +74,8 @@ void Selector::respuesta(uint codigo, const QVariantMap &datos)
         emit elegida(QUrl(uris.first()));
     else if (m_que == QLatin1String("varios"))
         emit elegidos(QUrl::fromStringList(uris));
+    else if (m_que == QLatin1String("notas"))
+        emit elegidasNotas(QUrl(uris.first()));
     else if (m_que == QLatin1String("destino"))
         emit elegidoDestino(QUrl(uris.first()));
     else

@@ -1488,6 +1488,77 @@ int main(int argc, char *argv[])
         VER(s.boveda.anotarTexto(t.filePath("plano.txt"), {{"contenido", "uno\ndos **x**\n"}, {"desde", 4}, {"hasta", 13}}, {}, {}, 5)["ok"].toBool());
         VER(notasdoc::leer(QString::fromUtf8(ver(t.filePath("plano.txt.notas.md"))), d) == notasdoc::Bien && d.secciones.isEmpty() && d.notas.size() == 2 && d.notas[0].cita.isEmpty() && d.notas[0].ancla == "L2" && d.notas[1].cita == "dos **x**");
     }
+    { // Importar notas de otro archivo, y repasarlas.
+        QTemporaryDir t, fuera;
+        poner(t.filePath("nota.md"), "hola\n");
+        poner(t.filePath("cap 3.mp3"), "ID3");
+        const QByteArray listen = QByteArrayLiteral("# El libro\n\n- **Programa / Capítulo:** Cap 3\n- **Archivo de audio:** `capitulo_3.mp3`\n\n## Notas de estudio (2)\n\n- **[04:12]** **La posada**\n  Buen ritmo.\n- **[18:45]** **Cita clave**\n  Otra vez.\n\n## Transcripción (1 segmentos)\n\n- **[00:01]** _N:_ no.\n");
+        poner(fuera.filePath("listen.md"), listen);
+        poner(fuera.filePath("listen.vtt"), "WEBVTT\nNOTE El libro\n\n1\n00:04:12.000 --> 00:04:24.000\n<v Nota>[NOTA] La posada\nBuen ritmo.\n");
+        poner(fuera.filePath("otra.md"), "# Una nota\n\n- cualquiera\n");
+        poner(fuera.filePath("pdf.notas.md"), "---\ndocnotas: 1\ntipo: pdf\nfuente: \"x.pdf\"\n---\n\n- [p. 2](<x.pdf#page=2>) \xF0\x9F\x9F\xA1 **Uno** <!-- id:aa -->\n");
+        poner(fuera.filePath("nueva.notas.md"), "---\ndocnotas: 99\ntipo: audio\n---\n");
+        Caso s(t.path());
+        const QString audio = t.filePath("cap 3.mp3"), notas = audio + ".notas.md", de = fuera.filePath("listen.md");
+        QVariantMap r = s.boveda.mirarImportar(audio, de);
+        VER(r["ok"].toBool() && r["traen"].toInt() == 2 && r["nuevas"].toInt() == 2 && r["habia"].toInt() == 0 && r["duda"].toString() == "capitulo_3.mp3" && !QFile::exists(notas));
+        for (const char *malo : {"otra.md", "pdf.notas.md", "nueva.notas.md", "no está.md"})
+            VER(!s.boveda.mirarImportar(audio, fuera.filePath(malo))["ok"].toBool() && !s.boveda.importarNotas(t.filePath("nada.mp3"), fuera.filePath("otra.md"), false)["ok"].toBool());
+        r = s.boveda.importarNotas(audio, de, false);
+        VER(r["ok"].toBool() && !r["deshacer"].toBool());
+        notasdoc::Documento d;
+        VER(notasdoc::leer(QString::fromUtf8(ver(notas)), d) == notasdoc::Bien && d.notas.size() == 2 && d.cab.fuente == "cap 3.mp3" && ver(notas).contains("(<cap 3.mp3#t=252>)") && !ver(notas).contains("capitulo_3"));
+        VER(!s.boveda.mirarImportar(audio, notas)["ok"].toBool());
+        r = s.boveda.mirarImportar(audio, fuera.filePath("listen.vtt")); // ya estaba
+        VER(r["ok"].toBool() && r["nuevas"].toInt() == 0 && r["cambian"].toInt() == 0 && r["sobran"].toInt() == 1 && r["duda"].toString().isEmpty());
+
+        // Lo que edito aquí no lo pisa importar otra vez; lo nuevo sí entra.
+        PanelAnotaciones p;
+        VistaAnotaciones v;
+        v.setProperty("suelta", true);
+        v.setProperty("boveda", QVariant::fromValue(&s.boveda));
+        v.ponerActiva(true);
+        QObject::connect(&p, &PanelAnotaciones::cambio, &v, [&] { v.ponerDocumento(p.documento()); });
+        p.ponerBoveda(&s.boveda);
+        p.ponerArchivo(audio);
+        VER(v.total() == 2 && v.paraRepasar(false).isEmpty() && v.paraRepasar(true).size() == 2);
+        const QString id = d.notas[0].id, id2 = d.notas[1].id;
+        VER(v.ponerNota(id, "Mi título", "mi texto").isEmpty());
+        ESPERAR(ver(notas).contains("Mi título"));
+        QByteArray mas = listen;
+        mas.replace("\n## Transcripción", "- **[20:00]** **Nueva**\n  Recién hecha.\n\n## Transcripción");
+        poner(de, mas);
+        r = s.boveda.mirarImportar(audio, de);
+        VER(r["nuevas"].toInt() == 1 && r["cambian"].toInt() == 0 && r["habia"].toInt() == 2 && r["quitan"].toInt() == 0 && r["sobran"].toInt() == 0);
+        const QByteArray antes = ver(notas);
+        r = s.boveda.importarNotas(audio, de, false);
+        VER(r["ok"].toBool() && r["deshacer"].toBool());
+        VER(ver(notas).contains("Mi título") && ver(notas).contains("mi texto") && ver(notas).contains("Nueva") && !ver(notas).contains("La posada") && !ver(notas).contains("Buen ritmo"));
+        p.mirar();
+        ESPERAR(v.total() == 3);
+        VER(s.boveda.deshacerImportar()["ok"].toBool() && ver(notas) == antes && !s.boveda.deshacerImportar()["ok"].toBool());
+        p.mirar();
+        // Sustituir deja solo lo del archivo.
+        VER(s.boveda.importarNotas(audio, fuera.filePath("listen.vtt"), true)["ok"].toBool());
+        VER(notasdoc::leer(QString::fromUtf8(ver(notas)), d) == notasdoc::Bien && d.notas.size() == 1 && d.notas[0].titulo == "La posada" && d.cab.fuente == "cap 3.mp3");
+        poner(notas, ver(notas) + "\nalgo mío\n");
+        VER(!s.boveda.deshacerImportar()["ok"].toBool() && ver(notas).contains("algo mío"));
+        // Con las notas abiertas en su pestaña, entra por ella.
+        poner(notas, antes);
+        p.mirar();
+        s.sesion.abrir("cap 3.mp3.notas.md");
+        VER(s.boveda.importarNotas(audio, de, false)["ok"].toBool() && s.sesion.actual()->texto().contains("Nueva"));
+        ESPERAR(ver(notas).contains("Nueva"));
+        p.mirar();
+        ESPERAR(v.total() == 3);
+
+        // Repaso
+        VER(v.ponerRepaso(id2, "repetir").isEmpty() && v.paraRepasar(false) == QStringList{id2} && v.repetir() == 1);
+        VER(v.ponerRepaso(id2, "aprendida").isEmpty() && v.paraRepasar(false).isEmpty() && v.paraRepasar(true).size() == 2);
+        ESPERAR(s.sesion.actual()->texto().contains("repaso:aprendida"));
+        VER(v.anotacion(id2)["repaso"].toString() == "aprendida" && v.anotacion(id2)["ancla"].toString() == "t=1125");
+        VER(v.ponerRepaso(id2, "").isEmpty() && !s.sesion.actual()->texto().contains("repaso:") && !v.ponerRepaso("zz", "repetir").isEmpty());
+    }
     { // De otra aplicación: al lado si es del dispositivo; si no, aparte, y se sabe de dónde es.
         QTemporaryDir t;
         poner(t.filePath("nota.md"), "hola\n");

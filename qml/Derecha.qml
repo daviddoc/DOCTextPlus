@@ -14,6 +14,7 @@ Rectangle {
     property bool anotable: false
     signal compartirPedido(string archivo)
     signal guardarPedido(string archivo)
+    signal importarPedido(string archivo)
     signal anotarPedido(int que) // 0 el PDF, 1 el audio
     function senalarAnotacion(id: string) { Qt.callLater(() => { if (anotaciones.item) anotaciones.item.senalar(id) }) }
     signal sitioPedido(string archivo, string ancla, string cita)
@@ -103,6 +104,7 @@ Rectangle {
                 delAudio: panel.delAudio
                 anotable: panel.anotable
                 onCompartirPedido: archivo => panel.compartirPedido(archivo)
+                onImportarPedido: archivo => panel.importarPedido(archivo)
                 onGuardarPedido: archivo => panel.guardarPedido(archivo)
                 onAnotarPedido: que => panel.anotarPedido(que)
                 onSitioPedido: (archivo, ancla, cita) => panel.sitioPedido(archivo, ancla, cita)

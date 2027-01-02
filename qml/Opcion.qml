@@ -6,7 +6,7 @@ MenuItem {
     id: opcion
     property string atajo: ""
     property bool puesta: false // la que vale ahora, entre varias
-    implicitWidth: letra.implicitWidth + (atajo !== "" ? teclas.implicitWidth + 28 : 0) + 28
+    implicitWidth: letra.implicitWidth + (atajo !== "" ? teclas.implicitWidth + 14 : 0) + (puesta ? 55 : 42)
     implicitHeight: visible ? (tema.tactil ? 44 : 32) : 0
     padding: 0
     activeFocusOnTab: visible && enabled // las flechas se saltan las que no se ven

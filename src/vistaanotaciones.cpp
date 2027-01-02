@@ -358,8 +358,17 @@ QVariantMap VistaAnotaciones::anotacion(const QString &id) const
     if (i < 0)
         return {};
     const notasdoc::Nota &n = m_doc.notas[i];
+    int cima = i; // la sección la dice la de arriba
+    for (int g = 0; g < 8 && !m_doc.notas[cima].padre.isEmpty() && de(m_doc.notas[cima].padre) >= 0; ++g)
+        cima = de(m_doc.notas[cima].padre);
+    const notasdoc::Nota &suya = m_doc.notas[cima];
+    QVariantList hijas;
+    for (const notasdoc::Nota &h : m_doc.notas)
+        if (h.padre == id)
+            hijas += QVariantMap{{QStringLiteral("titulo"), h.titulo}, {QStringLiteral("cita"), h.cita}, {QStringLiteral("nota"), h.nota}};
     return {{QStringLiteral("titulo"), n.titulo}, {QStringLiteral("cita"), n.cita}, {QStringLiteral("nota"), n.nota}, {QStringLiteral("cat"), n.cat}, {QStringLiteral("categoria"), nombreDe(n.cat)},
-            {QStringLiteral("etiqueta"), n.etiqueta}, {QStringLiteral("repaso"), n.repaso}, {QStringLiteral("nivel"), nivelDe(i)}};
+            {QStringLiteral("etiqueta"), n.etiqueta}, {QStringLiteral("repaso"), n.repaso}, {QStringLiteral("nivel"), nivelDe(i)}, {QStringLiteral("ancla"), n.ancla},
+            {QStringLiteral("seccion"), suya.sec >= 0 ? m_doc.secciones[suya.sec].titulo : QString()}, {QStringLiteral("hijas"), hijas}};
 }
 
 QVariantList VistaAnotaciones::todasLasCategorias() const
@@ -392,6 +401,29 @@ QString VistaAnotaciones::alternarRepetir(const QString &id)
     QStringList l = m_lineas;
     l[m_doc.notas[i].linea] = retocada(i, m_doc.notas[i].cat, m_doc.notas[i].repaso == QLatin1String("repetir") ? QString() : QStringLiteral("repetir"));
     return aplicar(l, total());
+}
+
+QString VistaAnotaciones::ponerRepaso(const QString &id, const QString &repaso)
+{
+    if (const QString no = impedimento(); !no.isEmpty())
+        return no;
+    const int i = de(id);
+    if (i < 0)
+        return tr("Esa anotación ya no está.");
+    if (m_doc.notas[i].repaso == repaso)
+        return {};
+    QStringList l = m_lineas;
+    l[m_doc.notas[i].linea] = retocada(i, m_doc.notas[i].cat, repaso);
+    return aplicar(l, total());
+}
+
+QStringList VistaAnotaciones::paraRepasar(bool todas) const
+{
+    QStringList r;
+    for (const notasdoc::Nota &n : m_doc.notas)
+        if (todas ? n.repaso != QLatin1String("aprendida") : n.repaso == QLatin1String("repetir"))
+            r += n.id;
+    return r;
 }
 
 QString VistaAnotaciones::ponerNota(const QString &id, const QString &titulo, const QString &texto)

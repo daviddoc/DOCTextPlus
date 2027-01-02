@@ -12,6 +12,7 @@ FocusScope {
     property bool anotable: false
     signal compartirPedido(string archivo)
     signal guardarPedido(string archivo)
+    signal importarPedido(string archivo)
     signal anotarPedido(int que)
     signal sitioPedido(string archivo, string ancla, string cita)
     signal pestanaPedida(string archivo, int linea) // linea: -1, su vista; si no, el texto por ahí
@@ -109,13 +110,29 @@ FocusScope {
         }
         Boton {
             id: abrir
-            anchors.right: parent.right
+            anchors.right: masCosas.left
             visible: anotadas.es
             width: visible ? implicitWidth : 0
             soloIcono: true
             icono: "document-open"
             text: "Abrirlas en una pestaña"
             onClicked: raiz.pestanaPedida(raiz.visto, -1)
+        }
+        Boton {
+            id: masCosas
+            anchors.right: parent.right
+            soloIcono: true
+            icono: "view-more-horizontal"
+            text: "Repasar e importar"
+            mudo: menu.visible
+            onClicked: menu.popup(masCosas, masCosas.width - menu.width, masCosas.height)
+        }
+        Menus {
+            id: menu
+            tope: raiz.width
+            Opcion { text: "Repasar las de repetir (" + anotadas.repetir + ")"; visible: anotadas.es; enabled: anotadas.repetir > 0; onTriggered: if (cuerpo.item) cuerpo.item.repasar(false) }
+            Opcion { text: "Repasar todo lo pendiente"; visible: anotadas.es; onTriggered: if (cuerpo.item) cuerpo.item.repasar(true) }
+            Opcion { text: "Importar notas…"; onTriggered: raiz.importarPedido(raiz.visto) }
         }
     }
 

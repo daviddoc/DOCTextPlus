@@ -228,7 +228,24 @@ ApplicationWindow {
     // ---------- Adjuntar ----------
 
     property string adjuntando: "" // la nota a la que irán
+    property string importandoEn: "" // el documento al que irán las notas
+    function pedirImportar(archivo: string) {
+        importandoEn = archivo
+        if (externos.android)
+            externos.elegirAdjuntos()
+        else
+            selector.pedirNotas("Importar notas", archivo.replace(/[^\/]*$/, "").replace(/(.)\/$/, "$1"))
+    }
+    function importar(archivo: string, de: string) {
+        const r = boveda.mirarImportar(archivo, de)
+        if (!r.ok) {
+            fallo(r.mensaje)
+            return
+        }
+        dlg(cImportar).pedir(archivo, de, r)
+    }
     function pedirAdjuntos() {
+        importandoEn = ""
         adjuntando = nota.ruta
         if (externos.android)
             externos.elegirAdjuntos()
@@ -253,6 +270,13 @@ ApplicationWindow {
             avisar(r.cuantos === 1 ? "Adjuntado a la nota" : r.cuantos + " archivos adjuntados a la nota")
     }
     function adjuntarElegidos(archivos: var) {
+        if (importandoEn !== "") {
+            const a = importandoEn
+            importandoEn = ""
+            if (archivos.length > 0)
+                importar(a, archivos[0])
+            return
+        }
         if (nota.ruta !== adjuntando || leyendo)
             fallo("Vuelve a la nota, en modo de edición, y adjúntalos otra vez.")
         else if (archivos.length > 0)
@@ -848,6 +872,7 @@ ApplicationWindow {
         function onElegidoArchivo(archivo) { ventana.abrirExterna(ventana.rutaDeUrl(archivo)) }
         function onElegida(carpeta) { ventana.carpetaElegida(ventana.rutaDeUrl(carpeta)) }
         function onElegidos(archivos) { ventana.adjuntarElegidos(archivos.map(a => ventana.rutaDeUrl(a))) }
+        function onElegidasNotas(archivo) { ventana.adjuntarElegidos([ventana.rutaDeUrl(archivo)]) }
         function onElegidoDestino(archivo) { ventana.destinoElegido(ventana.rutaDeUrl(archivo)) }
         function onSinPortal(que, nombre, carpeta) { if (que === "carpeta") selectorQt.mostrar(); else archivoQt.mostrar(que, nombre, carpeta) }
     }
@@ -885,6 +910,7 @@ ApplicationWindow {
                 { id: "audio-anotar", nombre: "Audio: anotar este momento", atajo: "Ctrl+Alt+G", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.anotar() },
                 { id: "audio-notas", nombre: "Audio: ver sus anotaciones", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.verNotas() },
                 { id: "anotar", nombre: "Anotar lo seleccionado (o la línea, o la página)", atajo: "Ctrl+Alt+U", cuando: () => !!ventana.vista && (ventana.vista.anotable || !!ventana.vista.visor), hacer: () => ventana.vista.anotar(0) },
+                { id: "importar-notas", nombre: "Importar notas de otro archivo (DOCStudy, DOCPDF, DOCListen)", cuando: () => derecha.deLaPestana !== "", hacer: () => ventana.pedirImportar(derecha.deLaPestana) },
                 { id: "pdf-notas", nombre: "Ver las anotaciones de este documento", cuando: () => ventana.abierta, hacer: () => ventana.verAnotacionesDe(ventana.nota.archivo) },
                 { id: "audio-cerrar", nombre: "Audio: cerrar el reproductor", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.cerrar() },
                 { id: "buscar-en-nota", nombre: "Buscar en la nota", atajo: "Ctrl+F", cuando: abierta, hacer: () => ventana.buscarEnNota(false) },
@@ -1437,6 +1463,7 @@ ApplicationWindow {
                 ventana.vista.anotar(0)
         }
         anotable: !!ventana.vista && (ventana.vista.anotable || !!ventana.vista.visor)
+        onImportarPedido: archivo => ventana.pedirImportar(archivo)
         onCompartirPedido: archivo => ventana.externos.compartirArchivo(ventana.boveda.rutaDeNotas(archivo))
         onGuardarPedido: archivo => { const r = ventana.boveda.rutaDeNotas(archivo); ventana.externos.guardarArchivo(r, r.slice(r.lastIndexOf("/") + 1)) }
         onSitioPedido: (archivo, ancla, cita) => { cajonDerecho.close(); ventana.irASitio(archivo, ancla, cita) }
@@ -1607,6 +1634,62 @@ ApplicationWindow {
                              escribir: (titulo, texto, cat) => ventana.boveda.anotarAudio(datos.archivo, datos.ms, datos.duracion, titulo, texto, cat) })
                 d.open()
             }
+        }
+    }
+    Component {
+        id: cImportar
+        Dialogo {
+            id: dlgImportar
+            property string archivo: ""
+            property string de: ""
+            property var r: ({})
+            function pedir(a: string, d: string, que: var) { archivo = a; de = d; r = que; problema = ""; open() }
+            function cuantas(n: int, una: string, varias: string): string { return n + " " + (n === 1 ? una : varias) }
+            function hacer(sustituir: bool) {
+                const h = ventana.boveda.importarNotas(archivo, de, sustituir)
+                if (!h.ok) {
+                    problema = h.mensaje
+                    return
+                }
+                close()
+                derecha.mirarAnotaciones()
+                ventana.mostrarAviso(sustituir ? "Notas sustituidas" : "Notas importadas", h.deshacer ? () => {
+                    const d = ventana.boveda.deshacerImportar()
+                    if (!d.ok)
+                        ventana.fallo(d.mensaje)
+                    derecha.mirarAnotaciones()
+                } : () => ventana.verAnotacionesDe(dlgImportar.archivo), false, h.deshacer ? "" : "Ver")
+            }
+            titulo: "Importar notas"
+            principal: botonJuntar
+            mensaje: !r.ok ? "" : "«" + r.nombre + "» trae " + cuantas(r.traen, "nota", "notas") + ". "
+                + (r.habia === 0 ? "Este documento no tiene ninguna." : "Aquí hay " + cuantas(r.habia, "nota", "notas") + ".")
+            Text {
+                width: parent.width
+                visible: !!dlgImportar.r.duda
+                text: "Ojo: esas notas dicen ser de «" + (dlgImportar.r.duda || "") + "», no de este documento."
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 14
+                color: tema.negativo
+            }
+            Text {
+                width: parent.width
+                visible: dlgImportar.r.habia > 0
+                text: "Juntar: " + dlgImportar.cuantas(dlgImportar.r.nuevas || 0, "nueva", "nuevas") + ", " + dlgImportar.cuantas(dlgImportar.r.cambian || 0, "cambia", "cambian")
+                    + (dlgImportar.r.quitan > 0 ? " y " + dlgImportar.cuantas(dlgImportar.r.quitan, "se quita, porque allí se borró", "se quitan, porque allí se borraron") : "") + "."
+                    + "\nSustituir: quedan solo las del archivo" + (dlgImportar.r.sobran > 0 ? "; se " + (dlgImportar.r.sobran === 1 ? "pierde 1 que solo está aquí" : "pierden " + dlgImportar.r.sobran + " que solo están aquí") : "") + "."
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 14
+                lineHeight: 1.2
+                color: tema.texto
+            }
+            botones: [
+                Boton { id: botonJuntar; relleno: true; text: dlgImportar.r.habia > 0 ? "Juntar" : "Importar"; onClicked: dlgImportar.hacer(false) },
+                Boton { visible: dlgImportar.r.habia > 0; text: "Sustituir"; onClicked: dlgImportar.hacer(true) },
+                Boton { text: "Cancelar"; onClicked: dlgImportar.close() }
+            ]
         }
     }
     Component {
@@ -2054,6 +2137,8 @@ ApplicationWindow {
                 const d = archivoQt.item
                 if (d.que === "varios")
                     ventana.adjuntarElegidos(d.selectedFiles.map(a => ventana.rutaDeUrl(a)))
+                else if (d.que === "notas")
+                    ventana.adjuntarElegidos([ventana.rutaDeUrl(d.selectedFile)])
                 else if (d.que === "destino")
                     ventana.destinoElegido(ventana.rutaDeUrl(d.selectedFile))
                 else

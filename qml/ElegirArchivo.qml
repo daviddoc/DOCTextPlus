@@ -7,7 +7,7 @@ FileDialog {
     function pedir(cual: string, nombre: string, carpeta: string) {
         que = cual
         fileMode = cual === "varios" ? FileDialog.OpenFiles : cual === "destino" ? FileDialog.SaveFile : FileDialog.OpenFile
-        title = cual === "varios" ? "Adjuntar a la nota" : cual === "destino" ? "Guardar como" : "Abrir un archivo"
+        title = cual === "varios" ? "Adjuntar a la nota" : cual === "destino" ? "Guardar como" : cual === "notas" ? "Importar notas" : "Abrir un archivo"
         const url = c => "file://" + (c.startsWith("/") ? "" : "/") + c.split("/").map(encodeURIComponent).join("/")
         if (carpeta !== "")
             currentFolder = url(carpeta)

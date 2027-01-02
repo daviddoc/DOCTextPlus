@@ -14,12 +14,14 @@ public:
     Q_INVOKABLE void pedirCarpeta(const QString &titulo) { pedir(titulo, QStringLiteral("carpeta")); }
     Q_INVOKABLE void pedirArchivo(const QString &titulo) { pedir(titulo, QStringLiteral("archivo")); }
     Q_INVOKABLE void pedirVarios(const QString &titulo) { pedir(titulo, QStringLiteral("varios")); }
+    Q_INVOKABLE void pedirNotas(const QString &titulo, const QString &carpeta) { pedir(titulo, QStringLiteral("notas"), {}, carpeta); } // para importar
     // Dónde guardar algo. El sistema pregunta si ya existe. «carpeta»: por dónde empezar.
     Q_INVOKABLE void pedirDestino(const QString &titulo, const QString &nombre, const QString &carpeta) { pedir(titulo, QStringLiteral("destino"), nombre, carpeta); }
 
 signals:
     void elegida(const QUrl &carpeta);
     void elegidoArchivo(const QUrl &archivo);
+    void elegidasNotas(const QUrl &archivo);
     void elegidos(const QList<QUrl> &archivos);
     void elegidoDestino(const QUrl &archivo);
     void sinPortal(const QString &que, const QString &nombre, const QString &carpeta); // «carpeta», «archivo», «varios» o «destino»

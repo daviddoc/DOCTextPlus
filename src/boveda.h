@@ -170,6 +170,11 @@ public:
     Q_INVOKABLE QVariantMap anotarPdf(const QString &archivo, const QVariantMap &donde, const QString &titulo, const QString &texto, int cat);
     // Lo mismo en un texto. «donde»: { contenido, desde, hasta } del editor, o { contenido, linea, cita } de la lectura.
     Q_INVOKABLE QVariantMap anotarTexto(const QString &archivo, const QVariantMap &donde, const QString &titulo, const QString &texto, int cat);
+    // Traer las notas de otro archivo (formato común, o lo que exporta DOCListen). Primero se mira qué trae:
+    // { ok, mensaje, nombre, traen, nuevas, cambian, habia, sobran, duda }; luego se hace: { ok, mensaje }.
+    Q_INVOKABLE QVariantMap mirarImportar(const QString &archivo, const QString &de);
+    Q_INVOKABLE QVariantMap importarNotas(const QString &archivo, const QString &de, bool sustituir);
+    Q_INVOKABLE QVariantMap deshacerImportar(); // lo último, si nadie lo ha tocado después
     Q_INVOKABLE QString rutaDeNotas(const QString &archivo) const; // dónde están o estarían
     Q_INVOKABLE bool notasAparte(const QString &archivo) const;    // no van al lado, sino en los datos del programa
     Q_INVOKABLE QString originalDe(const QString &notas) const;    // lo anotado; lo mismo, si no es un archivo de notas
@@ -241,6 +246,8 @@ private:
     QString darDestino(const QString &ruta, const QString &escrita, QString *destino) const;
     QString choque(const QString &ruta, const QString &destino) const;
     QString guardado(const QString &ruta);
+    QString m_importadoEn, m_antesDeImportar, m_trasImportar;
+    QString textoDeNotas(const QString &archivo) const; // lo que hay ahora, abierto o en el disco
     QVariantMap escribirNotas(const QString &archivo, const std::function<QString(const QString &, QString *)> &anotado);
     void ponerAlDia(); // como refrescar(), pero sin dejarlo para luego: la siguiente operación necesita la lista de verdad
     QString mudarA(const QString &ruta, const QString &destino, QStringList *fallos);

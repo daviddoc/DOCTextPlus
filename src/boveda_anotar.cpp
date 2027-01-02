@@ -222,6 +222,8 @@ QVariantMap Boveda::escribirNotas(const QString &archivo, const std::function<QS
     const QString nuevo = anotado(c.texto, &error);
     if (nuevo.isEmpty())
         return no(error);
+    if (!dentro && m_sesion->entorno()->historialExternas)
+        m_sesion->entorno()->historialExternas->anotar(ruta, c.texto, true);
     if (dentro && m_historial && !m_historial->anotar(ruta, c.texto, true))
         return no(tr("No se ha podido guardar su versión anterior."));
     if (!escribirSeguro(destino, codificar(nuevo, c.formato), &error))
@@ -229,4 +231,148 @@ QVariantMap Boveda::escribirNotas(const QString &archivo, const std::function<QS
     if (dentro)
         ponerAlDia();
     return bien();
+}
+
+// ---------- Importar ----------
+
+QString Boveda::textoDeNotas(const QString &archivo) const
+{
+    const QString notas = rutaDeNotas(archivo);
+    const QString ruta = !m_raiz.isEmpty() && notas.startsWith(m_raiz + u'/') ? notas.mid(m_raiz.size() + 1) : notas;
+    if (const Editor *e = m_sesion->documentos()->de(ruta); e && e->documento())
+        return e->texto();
+    return QFileInfo(notas).isFile() ? leerNota(notas).texto : QString();
+}
+
+namespace {
+
+// Lo que trae el archivo, sea de quien sea. Falso y el porqué, si no son notas.
+bool leerAjeno(const QString &de, const QString &nombre, notasdoc::Documento *otro, QString *porque, bool *listenViejo)
+{
+    const Contenido c = leerCualquiera(de);
+    if (!c.legible || !c.utf8) {
+        *porque = Boveda::tr("No se puede leer ese archivo.");
+        return false;
+    }
+    const auto e = notasdoc::leer(c.texto, *otro);
+    if (e == notasdoc::Version) {
+        *porque = Boveda::tr("Es de una versión más nueva del formato de notas: hay que actualizar DOCTextPlus.");
+        return false;
+    }
+    if (e == notasdoc::Bien)
+        return true;
+    static const QRegularExpression listen(QStringLiteral("\\A\\x{FEFF}?(?:WEBVTT|[\\s\\S]*^## Notas de estudio)"), QRegularExpression::MultilineOption);
+    if (!listen.match(c.texto).hasMatch()) {
+        *porque = Boveda::tr("No tiene notas que se puedan importar. Valen los «.notas.md» y lo que exporta DOCListen (.md o .vtt).");
+        return false;
+    }
+    notasdoc::Datos d = notasdoc::deDocListen(c.texto, {});
+    if (d.fuente.isEmpty())
+        d.fuente = nombre; // el .vtt no dice de qué audio es
+    d.app = QStringLiteral("DOCTextPlus");
+    d.ahora = QDateTime::currentDateTimeUtc();
+    *listenViejo = true;
+    *otro = notasdoc::combinar(nullptr, d).doc;
+    return true;
+}
+
+// Lo que exporta DOCListen no dice cuándo se cambió cada nota: las que ya están aquí se quedan como están.
+void soloNuevas(notasdoc::Documento *otro, const notasdoc::Documento &suyo)
+{
+    QSet<QString> hay;
+    for (const notasdoc::Nota &n : suyo.notas)
+        hay.insert(n.id);
+    otro->notas.removeIf([&](const notasdoc::Nota &n) { return hay.contains(n.id); });
+}
+
+} // namespace
+
+QVariantMap Boveda::mirarImportar(const QString &archivo, const QString &de)
+{
+    const auto no = [](const QString &m) { return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("mensaje"), m}}; };
+    const QString nombre = Externos::nombre(archivo);
+    const QString real = esDireccion(de) ? Externos::rutaReal(de) : de;
+    if (QFileInfo(real).absoluteFilePath() == QFileInfo(rutaDeNotas(archivo)).absoluteFilePath())
+        return no(tr("Ese es el archivo de notas que ya tiene."));
+    notasdoc::Documento otro, suyo;
+    QString porque;
+    bool viejo = false;
+    if (!leerAjeno(de, nombre, &otro, &porque, &viejo))
+        return no(porque);
+    const QString previo = textoDeNotas(archivo);
+    const bool hay = !previo.trimmed().isEmpty();
+    if (hay && notasdoc::leer(previo, suyo) != notasdoc::Bien)
+        return no(tr("El archivo de notas que hay no es del formato común: no se toca."));
+    const QString t = tipoDeAdjunto(nombre), tipo = hay ? suyo.cab.tipo : t == QLatin1String("pdf") || t == QLatin1String("audio") ? t : nombre.endsWith(QLatin1String(".epub"), Qt::CaseInsensitive) ? QStringLiteral("epub") : QStringLiteral("texto");
+    static const QHash<QString, QString> cosas{{QStringLiteral("pdf"), tr("un PDF")}, {QStringLiteral("audio"), tr("un audio")}, {QStringLiteral("epub"), tr("un libro")}, {QStringLiteral("texto"), tr("un texto")}};
+    if (otro.cab.tipo != tipo)
+        return no(tr("Esas notas son de %1 y esto es %2.").arg(cosas.value(otro.cab.tipo, otro.cab.tipo), cosas.value(tipo, tipo)));
+    if (otro.notas.isEmpty())
+        return no(tr("Ese archivo no tiene ninguna nota."));
+    QHash<QString, const notasdoc::Nota *> antes;
+    for (const notasdoc::Nota &n : std::as_const(suyo.notas))
+        antes.insert(n.id, &n);
+    QSet<QString> trae;
+    for (const notasdoc::Nota &n : std::as_const(otro.notas))
+        trae.insert(n.id);
+    const int traen = int(otro.notas.size());
+    if (viejo)
+        soloNuevas(&otro, suyo);
+    const notasdoc::Documento junto = notasdoc::importar(hay ? &suyo : nullptr, otro, QStringLiteral("DOCTextPlus"), QDateTime::currentDateTimeUtc()).doc;
+    int nuevas = 0, cambian = 0;
+    for (const notasdoc::Nota &n : junto.notas) {
+        const notasdoc::Nota *a = antes.value(n.id);
+        nuevas += !a;
+        cambian += a && (a->titulo != n.titulo || a->cita != n.cita || a->nota != n.nota || a->cat != n.cat || a->repaso != n.repaso || a->padre != n.padre);
+    }
+    const int sobran = int(std::count_if(suyo.notas.cbegin(), suyo.notas.cend(), [&](const notasdoc::Nota &n) { return !trae.contains(n.id); }));
+    const auto llano = [](const QString &x) { return sinTildes(x).simplified(); };
+    const QString duda = !otro.cab.fuente.isEmpty() && llano(otro.cab.fuente) != llano(nombre) ? otro.cab.fuente : QString();
+    return {{QStringLiteral("ok"), true}, {QStringLiteral("nombre"), Externos::nombre(de)}, {QStringLiteral("traen"), traen}, {QStringLiteral("nuevas"), nuevas}, {QStringLiteral("cambian"), cambian},
+            {QStringLiteral("habia"), int(suyo.notas.size())}, {QStringLiteral("quitan"), int(suyo.notas.size()) + nuevas - int(junto.notas.size())}, {QStringLiteral("sobran"), sobran}, {QStringLiteral("duda"), duda}};
+}
+
+QVariantMap Boveda::importarNotas(const QString &archivo, const QString &de, bool sustituir)
+{
+    const QString nombre = Externos::nombre(archivo), antes = textoDeNotas(archivo);
+    QVariantMap r = escribirNotas(archivo, [&](const QString &previo, QString *error) {
+        notasdoc::Documento otro, suyo;
+        bool viejo = false;
+        if (!leerAjeno(de, nombre, &otro, error, &viejo))
+            return QString();
+        const bool hay = !previo.trimmed().isEmpty();
+        if (hay && notasdoc::leer(previo, suyo) != notasdoc::Bien) {
+            *error = tr("El archivo de notas que hay no es del formato común: no se toca.");
+            return QString();
+        }
+        if (viejo && !sustituir)
+            soloNuevas(&otro, suyo);
+        notasdoc::Documento d = notasdoc::importar(hay && !sustituir ? &suyo : nullptr, otro, QStringLiteral("DOCTextPlus"), QDateTime::currentDateTimeUtc()).doc;
+        if (!hay || sustituir) // los enlaces, a este documento
+            d.cab.fuente = hay && !suyo.cab.fuente.isEmpty() ? suyo.cab.fuente : nombre;
+        return notasdoc::escribir(d);
+    });
+    if (r.value(QStringLiteral("ok")).toBool()) {
+        m_importadoEn = archivo;
+        m_antesDeImportar = antes;
+        m_trasImportar = textoDeNotas(archivo);
+        r.insert(QStringLiteral("deshacer"), !antes.trimmed().isEmpty());
+    }
+    return r;
+}
+
+QVariantMap Boveda::deshacerImportar()
+{
+    if (m_importadoEn.isEmpty() || m_antesDeImportar.trimmed().isEmpty())
+        return {{QStringLiteral("ok"), false}, {QStringLiteral("mensaje"), tr("No hay nada que deshacer.")}};
+    const QVariantMap r = escribirNotas(m_importadoEn, [this](const QString &previo, QString *error) {
+        if (previo != m_trasImportar) {
+            *error = tr("Las notas han cambiado después de importar. La versión de antes está en «Versiones anteriores».");
+            return QString();
+        }
+        return m_antesDeImportar;
+    });
+    if (r.value(QStringLiteral("ok")).toBool())
+        m_importadoEn.clear();
+    return r;
 }

@@ -84,7 +84,21 @@ FocusScope {
     readonly property int normal: tema.tactil ? 16 : enPanel ? 14 : 15
     readonly property real margen: enPanel ? 8 : Math.max(12, (width - 760) / 2)
 
+    // Con «todas», las que aún no están aprendidas.
+    function repasar(todas: bool) {
+        const ids = modelo.paraRepasar(todas)
+        if (ids.length === 0) {
+            aviso(todas ? "Ya están todas aprendidas." : "No hay ninguna marcada para repetir. Se marcan con R, o en la ficha de cada una.", false, false)
+            return
+        }
+        cargaRepaso.active = true
+        cargaRepaso.item.empezar(ids)
+    }
     function enfocar() {
+        if (cargaRepaso.item) {
+            cargaRepaso.item.forceActiveFocus()
+            return
+        }
         if (editando !== "")
             escrito.forceActiveFocus()
         else if (tema.tactil) // que no salga el teclado
@@ -182,6 +196,12 @@ FocusScope {
                 texto: "Para repetir  " + raiz.modelo.repetir
                 puesta: raiz.repetir
                 onPulsada: { raiz.repetir = !raiz.repetir; raiz.filtrar() }
+            }
+            Ficha {
+                visible: raiz.modelo.repetir > 0
+                texto: "Repasar"
+                punto: tema.acento
+                onPulsada: raiz.repasar(false)
             }
             Ficha {
                 visible: raiz.modelo.haySecciones && !raiz.modelo.filtrando
@@ -548,6 +568,21 @@ FocusScope {
                     Boton { text: "Guardar"; onClicked: raiz.cerrarFicha(true) }
                 }
             }
+        }
+    }
+
+    Loader { // tapa la lista mientras dura
+        id: cargaRepaso
+        anchors.fill: parent
+        active: false
+        sourceComponent: Repaso {
+            modelo: raiz.modelo
+            colores: tema.claro ? raiz.claros : raiz.oscuros
+            normal: raiz.normal
+            onActiveFocusChanged: if (activeFocus) raiz.enfocada()
+            onTerminado: { cargaRepaso.active = false; lista.forceActiveFocus() }
+            onAbrirPedido: (ancla, cita) => raiz.abrirPedido(raiz.modelo.fuente, ancla, cita)
+            onAviso: (texto, conDeshacer, grave) => raiz.aviso(texto, conDeshacer, grave)
         }
     }
 }
