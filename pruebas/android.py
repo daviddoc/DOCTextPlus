@@ -336,7 +336,7 @@ def desde_otras():
         abrir("content://media/external/file/" + n[1], "application/pdf")
         foto("nube-otra-vez")
         pulsa("Ver sus anotaciones", 2)
-        ver("al volver a abrirlo siguen ahí", any("Prueba de PDF" in (t or d) for p, _, t, d, _ in nodos() if p == P))
+        ver("al volver a abrirlo siguen ahí", any("Guardarlas en otro sitio" in (t or d) for p, _, t, d, _ in nodos() if p == P))
     else:
         ver("el simulador da una dirección", False)
     # Un texto.
