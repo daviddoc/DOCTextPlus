@@ -93,6 +93,20 @@ FocusScope {
             buscar.forceActiveFocus()
     }
     onActiveFocusChanged: if (activeFocus) enfocada()
+    function senalar(id: string) {
+        let i = modelo.filaDe(id)
+        if (i < 0 && modelo.filtrando) { // la escondía el filtro
+            cats = []
+            repetir = false
+            buscar.clear()
+            filtrar()
+            i = modelo.filaDe(id)
+        }
+        if (i >= 0) {
+            lista.irA(i)
+            lista.forceActiveFocus()
+        }
+    }
     // La fila de esa línea del texto, señalada y a la vista.
     function seguir(linea: int) {
         const i = modelo.filaEn(linea)

@@ -29,6 +29,8 @@ Item {
     signal enlaceLeido(string enlace, bool nueva, int linea)
     signal sitioPedido(string archivo, string ancla, string cita)
     signal anotacionesPedidas(string archivo)
+    signal anotacionPulsada(string archivo, string id)
+    signal anotarPdfPedido(string archivo, var datos)
     signal buscarPedido(string texto)
     signal filtroQuitado()
     signal aAgenda(string etiqueta, string texto)
@@ -137,6 +139,8 @@ Item {
             property var ultimo: null // sin panel, como estaba
             Component.onCompleted: { ultimo = vista.grupo; mirarSiVacia() }
             onEnlaceLeido: (enlace, nueva, linea) => paneles.enlaceLeido(enlace, nueva, linea)
+            onAnotacionPulsada: (archivo, id) => paneles.anotacionPulsada(archivo, id)
+            onAnotarPdfPedido: (archivo, datos) => paneles.anotarPdfPedido(archivo, datos)
             onAnotacionesPedidas: archivo => paneles.anotacionesPedidas(archivo)
             onSitioPedido: (archivo, ancla, cita) => paneles.sitioPedido(archivo, ancla, cita)
             onEditarPedido: linea => { paneles.ponerModo(vista.grupo, 0); Qt.callLater(() => { irALinea(linea); enfocar() }) }

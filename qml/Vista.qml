@@ -55,6 +55,8 @@ Item {
     readonly property var anotacionesVista: cargaAnotaciones.item
     signal sitioPedido(string archivo, string ancla, string cita)
     signal anotacionesPedidas(string archivo)
+    signal anotacionPulsada(string archivo, string id)
+    signal anotarPdfPedido(string archivo, var datos)
     readonly property bool enPdf: documento.pdf
     readonly property var visor: cargaPdf.item
     onDocumentoChanged: { // otra nota en la misma pestaña
@@ -525,7 +527,7 @@ Item {
                 return
             }
             if (active)
-                setSource("VisorPdf.qml", { archivo: raiz.documento.archivo })
+                setSource("VisorPdf.qml", { archivo: raiz.documento.archivo, boveda: raiz.boveda })
             else
                 source = ""
         }
@@ -538,6 +540,8 @@ Item {
         Connections {
             target: cargaPdf.item
             function onEnfocada() { raiz.enElTexto = false; raiz.enfocada() }
+            function onAnotacionPulsada(id) { raiz.anotacionPulsada(raiz.documento.archivo, id) }
+            function onAnotarPedido(datos) { raiz.anotarPdfPedido(raiz.documento.archivo, datos) }
             function onAnotacionesPedidas() { raiz.anotacionesPedidas(raiz.documento.archivo) }
             function onAviso(texto, conDeshacer, grave) { raiz.aviso(texto, conDeshacer, grave) }
         }

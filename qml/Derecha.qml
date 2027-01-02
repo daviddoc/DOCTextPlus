@@ -11,6 +11,9 @@ Rectangle {
     readonly property bool enAnotaciones: cual === 5
     property string deLaPestana: "" // el documento abierto, entero
     property string delAudio: ""
+    property bool enPdf: false
+    signal anotarPedido(int que) // 0 el PDF, 1 el audio
+    function senalarAnotacion(id: string) { Qt.callLater(() => { if (anotaciones.item) anotaciones.item.senalar(id) }) }
     signal sitioPedido(string archivo, string ancla, string cita)
     signal pestanaPedida(string archivo, int linea)
     signal enlacePedido(string enlace)
@@ -96,6 +99,8 @@ Rectangle {
                 boveda: panel.boveda
                 deLaPestana: panel.deLaPestana
                 delAudio: panel.delAudio
+                enPdf: panel.enPdf
+                onAnotarPedido: que => panel.anotarPedido(que)
                 onSitioPedido: (archivo, ancla, cita) => panel.sitioPedido(archivo, ancla, cita)
                 onPestanaPedida: (archivo, linea) => panel.pestanaPedida(archivo, linea)
                 onEnlacePedido: enlace => panel.enlacePedido(enlace)

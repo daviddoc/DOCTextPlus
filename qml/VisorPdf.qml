@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import DOCText
 import DOCTextPdf
 
 // Un PDF: leerlo, ampliarlo, buscar, el índice y copiar texto. Todo se puede hacer con el teclado.
@@ -8,7 +9,10 @@ FocusScope {
 
     required property string archivo
     signal enfocada()
+    required property var boveda
     signal anotacionesPedidas()
+    signal anotacionPulsada(string id)
+    signal anotarPedido(var datos) // { letrero, cita, donde, cat, hecho }; con «cat», sin preguntar nada
     signal aviso(string texto, bool conDeshacer, bool grave)
 
     // ---------- Tamaño ----------
@@ -149,11 +153,84 @@ FocusScope {
     property var cajas: []
     function soltar() { elegida = -1; cajas = [] }
 
+    // ---------- Anotaciones ----------
+
+    FuenteDeAnotaciones { id: fuente; boveda: raiz.boveda; archivo: raiz.archivo }
+    VistaAnotaciones { id: anotadas; suelta: true; documento: fuente.documento; boveda: raiz.boveda; activa: true; onCambio: raiz.repartir() }
+    readonly property var colores: ["#8a9199", "#ffd43b", "#51cf66", "#ff6b6b", "#4dabf7", "#ffa94d", "#b197fc", "#3bc9db", "#a9b665"]
+    property var porPagina: ({}) // página (desde 1) → sus anotaciones
+    property var sitios: ({})    // dónde está cada una: se busca solo la primera vez que se ve
+    function paginaDe(ancla: string): int { const m = /^page=(\d+)/.exec(ancla || ""); return m ? parseInt(m[1]) : -1 }
+    function repartir() {
+        const r = {}
+        for (const f of anotadas.filas) {
+            const p = f.clase === "nota" ? paginaDe(f.ancla) : -1
+            if (p > 0)
+                (r[p] = r[p] || []).push(f)
+        }
+        porPagina = r
+    }
+    function cajasDe(f: var): var {
+        const rect = /rect=([\d.,-]+)/.exec(f.ancla), clave = f.ancla + "|" + f.cita
+        if (rect) {
+            const r = rect[1].split(",").map(Number)
+            return r.length === 4 && r.every(isFinite) ? [{ x: Math.min(r[0], r[2]), y: Math.min(r[1], r[3]), w: Math.abs(r[2] - r[0]), h: Math.abs(r[3] - r[1]) }] : []
+        }
+        if (f.cita === "")
+            return []
+        if (sitios[clave] === undefined)
+            sitios[clave] = doc.localizar(paginaDe(f.ancla) - 1, f.cita, 0).cajas || []
+        return sitios[clave]
+    }
+    function notaEn(p: int, x: real, y: real): string {
+        for (const f of (porPagina[p + 1] || []).slice().reverse())
+            for (const c of cajasDe(f))
+                if (x >= c.x - 2 && x <= c.x + c.w + 2 && y >= c.y - 2 && y <= c.y + c.h + 2)
+                    return f.id
+        return ""
+    }
+    // Lo seleccionado; sin selección, la página que se está viendo.
+    function anotar(cat: int) {
+        if (doc.paginas === 0)
+            return
+        const con = elegida >= 0 && cajas.length > 0 && doc.cita() !== "", p = con ? elegida : pagina
+        const x0 = con ? cajas[0].x : 0, y0 = con ? cajas[0].y : 1e9
+        // «Debajo»: lo que en esa página se lee después.
+        const tras = c => !c || c.y > y0 + 3 || (Math.abs(c.y - y0) <= 3 && c.x > x0)
+        const titulo = t => { const c = (doc.localizar(p, t, 0).cajas || [])[0]; return !!c && c.y > y0 + 3 }
+        const donde = { pagina: p + 1, cita: con ? doc.cita() : "", conIndice: doc.indice.length > 0, capitulos: [], debajo: [], seccionesDebajo: [] }
+        for (const f of anotadas.filas) {
+            if (paginaDe(f.ancla) !== p + 1)
+                continue
+            if (f.clase === "nota" && f.nivel === 0 && con && tras(cajasDe(f)[0]))
+                donde.debajo.push(f.id)
+            else if (f.clase === "seccion" && titulo(f.titulo))
+                donde.seccionesDebajo.push(f.titulo)
+        }
+        // El capítulo del índice en el que cae, con los que lo contienen.
+        let en = -1
+        const ind = doc.indice
+        for (let i = 0; i < ind.length; ++i) {
+            if (ind[i].nivel > 2 || ind[i].pagina < 0 || ind[i].pagina > p)
+                continue
+            if (ind[i].pagina === p && titulo(ind[i].titulo))
+                donde.seccionesDebajo.push(ind[i].titulo)
+            else
+                en = i
+        }
+        for (let i = en, tope = 9; i >= 0; --i)
+            if (ind[i].nivel < tope && ind[i].pagina >= 0) {
+                tope = ind[i].nivel
+                donde.capitulos.unshift({ titulo: ind[i].titulo, nivel: tope + 1, pagina: ind[i].pagina + 1 })
+            }
+        anotarPedido({ letrero: "p. " + (p + 1), cita: donde.cita, donde: donde, cat: cat, hecho: () => { soltar(); fuente.mirar() } })
+    }
+
     DocumentoPdf {
         id: doc
         objectName: "documentoPdf"
         archivo: raiz.archivo
-        onArchivoChanged: raiz.volver()
+        onArchivoChanged: { raiz.sitios = {}; raiz.volver() }
         onCambio: { raiz.soltar(); if (pideClave) Qt.callLater(raiz.enfocar) }
         onCambioBusqueda: if (raiz.cual < 0 && hallados > 0) raiz.hallado(1)
     }
@@ -191,6 +268,7 @@ FocusScope {
                 onSalir: paginas.forceActiveFocus()
             }
             Text { anchors.verticalCenter: parent.verticalCenter; text: "/ " + doc.paginas; font.pixelSize: 14; color: tema.tenue; rightPadding: 4 }
+            Boton { objectName: "pdfAnotar"; visible: raiz.width > 520; soloIcono: true; icono: "document-edit"; text: raiz.cajas.length > 0 ? "Anotar lo seleccionado" : "Anotar esta página"; atajo: "N"; onClicked: raiz.anotar(0) }
             Boton { objectName: "pdfNotas"; soloIcono: true; icono: "draw-highlight"; text: "Ver sus anotaciones"; atajo: "V"; onClicked: raiz.anotacionesPedidas() }
             Boton { soloIcono: true; icono: "edit-find"; text: "Buscar"; atajo: "Ctrl+F"; elegido: raiz.conBuscador; onClicked: raiz.conBuscador ? raiz.cerrarBuscador() : raiz.buscar() }
         }
@@ -274,6 +352,8 @@ FocusScope {
                 else if (k === Qt.Key_0) raiz.ajustar()
                 else if (k === Qt.Key_I) raiz.indice()
                 else if (k === Qt.Key_V) raiz.anotacionesPedidas()
+                else if (k === Qt.Key_N) raiz.anotar(0)
+                else if (k >= Qt.Key_1 && k <= Qt.Key_8 && raiz.cajas.length > 0) raiz.anotar(k - Qt.Key_0)
                 else if (k === Qt.Key_Down) raiz.desplazar(60)
                 else if (k === Qt.Key_Up) raiz.desplazar(-60)
                 else if (k === Qt.Key_PageDown || k === Qt.Key_Space && !(e.modifiers & Qt.ShiftModifier)) raiz.desplazar(height * 0.9)
@@ -304,6 +384,45 @@ FocusScope {
                     width: Math.round(hoja.puntos.width * raiz.escala)
                     height: parent.height
 
+                    Repeater { // lo anotado
+                        model: raiz.porPagina[hoja.index + 1] || []
+                        Item {
+                            id: anotada
+                            required property var modelData
+                            readonly property color suyo: raiz.colores[modelData.cat] || raiz.colores[0]
+                            readonly property bool region: modelData.ancla.includes("rect=")
+                            Repeater {
+                                model: raiz.cajasDe(anotada.modelData)
+                                Rectangle {
+                                    required property var modelData
+                                    objectName: "anotado"
+                                    x: modelData.x * raiz.escala
+                                    y: modelData.y * raiz.escala
+                                    width: modelData.w * raiz.escala
+                                    height: modelData.h * raiz.escala
+                                    color: anotada.region ? "transparent" : Qt.rgba(anotada.suyo.r, anotada.suyo.g, anotada.suyo.b, 0.38)
+                                    border.width: anotada.region ? 2 : 0
+                                    border.color: anotada.suyo
+                                }
+                            }
+                        }
+                    }
+                    Column { // las de la página, sin un texto al que pegarse
+                        anchors { right: parent.right; rightMargin: 6; top: parent.top; topMargin: 6 }
+                        spacing: 4
+                        Repeater {
+                            model: (raiz.porPagina[hoja.index + 1] || []).filter(f => f.cita === "" && !f.ancla.includes("rect=") && f.nivel === 0)
+                            Rectangle {
+                                required property var modelData
+                                width: tema.tactil ? 26 : 18
+                                height: width
+                                radius: 4
+                                z: 2
+                                color: raiz.colores[modelData.cat] || raiz.colores[0]
+                                Icono { anchors.centerIn: parent; width: parent.width - 4; height: width; nombre: "document-edit"; color: "#202326" }
+                            }
+                        }
+                    }
                     Repeater { // lo hallado
                         model: { doc.hallados; return doc.marcasDe(hoja.index) }
                         Rectangle {
@@ -349,25 +468,75 @@ FocusScope {
                         // Con el dedo, arrastrar desplaza: se selecciona tras una pulsación larga.
                         preventStealing: !tema.tactil || eligiendo
                         function marca(x: real, y: real) {
-                            raiz.cajas = doc.elegir(hoja.index, Qt.point(desde.x / raiz.escala, desde.y / raiz.escala), Qt.point(x / raiz.escala, y / raiz.escala))
+                            raiz.cajas = doc.elegir(hoja.index, Qt.point(desde.x / raiz.escala, desde.y / raiz.escala), Qt.point(x / raiz.escala, y / raiz.escala), tema.tactil)
                             raiz.elegida = hoja.index
                         }
                         onPressed: e => { paginas.forceActiveFocus(); raiz.soltar(); desde = Qt.point(e.x, e.y); eligiendo = !tema.tactil }
-                        onPressAndHold: eligiendo = true
+                        onPressAndHold: e => { if (tema.tactil) { eligiendo = true; marca(e.x, e.y) } }
                         onPositionChanged: e => { if (eligiendo) marca(e.x, e.y) }
                         onReleased: eligiendo = false
+                        onClicked: e => {
+                            if (raiz.cajas.length > 0)
+                                return
+                            let id = raiz.notaEn(hoja.index, e.x / raiz.escala, e.y / raiz.escala)
+                            if (id === "") { // las de la esquina
+                                const lado = tema.tactil ? 26 : 18, n = Math.floor((e.y - 6) / (lado + 4))
+                                const sueltas = (raiz.porPagina[hoja.index + 1] || []).filter(f => f.cita === "" && !f.ancla.includes("rect=") && f.nivel === 0)
+                                if (e.x > width - lado - 10 && n >= 0 && n < sueltas.length)
+                                    id = sueltas[n].id
+                            }
+                            if (id !== "")
+                                raiz.anotacionPulsada(id)
+                        }
                         onCanceled: eligiendo = false
                     }
                 }
             }
         }
     }
-    Boton { // copiar, con el dedo
+    Rectangle { // con el dedo: lo que se puede hacer con lo seleccionado
         visible: tema.tactil && raiz.cajas.length > 0
-        relleno: true
-        text: "Copiar"
         anchors { bottom: parent.bottom; bottomMargin: 16; horizontalCenter: parent.horizontalCenter }
-        onClicked: { raiz.copiar(); raiz.soltar() }
+        width: acciones.width + 12
+        height: acciones.height + 12
+        radius: 10
+        color: tema.ventana
+        border.color: tema.borde
+        MouseArea { anchors.fill: parent }
+        Column {
+            id: acciones
+            anchors.centerIn: parent
+            spacing: 4
+            Row { // subrayar de un toque, con esa categoría
+                anchors.horizontalCenter: parent.horizontalCenter
+                Repeater {
+                    model: 8
+                    Item {
+                        required property int index
+                        width: Math.min(44, (raiz.width - 40) / 8)
+                        height: 44
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Categoría " + (index + 1)
+                        Accessible.onPressAction: raiz.anotar(index + 1)
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 30
+                            height: 30
+                            radius: 15
+                            color: raiz.colores[parent.index + 1]
+                            Text { anchors.centerIn: parent; text: parent.parent.index + 1; font.pixelSize: 14; font.bold: true; color: "#202326" }
+                        }
+                        MouseArea { anchors.fill: parent; onClicked: raiz.anotar(parent.index + 1) }
+                    }
+                }
+            }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 6
+                Boton { text: "Copiar"; onClicked: { raiz.copiar(); raiz.soltar() } }
+                Boton { text: "Anotar…"; relleno: true; onClicked: raiz.anotar(0) }
+            }
+        }
     }
 
     // ---------- Índice ----------

@@ -1,27 +1,27 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// Anotar el momento que está sonando. El audio se para mientras se escribe y sigue al salir.
+// Anotar un momento de un audio o un trozo de un PDF: título, nota y categoría.
 Popup {
     id: caja
 
     required property var boveda
-    signal guardado(string destino, string momento)
+    signal guardado(string destino, string letrero)
 
     property string archivo: ""
-    property string momento: ""
-    property int ms: 0
-    property int duracion: 0
+    property string letrero: "" // «0:04», «p. 16»
+    property string cita: ""
     property int cat: 0
     property string problema: ""
-    property var seguir: null // lo que hace que vuelva a sonar, si sonaba
+    property var escribir: null // (titulo, texto, cat) → { ok, mensaje, destino }
+    property var alCerrar: null
 
     function preparar(datos: var) {
         archivo = datos.archivo
-        ms = datos.ms
-        duracion = datos.duracion
-        momento = datos.momento
-        seguir = datos.seguir
+        letrero = datos.letrero
+        cita = datos.cita || ""
+        escribir = datos.escribir
+        alCerrar = datos.alCerrar || null
         cat = 0
         problema = ""
         titulo.clear()
@@ -29,14 +29,15 @@ Popup {
     }
     function guardar() {
         Qt.inputMethod.commit()
-        const r = boveda.anotarAudio(archivo, ms, duracion, titulo.text, texto.text, cat)
+        const r = escribir(titulo.text, texto.text, cat)
         if (!r.ok) { // lo escrito no se pierde
             problema = r.mensaje
             return
         }
-        guardado(r.destino, momento)
+        guardado(r.destino, letrero)
         close()
     }
+    function conAlt(e: var): bool { return e.modifiers === Qt.AltModifier && e.key >= Qt.Key_0 && e.key <= Qt.Key_8 }
 
     x: (parent.width - width) / 2
     y: 8 // arriba: el teclado del móvil no la tapa
@@ -47,25 +48,42 @@ Popup {
     closePolicy: texto.length + titulo.length === 0 ? Popup.CloseOnEscape | Popup.CloseOnPressOutside : Popup.CloseOnEscape
     background: Rectangle { color: tema.ventana; radius: 10; border.color: tema.borde }
     onOpened: titulo.forceActiveFocus() // Intro pasa a la nota
-    onClosed: if (seguir) seguir()
+    onClosed: if (alCerrar) alCerrar()
 
     contentItem: Column {
         spacing: 10
         Text {
             width: parent.width
-            text: "Anotar en " + caja.momento + "  ·  " + caja.archivo.slice(caja.archivo.lastIndexOf("/") + 1)
+            text: "Anotar en " + caja.letrero + "  ·  " + caja.archivo.slice(caja.archivo.lastIndexOf("/") + 1)
             textFormat: Text.PlainText
             elide: Text.ElideMiddle
             font.pixelSize: 15
             font.bold: true
             color: tema.texto
         }
+        Text {
+            width: parent.width
+            visible: text !== ""
+            text: caja.cita === "" ? "" : "“" + caja.cita + "”"
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            maximumLineCount: 3
+            elide: Text.ElideRight
+            font.pixelSize: 14
+            color: tema.tenue
+        }
         Campo {
             id: titulo
-            objectName: "tituloDeAudio"
+            objectName: "tituloDeAnotar"
             width: parent.width
             placeholderText: "Título (opcional)"
+            Keys.onShortcutOverride: e => e.accepted = caja.conAlt(e)
             Keys.onPressed: e => {
+                if (caja.conAlt(e)) {
+                    caja.cat = e.key - Qt.Key_0
+                    e.accepted = true
+                    return
+                }
                 if (e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter && e.key !== Qt.Key_Down)
                     return
                 e.accepted = true
@@ -78,8 +96,8 @@ Popup {
             height: Math.max(90, Math.min(texto.implicitHeight, 200))
             TextArea {
                 id: texto
-                objectName: "notaDeAudio"
-                placeholderText: "Tu nota (vacía, queda como marcador)"
+                objectName: "notaDeAnotar"
+                placeholderText: caja.cita === "" ? "Tu nota (vacía, queda como marcador)" : "Tu nota (opcional)"
                 wrapMode: TextEdit.Wrap
                 font.pixelSize: 15
                 color: tema.texto
@@ -88,13 +106,13 @@ Popup {
                 selectedTextColor: tema.texto
                 selectByMouse: true
                 background: Rectangle { color: tema.vista; radius: 6; border.width: 1; border.color: texto.activeFocus ? tema.acento : tema.borde }
-                Keys.onShortcutOverride: e => e.accepted = (e.modifiers === Qt.AltModifier && e.key >= Qt.Key_0 && e.key <= Qt.Key_8)
+                Keys.onShortcutOverride: e => e.accepted = caja.conAlt(e)
                 KeyNavigation.priority: KeyNavigation.BeforeItem
                 KeyNavigation.backtab: titulo
                 Keys.onPressed: e => {
                     if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && (e.modifiers & Qt.ControlModifier))
                         caja.guardar()
-                    else if (e.modifiers === Qt.AltModifier && e.key >= Qt.Key_0 && e.key <= Qt.Key_8)
+                    else if (caja.conAlt(e))
                         caja.cat = e.key - Qt.Key_0
                     else
                         return

@@ -166,6 +166,8 @@ public:
     Q_INVOKABLE QString crear(const QString &escrita, const QString &texto = {});
     // Anota ese momento de un audio en su «.notas.md»: { ok, mensaje, destino }. Ver anotar.h.
     Q_INVOKABLE QVariantMap anotarAudio(const QString &archivo, qint64 ms, qint64 duracion, const QString &titulo, const QString &texto, int cat);
+    // Lo mismo en un PDF. «donde»: { cita, pagina (desde 1), conIndice, capitulos, debajo, seccionesDebajo }.
+    Q_INVOKABLE QVariantMap anotarPdf(const QString &archivo, const QVariantMap &donde, const QString &titulo, const QString &texto, int cat);
     Q_INVOKABLE QString archivoDeNotas(const QString &archivo) const; // su «.notas.md», si lo hay
     Q_INVOKABLE QStringList nombresDeCategorias() const;
     QStringList archivosDeNotas() const; // todos los «.notas.md» de la bóveda
@@ -234,6 +236,7 @@ private:
     QString darDestino(const QString &ruta, const QString &escrita, QString *destino) const;
     QString choque(const QString &ruta, const QString &destino) const;
     QString guardado(const QString &ruta);
+    QVariantMap escribirNotas(const QString &archivo, const std::function<QString(const QString &, QString *)> &anotado);
     void ponerAlDia(); // como refrescar(), pero sin dejarlo para luego: la siguiente operación necesita la lista de verdad
     QString mudarA(const QString &ruta, const QString &destino, QStringList *fallos);
     bool esCarpeta(const QString &ruta) const;

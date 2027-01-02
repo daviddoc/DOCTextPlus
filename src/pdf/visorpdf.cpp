@@ -7,6 +7,7 @@
 #include <QGuiApplication>
 #include <QPainter>
 #include <QPdfBookmarkModel>
+#include <QRegularExpression>
 #include <QPdfSelection>
 #include <QQuickWindow>
 #include <QSettings>
@@ -45,6 +46,8 @@ void DocumentoPdf::abrirCon(const QString &clave)
 
 void DocumentoPdf::cargar()
 {
+    m_leida = -1;
+    m_textoLeido.clear();
     buscar({});
     m_doc.close();
     m_datos.close();
@@ -161,44 +164,111 @@ QVariantList DocumentoPdf::marcasDe(int pagina) const
     return l;
 }
 
-QVariantMap DocumentoPdf::localizar(int pagina, const QString &cita)
+// Los guiones de cortar palabras: el normal y los que pone el propio PDF al final del renglón.
+static bool esCorte(QChar c) { return c == u'-' || c == QChar(0x2010) || c == QChar(0x2011) || c == QChar(0x00AD) || c == QChar(0xFFFE) || c == QChar(0x0002); }
+
+QString DocumentoPdf::cita() const
+{
+    static const QRegularExpression partida(QStringLiteral("(?:[\\x{FFFE}\\x{0002}\\x{00AD}]\\s*|(?<=\\p{Ll})[-\\x{2010}]\\s*[\\r\\n]+\\s*(?=\\p{Ll}))"));
+    return QString(m_elegido).remove(partida).simplified();
+}
+
+QVariantMap DocumentoPdf::localizar(int pagina, const QString &cita, int lejos)
 {
     const QString busca = llano(cita).simplified();
     if (busca.isEmpty())
         return {};
-    // La pedida y, si no está, las de alrededor, cada vez más lejos (hasta 30: más tardaría demasiado).
-    for (int d = 0; d <= 60; ++d) {
+    // La pedida y, si no está, las de alrededor, cada vez más lejos (más de 30 tardaría demasiado).
+    for (int d = 0; d <= 2 * lejos; ++d) {
         const int p = pagina + (d % 2 ? (d + 1) / 2 : -d / 2);
         if (p < 0 || p >= paginas())
             continue;
-        const QString t = llano(m_doc.getAllText(p).text());
-        // Los saltos de línea y los espacios repetidos cuentan como uno.
-        QString junto;
-        QList<int> donde;
-        for (int i = 0; i < t.size(); ++i)
-            if (t[i] != u' ' || (!junto.isEmpty() && !junto.endsWith(u' '))) {
-                junto += t[i];
-                donde += i;
-            }
-        const auto en = junto.indexOf(busca);
-        if (en < 0)
-            continue;
-        const int desde = donde[en], hasta = donde[en + busca.size() - 1];
-        QVariantList cajas;
-        for (const QPolygonF &b : m_doc.getSelectionAtIndex(p, desde, hasta - desde + 1).bounds())
-            cajas += caja(0, b.boundingRect());
-        return {{QStringLiteral("pagina"), p}, {QStringLiteral("cajas"), cajas}};
+        if (p != m_leida) {
+            m_textoLeido = llano(m_doc.getAllText(p).text());
+            m_leida = p;
+        }
+        // Los saltos de línea y los espacios repetidos cuentan como uno; si así no está, sin espacios ni guiones:
+        // dos programas pueden leer distinto el mismo PDF.
+        for (const bool pegado : {false, true}) {
+            const QString &t = m_textoLeido;
+            QString junto, que;
+            QList<int> donde;
+            for (const QChar x : busca)
+                if (!pegado || (x != u' ' && !esCorte(x)))
+                    que += x;
+            for (int i = 0; i < t.size(); ++i)
+                if (pegado ? t[i] != u' ' && !esCorte(t[i]) : t[i] != u' ' || (!junto.isEmpty() && !junto.endsWith(u' '))) {
+                    junto += t[i];
+                    donde += i;
+                }
+            const auto en = que.isEmpty() ? -1 : junto.indexOf(que);
+            if (en < 0)
+                continue;
+            const int desde = donde[en], hasta = donde[en + que.size() - 1];
+            QVariantList cajas;
+            for (const QPolygonF &b : m_doc.getSelectionAtIndex(p, desde, hasta - desde + 1).bounds())
+                cajas += caja(0, b.boundingRect());
+            return {{QStringLiteral("pagina"), p}, {QStringLiteral("cajas"), cajas}};
+        }
     }
     return {};
 }
 
-QVariantList DocumentoPdf::elegir(int pagina, const QPointF &desde, const QPointF &hasta)
+QVariantList DocumentoPdf::elegir(int pagina, const QPointF &desde, const QPointF &hasta, bool palabras)
 {
     QVariantList l;
     m_elegido.clear();
     if (pagina < 0 || pagina >= paginas())
         return l;
-    const QPdfSelection s = m_doc.getSelection(pagina, desde, hasta);
+    QPdfSelection s = m_doc.getSelection(pagina, desde, hasta);
+    if ((!s.isValid() || s.text().isEmpty()) && desde != hasta) {
+        // Qt pide que los dos extremos caigan en una letra. Si uno se queda fuera (pasado el final del renglón,
+        // entre dos líneas…), vale el punto del texto que tenga más cerca; si los dos están lejos, nada.
+        const auto lineas = m_doc.getAllText(pagina).bounds();
+        double cerca = 1e9;
+        const auto pegar = [&](const QPointF &p) {
+            QPointF mejor = p;
+            double menos = 1e9;
+            for (const QPolygonF &l : lineas) {
+                const QRectF r = l.boundingRect();
+                if (r.width() < 2 || r.height() < 2)
+                    continue;
+                const QPointF q(qBound(r.left() + 1, p.x(), r.right() - 1), qBound(r.top() + r.height() * 0.3, p.y(), r.bottom() - r.height() * 0.3));
+                const double dx = q.x() - p.x(), dy = q.y() - p.y(), d = dx * dx + 9 * dy * dy; // manda el renglón
+                if (d < menos) {
+                    menos = d;
+                    mejor = q;
+                }
+            }
+            cerca = qMin(cerca, menos);
+            return mejor;
+        };
+        const QPointF a = pegar(desde), b = pegar(hasta);
+        if (cerca < 64)
+            s = m_doc.getSelection(pagina, a, b);
+        if (s.isValid() && qMax(desde.x() - a.x(), hasta.x() - b.x()) > 1) { // pasado el final: también su última letra
+            const QString t = m_doc.getAllText(pagina).text();
+            int fin = s.endIndex();
+            while (fin < t.size() && fin - s.endIndex() < 2 && !t[fin].isSpace())
+                ++fin;
+            if (fin < t.size() && t[fin].isSpace() && fin > s.endIndex())
+                s = m_doc.getSelectionAtIndex(pagina, s.startIndex(), fin - s.startIndex());
+        }
+    }
+    if (palabras) {
+        if (!s.isValid() || s.text().isEmpty()) // un dedo quieto: lo que tenga debajo
+            s = m_doc.getSelection(pagina, desde - QPointF(4, 0), hasta + QPointF(4, 0));
+        if (s.isValid() && s.endIndex() > s.startIndex()) {
+            const QString t = m_doc.getAllText(pagina).text();
+            const auto letra = [&](int i) { return i >= 0 && i < t.size() && (t[i].isLetterOrNumber() || t[i].isMark() || esCorte(t[i])); };
+            int a = s.startIndex(), b = qMin(int(t.size()), s.endIndex());
+            while (letra(a) && letra(a - 1))
+                --a;
+            while (letra(b - 1) && letra(b))
+                ++b;
+            s = m_doc.getSelectionAtIndex(pagina, a, b - a);
+        }
+    }
     m_elegido = s.text();
     for (const QPolygonF &p : s.bounds())
         l += caja(0, p.boundingRect());

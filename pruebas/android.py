@@ -260,6 +260,17 @@ def pdf_y_audio():
         if nombre.endswith(".pdf"):
             pulsa("Índice y páginas", 2)
             foto("paginas")
+            # Subrayar con el dedo: pulsación larga y arrastrar.
+            adb("shell", "rm", "-f", "/sdcard/Download/prueba.pdf.notas.md")
+            pulsa("Índice y páginas", 1)
+            adb("shell", "input", "draganddrop", "200", "600", "700", "600", "1500")
+            time.sleep(1)
+            foto("seleccion")
+            pulsa("Categoría 2", 2)
+            foto("subrayado")
+            t = adb("shell", "cat", "/sdcard/Download/prueba.pdf.notas.md")
+            print(t)
+            ver("subrayar un PDF con el dedo", "“Prueba de PDF”" in t and "\U0001F7E2" in t)
         else:
             adb("shell", "rm", "-f", "/sdcard/Download/prueba.wav.notas.md")
             toca(416, 2265, 1) # en pausa: mientras avanza no se pueden leer los botones

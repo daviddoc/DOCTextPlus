@@ -9,6 +9,8 @@ FocusScope {
     required property var boveda
     property string deLaPestana: "" // el documento abierto, entero
     property string delAudio: ""    // lo que hay en el reproductor
+    property bool enPdf: false
+    signal anotarPedido(int que)
     signal sitioPedido(string archivo, string ancla, string cita)
     signal pestanaPedida(string archivo, int linea) // linea: -1, su vista; si no, el texto por ahí
     signal enlacePedido(string enlace)
@@ -39,6 +41,7 @@ FocusScope {
         else if (eligiendo)
             buscar.enfocarTodo()
     }
+    function senalar(id: string) { if (cuerpo.item) cuerpo.item.senalar(id) }
     readonly property bool eligiendo: que === 2 && elegido === ""
     function corto(a: string): string { return a.slice(a.lastIndexOf("/") + 1) }
 
@@ -84,13 +87,23 @@ FocusScope {
             onClicked: { raiz.ver(2); raiz.enfocar() }
         }
         Text {
-            anchors { left: atras.right; leftMargin: 4; right: abrir.left; rightMargin: 4; verticalCenter: parent.verticalCenter }
+            anchors { left: atras.right; leftMargin: 4; right: nueva.left; rightMargin: 4; verticalCenter: parent.verticalCenter }
             text: raiz.corto(raiz.visto)
             textFormat: Text.PlainText
             elide: Text.ElideMiddle
             font.pixelSize: 13
             font.weight: Font.DemiBold
             color: tema.texto
+        }
+        Boton {
+            id: nueva
+            anchors.right: abrir.left
+            visible: raiz.que === 1 || (raiz.que === 0 && raiz.enPdf)
+            width: visible ? implicitWidth : 0
+            soloIcono: true
+            icono: "document-edit"
+            text: raiz.que === 1 ? "Anotar este momento" : "Anotar lo seleccionado o la página"
+            onClicked: raiz.anotarPedido(raiz.que)
         }
         Boton {
             id: abrir
@@ -128,7 +141,8 @@ FocusScope {
         text: raiz.visto === "" ? "No hay ningún documento abierto."
             : raiz.visto.startsWith("content:") ? "Abierto desde otra aplicación no se pueden ver sus anotaciones."
             : panel.documento ? "Su archivo de notas no es del formato común."
-            : raiz.que === 1 ? "Todavía no tiene anotaciones. Pulsa el lápiz del reproductor para hacer la primera." : "Todavía no tiene anotaciones."
+            : raiz.que === 1 ? "Todavía no tiene anotaciones. Pulsa el lápiz para hacer la primera."
+            : raiz.que === 0 && raiz.enPdf ? "Todavía no tiene anotaciones. Selecciona un texto del PDF y anótalo, o pulsa el lápiz para anotar la página." : "Todavía no tiene anotaciones."
     }
 
     Campo {

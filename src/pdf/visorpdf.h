@@ -42,12 +42,13 @@ public:
     Q_INVOKABLE void buscar(const QString &texto);
     Q_INVOKABLE int paginaDe(int hallado) const { return hallado >= 0 && hallado < m_hallados.size() ? m_hallados[hallado].pagina : -1; }
     Q_INVOKABLE QVariantList marcasDe(int pagina) const; // { n, x, y, w, h }, en puntos
-    // Dónde está una cita: en esa página o en la más cercana. { pagina, cajas }; vacío si no aparece.
-    Q_INVOKABLE QVariantMap localizar(int pagina, const QString &cita);
+    // Dónde está una cita: en esa página o en la más cercana, hasta «lejos». { pagina, cajas }; vacío si no aparece.
+    Q_INVOKABLE QVariantMap localizar(int pagina, const QString &cita, int lejos = 30);
     // Lo que hay entre dos puntos de una página (en puntos): sus cajas. El texto queda para copiarlo.
-    Q_INVOKABLE QVariantList elegir(int pagina, const QPointF &desde, const QPointF &hasta);
+    Q_INVOKABLE QVariantList elegir(int pagina, const QPointF &desde, const QPointF &hasta, bool palabras = false); // «palabras»: enteras
     Q_INVOKABLE bool copiar() const;
     Q_INVOKABLE QString elegido() const { return m_elegido; }
+    Q_INVOKABLE QString cita() const; // lo elegido, en una línea y sin las palabras partidas
     // Por dónde se iba la última vez.
     Q_INVOKABLE QVariantMap lugar() const;
     Q_INVOKABLE void apuntarLugar(int pagina, double parte, double zoom) const;
@@ -77,6 +78,8 @@ private:
     QList<Hallado> m_hallados;
     QTimer m_busca;
     int m_porBuscar = 0;
+    int m_leida = -1; // la última página leída para localizar
+    QString m_textoLeido;
 };
 
 // Una página en pantalla. Se dibuja en otro hilo y se suelta al dejar de verse.

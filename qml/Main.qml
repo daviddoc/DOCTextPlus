@@ -166,6 +166,29 @@ ApplicationWindow {
             alternarDerecha()
         derecha.verAnotaciones(archivo)
     }
+    function anotarPdf(archivo: string, datos: var) {
+        const escribir = (titulo, texto, cat) => {
+            const r = boveda.anotarPdf(archivo, datos.donde, titulo, texto, cat)
+            if (r.ok)
+                datos.hecho()
+            return r
+        }
+        if (datos.cat > 0) { // directamente, con esa categoría
+            const r = escribir("", "", datos.cat)
+            if (r.ok)
+                anotado(archivo, datos.letrero)
+            else
+                fallo(r.mensaje)
+            return
+        }
+        const d = dlg(cAnotar)
+        d.preparar({ archivo: archivo, letrero: datos.letrero, cita: datos.cita, escribir: escribir })
+        d.open()
+    }
+    function anotado(archivo: string, letrero: string) {
+        derecha.mirarAnotaciones()
+        mostrarAviso("Anotado en " + letrero, () => verAnotacionesDe(archivo), false, "Ver")
+    }
     // … o en su pestaña. «linea»: el texto por ahí; -1, para estudiarlas.
     function abrirAnotacionesDe(archivo: string, linea: int) {
         cajonDerecho.close()
@@ -861,6 +884,7 @@ ApplicationWindow {
                 { id: "audio-foco", nombre: "Audio: ir al reproductor (teclado)", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.forceActiveFocus() },
                 { id: "audio-anotar", nombre: "Audio: anotar este momento", atajo: "Ctrl+Alt+G", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.anotar() },
                 { id: "audio-notas", nombre: "Audio: ver sus anotaciones", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.verNotas() },
+                { id: "pdf-anotar", nombre: "PDF: anotar lo seleccionado o la página", cuando: () => ventana.abierta && ventana.nota.pdf && !!ventana.vista && !!ventana.vista.visor, hacer: () => ventana.vista.visor.anotar(0) },
                 { id: "pdf-notas", nombre: "PDF: ver sus anotaciones", cuando: () => ventana.abierta && ventana.nota.pdf, hacer: () => ventana.verAnotacionesDe(ventana.nota.archivo) },
                 { id: "audio-cerrar", nombre: "Audio: cerrar el reproductor", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.cerrar() },
                 { id: "buscar-en-nota", nombre: "Buscar en la nota", atajo: "Ctrl+F", cuando: abierta, hacer: () => ventana.buscarEnNota(false) },
@@ -1405,6 +1429,14 @@ ApplicationWindow {
         boveda: ventana.boveda
         deLaPestana: ventana.abierta ? ventana.nota.archivo.replace(/\.notas\.md$/, "") : ""
         delAudio: ventana.reproductor ? ventana.reproductor.archivo : ""
+        onAnotarPedido: que => {
+            cajonDerecho.close()
+            if (que === 1 && ventana.reproductor)
+                ventana.reproductor.anotar()
+            else if (ventana.vista && ventana.vista.visor)
+                ventana.vista.visor.anotar(0)
+        }
+        enPdf: ventana.abierta && ventana.nota.pdf
         onSitioPedido: (archivo, ancla, cita) => { cajonDerecho.close(); ventana.irASitio(archivo, ancla, cita) }
         onPestanaPedida: (archivo, linea) => ventana.abrirAnotacionesDe(archivo, linea)
         onEnlacePedido: enlace => { cajonDerecho.close(); ventana.seguirLeido(/^[a-z]+:/i.test(enlace) ? enlace : "nota:" + decodeURI(enlace), false, -1) }
@@ -1547,6 +1579,8 @@ ApplicationWindow {
         onRenombrar: (ruta, nombre) => ventana.renombrarA(ruta, nombre)
         onEnlaceLeido: (enlace, nueva, linea) => ventana.seguirLeido(enlace, nueva, linea)
         onAnotacionesPedidas: archivo => ventana.verAnotacionesDe(archivo)
+        onAnotacionPulsada: (archivo, id) => { ventana.verAnotacionesDe(archivo); derecha.senalarAnotacion(id) }
+        onAnotarPdfPedido: (archivo, datos) => ventana.anotarPdf(archivo, datos)
         onSitioPedido: (archivo, ancla, cita) => ventana.abrirAnotado(archivo, ancla, cita)
     }
     property int cuandoBarra: prefs.valor("barra", 0) // 0: en pantallas táctiles, 1: siempre, 2: nunca
@@ -1565,14 +1599,19 @@ ApplicationWindow {
             function onCerrado() { cargaAudio.active = false; ventana.enfocar() }
             function onAviso(texto) { ventana.avisar(texto) }
             function onAnotacionesPedidas(archivo) { ventana.verAnotacionesDe(archivo) }
-            function onAnotarPedido(datos) { const d = ventana.dlg(cAnotarAudio); d.preparar(datos); d.open() }
+            function onAnotarPedido(datos) {
+                const d = ventana.dlg(cAnotar)
+                d.preparar({ archivo: datos.archivo, letrero: datos.momento, alCerrar: datos.seguir,
+                             escribir: (titulo, texto, cat) => ventana.boveda.anotarAudio(datos.archivo, datos.ms, datos.duracion, titulo, texto, cat) })
+                d.open()
+            }
         }
     }
     Component {
-        id: cAnotarAudio
-        AnotarAudio {
+        id: cAnotar
+        Anotar {
             boveda: ventana.boveda
-            onGuardado: (destino, momento) => { derecha.mirarAnotaciones(); ventana.mostrarAviso("Anotado en " + momento, () => ventana.verAnotacionesDe(destino.replace(/\.notas\.md$/, "")), false, "Ver") }
+            onGuardado: (destino, letrero) => ventana.anotado(destino.replace(/\.notas\.md$/, ""), letrero)
         }
     }
     BarraMovil {
