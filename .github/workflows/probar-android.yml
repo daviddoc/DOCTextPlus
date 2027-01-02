@@ -11,7 +11,6 @@ jobs:
     timeout-minutes: 45
     env:
       QT_VERSION: 6.12.1
-      NDK_VERSION: 27.2.12479018
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -22,7 +21,7 @@ jobs:
         run: |
           S="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$S" --licenses > /dev/null || true
-          "$S" "platforms;android-36" "build-tools;36.0.0" "ndk;$NDK_VERSION" > /dev/null
+          "$S" "platforms;android-36" "build-tools;36.0.0" > /dev/null
           sudo apt-get update -q > /dev/null
           sudo apt-get install -y -q imagemagick > /dev/null
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -33,6 +32,11 @@ jobs:
           pipx install "git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4"
           aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O "$RUNNER_TEMP/Qt" --archives qtbase qtdeclarative qtsvg icu -m qtpdf qtmultimedia
           aqt install-qt all_os android "$QT_VERSION" android_x86_64 -O "$RUNNER_TEMP/Qt" -m qtpdf qtmultimedia
+          # El NDK con el que está hecho ese Qt: con uno anterior, falta un símbolo de libc++ y la app no abre.
+          NDK=$(grep -o '"ndk_version": *"[^"]*"' "$RUNNER_TEMP/Qt/$QT_VERSION/android_x86_64/modules/Core.json" | head -1 | cut -d'"' -f4)
+          echo "NDK de Qt: $NDK"; test -n "$NDK"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" > /dev/null
+          echo "NDK_VERSION=$NDK" >> "$GITHUB_ENV"
       - name: Compilar
         run: |
           QT="$RUNNER_TEMP/Qt/$QT_VERSION"
