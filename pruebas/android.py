@@ -307,7 +307,9 @@ adb("install", "-r", "app.apk", falla=True)
 arranque()
 pdf_y_audio()
 adb("install", "-r", "teclado.apk", falla=True)
+time.sleep(8)
 lean = [i for i in adb("shell", "ime", "list", "-a", "-s").split() if "leantype" in i]
+print("Leantype:", lean)
 if lean:
     adb("shell", "ime", "enable", lean[0])
     adb("shell", "ime", "set", lean[0])
