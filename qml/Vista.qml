@@ -836,7 +836,7 @@ Item {
                 selectedTextColor: tema.texto
                 leftPadding: (raiz.opciones && raiz.opciones.nivel === "izquierda" ? 22 : 16) + (tema.anchoTexto === 2 ? Math.floor(raiz.sobra / 2) : 0)
                 rightPadding: 16 + (tema.anchoTexto === 2 ? Math.ceil(raiz.sobra / 2) : raiz.sobra)
-                cursorDelegate: tema.cursorForma !== 0 || tema.cursorColor !== "" || !tema.cursorParpadeo || ayudas.cursores > 1 ? elCursor : null
+                cursorDelegate: tema.tactil || tema.cursorForma !== 0 || tema.cursorColor !== "" || !tema.cursorParpadeo || ayudas.cursores > 1 ? elCursor : null
                 topPadding: 6
                 bottomPadding: 40
                 tabStopDistance: medida.advanceWidth * 4
