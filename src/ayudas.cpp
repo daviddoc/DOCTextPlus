@@ -950,6 +950,8 @@ bool Ayudas::eventFilter(QObject *quien, QEvent *evento)
 // Lo que llega del teclado de la pantalla, que casi nunca son teclas sueltas.
 bool Ayudas::delTeclado(QInputMethodEvent *m)
 {
+    if (m_callar)
+        return true; // lo que dice al soltar la palabra: ya está en el texto
     const QString texto = m->commitString();
     const bool vacio = texto.isEmpty() && m->preeditString().isEmpty() && !m->replacementLength();
     if (std::exchange(m_tragar, false) && vacio)
@@ -994,6 +996,8 @@ bool Ayudas::delTeclado(QInputMethodEvent *m)
         }
         return false;
     }
+    if (Tema::tactil() && !componiendo())
+        return delTecladoATodos(m);
     if (!texto.isEmpty()) { // una letra compuesta (á) o una palabra del móvil: en todos
         QInputMethodEvent resto(m->preeditString(), m->attributes());
         limpiar();
@@ -1011,6 +1015,64 @@ bool Ayudas::delTeclado(QInputMethodEvent *m)
         return true;
     }
     return false;
+}
+
+// El teclado de Android no manda letras: coge la palabra en la que está el cursor, la saca del texto y la vuelve a poner cambiada.
+// Aquí nunca se queda fuera: se mira qué ha cambiado de ella, y ese mismo cambio se hace en todos los cursores.
+bool Ayudas::delTecladoATodos(QInputMethodEvent *m)
+{
+    const QString nuevo = m->commitString() + m->preeditString();
+    const int n = m->replacementLength(), c = cursor(), tope = m_doc->characterCount() - 1;
+    if (nuevo.isEmpty() && n <= 0)
+        return false; // solo mueve el cursor
+    if (nuevo.isEmpty() && m->replacementStart() == -n) { // borrar
+        for (int i = 0; i < n; ++i)
+            enTodos([](QTextCursor &x) { x.deletePreviousChar(); }, i > 0);
+        m_cogida = {};
+        return true;
+    }
+    int a = qBound(0, c + m->replacementStart(), tope), b = qBound(a, a + n, tope);
+    // Él cuenta desde el principio del texto, y lo escrito en los cursores de más arriba la ha corrido.
+    if (n > 0 && !m_cogida.isNull() && m_cogida.selectionStart() <= c && m_cogida.selectionEnd() >= c && m_cogida.selectionEnd() - m_cogida.selectionStart() == n) {
+        a = m_cogida.selectionStart();
+        b = m_cogida.selectionEnd();
+    }
+    const QString viejo = m_nota->texto().mid(a, b - a);
+    int antes = 0, detras = 0;
+    const int corto = int(qMin(viejo.size(), nuevo.size()));
+    while (antes < corto && viejo[antes] == nuevo[antes])
+        ++antes;
+    while (detras < corto - antes && viejo[viejo.size() - 1 - detras] == nuevo[nuevo.size() - 1 - detras])
+        ++detras;
+    const int da = a + antes - c, db = b - detras - c;
+    const QString pone = nuevo.mid(antes, nuevo.size() - antes - detras);
+    const bool cambia = da != db || !pone.isEmpty();
+    if (cambia) {
+        enTodos([&](QTextCursor &x) {
+            if (!x.hasSelection()) {
+                const QTextBlock l = x.block();
+                const int p = x.position(), fin = l.position() + l.length() - 1;
+                x.setPosition(qBound(l.position(), p + da, fin));
+                x.setPosition(qBound(x.position(), p + db, fin), QTextCursor::KeepAnchor);
+            }
+            x.insertText(pone);
+        }, true);
+    }
+    m_cogida = {};
+    if (!m->preeditString().isEmpty()) { // la sigue recordando, pero como texto ya puesto
+        const int ini = cambia ? cursor() - int(pone.size()) - antes : a, fin = ini + int(nuevo.size());
+        if (ini >= 0) {
+            m_cogida = QTextCursor(m_doc);
+            m_cogida.setPosition(ini);
+            m_cogida.setPosition(fin, QTextCursor::KeepAnchor);
+        }
+        QScopedValueRollback guarda(m_callar, true);
+        teclado::soltar(false);
+    } else {
+        m_tragar = true; // pone el cursor donde él cree
+        QMetaObject::invokeMethod(this, [this] { m_tragar = false; }, Qt::QueuedConnection);
+    }
+    return true;
 }
 
 // Con el dedo, el cursor se pone al levantarlo y donde se tocó: entre medias sale el teclado y la nota se mueve.

@@ -15,7 +15,7 @@ ListView {
     signal arrastrada(int pestana, real x, real y) // en coordenadas del panel
     signal soltada(bool vale)
     signal cerrarPedido(int pestana)
-    signal menuPedido(int pestana)
+    signal menuPedido(int pestana, var debajo) // «debajo»: la pestaña, si ha sido con el dedo
 
     orientation: ListView.Horizontal
     boundsBehavior: Flickable.StopAtBounds
@@ -119,7 +119,7 @@ ListView {
                 movida = false
                 inicio = Qt.point(e.x, e.y)
             }
-            onPressAndHold: if (dedo) barra.menuPedido(pestana.index)
+            onPressAndHold: if (dedo) barra.menuPedido(pestana.index, pestana)
             onPositionChanged: e => {
                 if (!pressed || dedo || !(pressedButtons & Qt.LeftButton) || barra.count < 1)
                     return
@@ -144,7 +144,7 @@ ListView {
                 if (e.button === Qt.MiddleButton)
                     barra.cerrarPedido(pestana.index)
                 else if (e.button === Qt.RightButton)
-                    barra.menuPedido(pestana.index)
+                    barra.menuPedido(pestana.index, null)
                 else
                     barra.elegida(pestana.index)
             }

@@ -360,7 +360,7 @@ FocusScope {
                 cargaMenu.active = true
                 cargaMenu.item.linea = Math.floor(modelo.lineaDe(index, 0))
                 cargaMenu.item.trozo = tipo === 3 ? celdas.join("\t").replace(/<[^>]*>/g, "") : plano
-                cargaMenu.item.popup()
+                cargaMenu.item.aqui()
             }
 
             Component {

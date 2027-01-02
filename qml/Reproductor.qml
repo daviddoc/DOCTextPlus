@@ -52,11 +52,11 @@ FocusScope {
                 return false
             j = (j + l.length) % l.length
         }
-        motor.abrir(l[j], true)
+        motor.abrir(l[j], false) // si quedó a medias, por donde iba
         return true
     }
     function siguiente() { if (!otro(1)) aviso("Es el último audio de la carpeta.") }
-    function anterior() { if (motor.posicion > 4000 || !otro(-1)) motor.irA(0) }
+    function anterior() { if (!otro(-1)) motor.irA(0) }
     function cerrar() { motor.cerrar(); cerrado() }
     // Se para mientras se escribe; «seguir» lo reanuda si sonaba y sigue siendo el mismo.
     function anotar() {
@@ -145,7 +145,7 @@ FocusScope {
             x: raiz.estrecho ? (parent.width - width) / 2 : 6
             y: raiz.estrecho ? avance.height + 2 : 4
             spacing: 2
-            Boton { soloIcono: true; icono: "media-skip-backward"; text: "Anterior (o al principio)"; onClicked: raiz.anterior() }
+            Boton { soloIcono: true; icono: "media-skip-backward"; text: "Anterior"; onClicked: raiz.anterior() }
             Salto { text: "−" + raiz.atras; Accessible.name: "Atrás"; onClicked: raiz.saltar(-raiz.atras) }
             Boton { objectName: "audioPlay"; soloIcono: true; icono: motor.sonando ? "media-playback-pause" : "media-playback-start"; text: motor.sonando ? "Pausar" : "Reproducir"; atajo: "Espacio"; activo: true; onClicked: raiz.alternar() }
             Salto { text: "+" + raiz.adelante; Accessible.name: "Adelante"; onClicked: raiz.saltar(raiz.adelante) }

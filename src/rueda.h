@@ -1,8 +1,11 @@
 #pragma once
 
+#include "tema.h"
+
 #include <QMetaMethod>
 #include <QObject>
 #include <QQuickItem>
+#include <QPointingDevice>
 #include <QQuickWindow>
 #include <QWheelEvent>
 
@@ -17,6 +20,15 @@ public:
 protected:
     bool eventFilter(QObject *quien, QEvent *e) override
     {
+        // De paso, dónde se ha puesto el dedo: los menús que se abren con él salen ahí. QCursor no lo sabe.
+        if (quien == m_ventana && e->type() == QEvent::TouchBegin) {
+            if (const auto &p = static_cast<QTouchEvent *>(e)->points(); !p.isEmpty())
+                Tema::ponerDedo(p.first().scenePosition());
+        } else if (quien == m_ventana && e->type() == QEvent::MouseButtonPress) {
+            const auto *b = static_cast<QMouseEvent *>(e);
+            if (b->source() == Qt::MouseEventNotSynthesized && b->pointingDevice()->type() != QInputDevice::DeviceType::TouchScreen)
+                Tema::ponerDedo({-1, -1});
+        }
         if (quien != m_ventana || e->type() != QEvent::Wheel)
             return false;
         auto *r = static_cast<QWheelEvent *>(e);

@@ -1438,7 +1438,7 @@ ApplicationWindow {
             function onMenuPedido(ruta, carpeta) {
                 ventana.dlg(cMenuArbol).ruta = ruta
                 ventana.dlg(cMenuArbol).esCarpeta = carpeta
-                ventana.dlg(cMenuArbol).popup()
+                ventana.dlg(cMenuArbol).aqui()
             }
             function onMover(ruta, carpeta) { ventana.desdeArbol = true; ventana.mover(ruta, carpeta); if (!ventana.visto(cMover)) ventana.volverAlArbol() }
             function onRenombrar(ruta, carpeta) { if (ventana.boveda.escribible) { ventana.desdeArbol = true; ventana.dlg(cRenombrar).pedir(ruta, carpeta) } }
@@ -1474,7 +1474,7 @@ ApplicationWindow {
         onInsertarSnippet: i => { const x = ventana.boveda.snippet(i); ventana.insertar(x.texto, x.atras) }
         onInsertarPersona: i => ventana.insertar(ventana.boveda.persona(i), 0)
         onEditar: (tipo, i) => ventana.dlg(cFicha).pedir(tipo, i)
-        onMenuTitulo: linea => { ventana.dlg(cMenuTitulo).linea = linea; ventana.dlg(cMenuTitulo).popup() }
+        onMenuTitulo: linea => { ventana.dlg(cMenuTitulo).linea = linea; ventana.dlg(cMenuTitulo).aqui() }
         onRenombrarEtiqueta: etiqueta => ventana.dlg(cEtiqueta).pedir(etiqueta.replace(/^#/, ""))
         onAbrirArchivo: nombre => { cajonDerecho.close(); ventana.fallo(ventana.boveda.abrirDatos(nombre)) }
         onSalir: { cajonDerecho.close(); ventana.enfocar() }
@@ -1594,8 +1594,15 @@ ApplicationWindow {
         onAlternarIzquierda: ventana.alternarIzquierda()
         onAlternarDerecha: ventana.alternarDerecha()
         onMenuNota: boton => ventana.dlg(cMenuNota).popup(boton, 0, boton.height + 2)
-        onMenuPestana: i => { ventana.dlg(cMenuPestana).pestana = i; ventana.dlg(cMenuPestana).popup() }
-        onMenuTexto: ventana.dlg(cMenu).popup()
+        onMenuPestana: (i, debajo) => {
+            const m = ventana.dlg(cMenuPestana)
+            m.pestana = i
+            if (debajo) // con el dedo: bajo su pestaña
+                m.popup(debajo, 0, debajo.height + 2)
+            else
+                m.popup()
+        }
+        onMenuTexto: ventana.dlg(cMenu).aqui()
         onCerrarPedido: i => ventana.cerrarPestanas([i])
         onCarpetaPulsada: ruta => {
             ventana.panelVisto = true

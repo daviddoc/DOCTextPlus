@@ -2,6 +2,7 @@
 
 #include <QColor>
 #include <QObject>
+#include <QPointF>
 #include <QQuickImageProvider>
 
 // Colores de Breeze (KDE), en oscuro y en claro. En QML se usa como «tema».
@@ -40,6 +41,9 @@ public:
         return si;
 #endif
     }
+    // Dónde se ha tocado la pantalla por última vez, en la ventana; (-1, -1) si lo último ha sido el ratón.
+    Q_INVOKABLE static QPointF dedo() { return s_dedo; }
+    static void ponerDedo(const QPointF &p) { s_dedo = p; }
     static int letraNormal() { return tactil() ? 17 : 15; }
     int letra() const { return qRound(m_letra / m_escala); }
     int letraPuesta() const { return m_letra; }
@@ -90,6 +94,7 @@ signals:
     void cambioAncho();
 
 private:
+    static inline QPointF s_dedo{-1, -1};
     static QColor mezcla(const QColor &a, const QColor &b, double cuanto);
     void leer();
     int m_letra;

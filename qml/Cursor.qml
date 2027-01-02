@@ -17,6 +17,10 @@ Item {
         if (!editor || tema.cursorForma === 0)
             return
         // Lo que ocupa la letra de delante; al final de la línea, lo de un espacio.
+        if (editor.inputMethodComposing) { // el teclado tiene cogida la palabra: la letra siguiente no está en el texto, y lo de detrás empieza tras ella
+            ancho = editor.cursorRectangle.height * 0.5
+            return
+        }
         const p = editor.cursorPosition, a = editor.positionToRectangle(p), b = p < editor.length ? editor.positionToRectangle(p + 1) : a
         ancho = a.y === b.y && b.x > a.x + 1 && b.x - a.x < a.height * 3 ? b.x - a.x : a.height * 0.5
     }
@@ -26,8 +30,10 @@ Item {
         target: cursor.editor
         function onCursorRectangleChanged() { cursor.mirar() }
         function onTextChanged() { cursor.mirar() }
+        function onPreeditTextChanged() { cursor.mirar() }
     }
-    Connections { target: tema; function onCambioCursor() { cursor.mirar() } }
+    readonly property int forma: tema.cursorForma
+    onFormaChanged: Qt.callLater(cursor.mirar) // luego: con la de siempre, este cursor desaparece
     Timer {
         id: parpadeo
         interval: Math.max(300, Qt.styleHints.cursorFlashTime / 2)

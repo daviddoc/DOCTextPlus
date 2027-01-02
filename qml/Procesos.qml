@@ -843,7 +843,7 @@ FocusScope {
         property int fila: -1
         property int col: -1
         property var c: ({})
-        function abrir(f: int, c1: int) { fila = f; col = c1; c = raiz.modelo.celda(f, c1); popup() }
+        function abrir(f: int, c1: int) { fila = f; col = c1; c = raiz.modelo.celda(f, c1); aqui() }
         function poner(e: string) { const f = fila, c1 = col; Qt.callLater(() => raiz.contar(raiz.modelo.marcarUna(f, c1, e))) }
         onClosed: if (!tema.tactil) raiz.enfocar()
         Opcion { text: "Vacío"; atajo: "P"; visible: menu.c.clase !== "dato"; puesta: menu.c.estado === "p"; onTriggered: menu.poner("p") }
@@ -863,7 +863,7 @@ FocusScope {
             const l = raiz.modelo.columnasOrden(), i = l.findIndex(x => x.col === c)
             d = l[i] || { col: c, nombre: "", ponentes: [] }
             sigue = l[i + 1] || null
-            popup()
+            aqui()
         }
         onClosed: if (!tema.tactil) raiz.enfocar()
         Opcion { text: "Abrir su ficha"; onTriggered: Qt.callLater(raiz.abrir, menuEntidad.d.col) }

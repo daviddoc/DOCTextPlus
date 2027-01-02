@@ -403,6 +403,34 @@ def importar_y_repasar():
     adb("shell", "am", "force-stop", P)
 
 
+# El menú de la pestaña, junto a ella; los números de línea; y varios cursores con el teclado de la pantalla.
+def pestanas_y_cursores():
+    abre("hola uno\nhola dos\nhola tres\n")
+    foto("numeros")
+    pulsa("prueba", 1, largo=True)
+    foto("menu-pestana")
+    alto = [b[1] for p, _, t, d, b in nodos() if p == P and (d or t) == "Cerrar" and len(b) == 4]
+    ver("el menú de la pestaña sale a su lado", bool(alto) and min(alto) < 450)
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    adb("shell", "input", "tap", "260", str(int(linea(0)) - 110))
+    time.sleep(2)
+    foto("toque")
+    adb("shell", "input", "keycombination", "113", "57", "20") # Ctrl+Alt+abajo
+    time.sleep(1)
+    adb("shell", "input", "keycombination", "113", "57", "20")
+    time.sleep(2)
+    foto("tres-cursores")
+    k = Teclado(adb("shell", "settings", "get", "secure", "default_input_method").split("/")[0].strip())
+    k.mira("letras")
+    k.escribe("casa y perro")
+    foto("tres-escritos")
+    t = guardado()
+    print(t)
+    ver("varios cursores con el teclado de la pantalla", t.lower().count("casa y perro") == 3 and len(t) == 29 + 3 * 12)
+    adb("shell", "am", "force-stop", P)
+
+
 def pulsa(nombre, espera, largo=False):
     """Toca de verdad el botón que se llama así."""
     for p, _, t, d, b in nodos():
@@ -424,6 +452,7 @@ arranque()
 pdf_y_audio()
 desde_otras()
 importar_y_repasar()
+pestanas_y_cursores()
 if "corta" in sys.argv:
     print("MAL:", mal)
     sys.exit(1 if mal else 0)

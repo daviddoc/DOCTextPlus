@@ -193,6 +193,7 @@ private:
     bool editable() const;
     bool componiendo() const;
     void soltarTeclado(bool olvidar = true);
+    bool delTecladoATodos(QInputMethodEvent *m); // el de la pantalla, con varios cursores
     bool delTeclado(QInputMethodEvent *m); // si ya está hecho
     void tocar(const QMouseEvent *r);
     void levantar(bool toque);
@@ -250,7 +251,7 @@ private:
     QTextCursor m_dedo;       // dónde se ha tocado
     QPointF m_dedoEn;
     QTimer m_dedoQuieto;
-    bool m_abajo = false, m_enTeclado = false, m_tragar = false;
+    bool m_abajo = false, m_enTeclado = false, m_tragar = false, m_callar = false;
     QTextCursor m_celda;      // la última celda en la que se ha escrito
 
     bool m_entera = false;
@@ -269,6 +270,7 @@ private:
     int m_marcada = 0, m_sugDesde = -1, m_callado = -1;
     QRectF m_lugar;
 
+    QTextCursor m_cogida; // con varios cursores, la palabra que el teclado recuerda junto al principal
     QList<QTextCursor> m_otros; // del documento principal
     QVariantList m_marcasOtros;
     bool m_turnando = false, m_reenviando = false, m_parpadea = true;

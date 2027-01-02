@@ -14,6 +14,16 @@ Menu {
         }
         return Math.ceil(Math.min(ancho, tope - 16))
     }
+    // Donde se acaba de tocar: con el dedo, popup() lo pondría donde estuviera el ratón.
+    function aqui() {
+        const p = tema.dedo()
+        if (p.x < 0 || !parent) {
+            popup()
+            return
+        }
+        const q = parent.mapFromItem(null, p.x, p.y)
+        popup(q.x, q.y)
+    }
     margins: 8
     topPadding: 4
     bottomPadding: 4

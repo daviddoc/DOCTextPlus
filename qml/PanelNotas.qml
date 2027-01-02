@@ -31,7 +31,7 @@ Item {
     signal alternarIzquierda()
     signal alternarDerecha()
     signal menuPedido(var boton)
-    signal menuPestana(int pestana)
+    signal menuPestana(int pestana, var debajo)
     signal cerrarPedido(int pestana)
     signal carpetaPulsada(string carpeta)
     signal seccionPulsada(int linea)
@@ -61,7 +61,7 @@ Item {
             apagada: panel.varios && !panel.grupo.enfocado
             onElegida: i => { panel.enfocar(); panel.sesion.activar(i) }
             onCerrarPedido: i => { panel.enfocar(); panel.cerrarPedido(i) }
-            onMenuPedido: i => { panel.enfocar(); panel.menuPestana(i) }
+            onMenuPedido: (i, debajo) => { panel.enfocar(); panel.menuPestana(i, debajo) }
             onArrastrada: (i, x, y) => panel.arrastrada(i, x, y)
             onSoltada: vale => panel.soltada(vale)
         }

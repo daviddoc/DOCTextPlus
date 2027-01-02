@@ -286,11 +286,62 @@ static void conElDedo(Vistas &s)
         m.acabar();
         VER(s.texto() == "uno dxos tres");
     }
+    { // El teclado coge la palabra que se toca: con varios cursores no se duplica ni se borra.
+        s.nota("hola uno\nhola dos\nhola tres\n");
+        s.en(4);
+        s.ay()->anadirCursor(1);
+        s.ay()->anadirCursor(1);
+        VER(s.cursor() == 22 && s.ed()->property("inputMethodHints").toInt() & Qt::ImhSensitiveData);
+        m.coger(18, 22, s.texto());
+        VER(s.texto() == "hola uno\nhola dos\nhola tres\n" && s.ay()->cursores() == 3);
+        m.escribir("s");
+        VER(s.texto() == "holas uno\nholas dos\nholas tres\n");
+        m.escribir("ab");
+        m.borrar();
+        VER(s.texto() == "holasa uno\nholasa dos\nholasa tres\n" && s.ay()->cursores() == 3);
+        m.escribir(" y");
+        VER(s.texto() == "holasa y uno\nholasa y dos\nholasa y tres\n");
+        m.acabar();
+        VER(s.texto() == "holasa y uno\nholasa y dos\nholasa y tres\n");
+        s.t(Qt::Key_Escape);
+        VER(!(s.ed()->property("inputMethodHints").toInt() & Qt::ImhSensitiveData));
+        // A mitad de palabra.
+        s.nota("casa\ncasa\n");
+        s.en(2);
+        s.ay()->anadirCursor(1);
+        m.coger(5, 9, s.texto());
+        m.escribir("x");
+        m.acabar();
+        VER(s.texto() == "casax\ncasax\n");
+        s.t(Qt::Key_Escape);
+    }
+    { // El cursor de bloque ocupa una letra, aunque el teclado tenga cogida la palabra.
+        Tema::actual()->ponerCursorForma(1);
+        s.nota("una casas aqui\n");
+        s.en(6);
+        const std::function<QQuickItem *(QQuickItem *)> busca = [&](QQuickItem *i) -> QQuickItem * {
+            for (QQuickItem *h : i->childItems()) {
+                if (h->property("comparte").isValid() && h->property("ancho").isValid())
+                    return h;
+                if (auto *r = busca(h))
+                    return r;
+            }
+            return nullptr;
+        };
+        QQuickItem *bloque = busca(s.ed());
+        const double normal = bloque ? bloque->property("ancho").toDouble() : 0;
+        m.coger(4, 9, s.texto());
+        VER(bloque && normal > 4 && bloque->property("ancho").toDouble() < normal * 1.5);
+        m.acabar();
+        Tema::actual()->ponerCursorForma(0);
+    }
     { // Varios cursores.
         s.nota("ab\nab\n");
         s.en(2);
         s.ay()->anadirCursor(1);
-        m.escribir("cd ");
+        m.escribir("cd");
+        VER(s.texto() == "abcd\nabcd\n" && s.ay()->cursores() == 2); // a la vez en los dos, sin esperar a acabar la palabra
+        m.escribir(" ");
         VER(s.texto() == "abcd \nabcd \n" && s.ay()->cursores() == 2);
         m.borrar();
         m.borrar();

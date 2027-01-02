@@ -151,6 +151,7 @@ FocusScope {
 
     property int elegida: -1 // la página
     property var cajas: []
+    property real dedoY: 0 // por dónde va el dedo al elegir
     function soltar() { elegida = -1; cajas = [] }
 
     // ---------- Anotaciones ----------
@@ -470,6 +471,7 @@ FocusScope {
                         function marca(x: real, y: real) {
                             raiz.cajas = doc.elegir(hoja.index, Qt.point(desde.x / raiz.escala, desde.y / raiz.escala), Qt.point(x / raiz.escala, y / raiz.escala), tema.tactil)
                             raiz.elegida = hoja.index
+                            raiz.dedoY = mapToItem(raiz, x, y).y
                         }
                         onPressed: e => { paginas.forceActiveFocus(); raiz.soltar(); desde = Qt.point(e.x, e.y); eligiendo = !tema.tactil }
                         onPressAndHold: e => { if (tema.tactil) { eligiendo = true; marca(e.x, e.y) } }
@@ -496,7 +498,8 @@ FocusScope {
     }
     Rectangle { // con el dedo: lo que se puede hacer con lo seleccionado
         visible: tema.tactil && raiz.cajas.length > 0
-        anchors { bottom: parent.bottom; bottomMargin: 16; horizontalCenter: parent.horizontalCenter }
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: raiz.dedoY > parent.height - height - 40 ? 60 : parent.height - height - 16 // que no tape lo elegido
         width: acciones.width + 12
         height: acciones.height + 12
         radius: 10
@@ -507,26 +510,39 @@ FocusScope {
             id: acciones
             anchors.centerIn: parent
             spacing: 4
-            Row { // subrayar de un toque, con esa categoría
+            Grid { // subrayar de un toque, con esa categoría
+                id: cats
+                readonly property var nombres: {
+                    anotadas.total
+                    if (raiz.cajas.length === 0)
+                        return []
+                    return (anotadas.es ? anotadas.todasLasCategorias() : raiz.boveda.nombresDeCategorias().map((x, i) => ({ n: i, nombre: x }))).slice(1)
+                }
                 anchors.horizontalCenter: parent.horizontalCenter
+                columns: raiz.width >= 640 ? 4 : 2
+                spacing: 4
                 Repeater {
-                    model: 8
-                    Item {
-                        required property int index
-                        width: Math.min(44, (raiz.width - 40) / 8)
-                        height: 44
+                    model: cats.nombres
+                    Rectangle {
+                        id: ficha
+                        required property var modelData
+                        width: Math.min(172, (raiz.width - 32) / cats.columns)
+                        height: 42
+                        radius: 6
+                        color: tocar.pressed ? tema.pulsado : tema.vista
                         Accessible.role: Accessible.Button
-                        Accessible.name: "Categoría " + (index + 1)
-                        Accessible.onPressAction: raiz.anotar(index + 1)
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 30
-                            height: 30
-                            radius: 15
-                            color: raiz.colores[parent.index + 1]
-                            Text { anchors.centerIn: parent; text: parent.parent.index + 1; font.pixelSize: 14; font.bold: true; color: "#202326" }
+                        Accessible.name: modelData.nombre
+                        Accessible.onPressAction: raiz.anotar(modelData.n)
+                        Rectangle { id: punto; x: 10; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 18; radius: 9; color: raiz.colores[ficha.modelData.n] }
+                        Text {
+                            anchors { left: punto.right; leftMargin: 9; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                            text: ficha.modelData.nombre
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            font.pixelSize: 15
+                            color: tema.texto
                         }
-                        MouseArea { anchors.fill: parent; onClicked: raiz.anotar(parent.index + 1) }
+                        MouseArea { id: tocar; anchors.fill: parent; onClicked: raiz.anotar(ficha.modelData.n) }
                     }
                 }
             }

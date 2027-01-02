@@ -167,7 +167,7 @@ FocusScope {
             lista.positionViewAtIndex(i, ListView.Contain)
     }
     function abrirCategorias(cual: string) { categorias.abrir(cual) }
-    function abrirMenu(f: var) { marcada = f.ln; menu.f = f; menu.popup() }
+    function abrirMenu(f: var) { marcada = f.ln; menu.f = f; menu.aqui() }
 
     // Con las flechas, por las columnas de la semana y del tablero.
     function moverMarca(dx: int, dy: int) {

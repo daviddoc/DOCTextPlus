@@ -825,6 +825,9 @@ Item {
                 wrapMode: raiz.partir ? TextEdit.Wrap : TextEdit.NoWrap
                 selectByMouse: true
                 persistentSelection: true
+                // Con varios cursores, el teclado de la pantalla ha de escribir letra a letra: sin palabras a medias ni correcciones.
+                inputMethodHints: tema.tactil && ayudas.cursores > 1 ? Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase : Qt.ImhNone
+                onInputMethodHintsChanged: if (tema.tactil && activeFocus && Qt.inputMethod.visible) Qt.inputMethod.show() // que se entere
                 activeFocusOnPress: !tema.tactil // con el dedo, solo al tocar, no al desplazar: lo lleva Ayudas
                 font.family: tema.letraEditor
                 font.pixelSize: tema.letra

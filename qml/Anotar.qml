@@ -130,7 +130,7 @@ Popup {
                     required property int index
                     readonly property var colores: tema.claro ? ["#6b737c", "#c99700", "#2b8a3e", "#d6336c", "#1971c2", "#e8590c", "#7048e8", "#0c8599", "#66800b"]
                                                               : ["#8a9199", "#ffd43b", "#51cf66", "#ff6b6b", "#4dabf7", "#ffa94d", "#b197fc", "#3bc9db", "#a9b665"]
-                    text: index + "  " + modelData
+                    text: tema.tactil ? "  " + modelData : index + "  " + modelData // los números son de Alt+número
                     elegido: caja.cat === index
                     onClicked: caja.cat = index
                     Rectangle { x: 5; anchors.verticalCenter: parent.verticalCenter; width: 5; height: 14; radius: 2; color: parent.colores[parent.index] }

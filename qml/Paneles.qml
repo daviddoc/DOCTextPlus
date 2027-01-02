@@ -20,7 +20,7 @@ Item {
     signal alternarIzquierda()
     signal alternarDerecha()
     signal menuNota(var boton)
-    signal menuPestana(int pestana)
+    signal menuPestana(int pestana, var debajo)
     signal menuTexto()
     signal cerrarPedido(int pestana)
     signal carpetaPulsada(string carpeta)
@@ -98,7 +98,7 @@ Item {
             onAlternarIzquierda: paneles.alternarIzquierda()
             onAlternarDerecha: paneles.alternarDerecha()
             onMenuPedido: boton => paneles.menuNota(boton)
-            onMenuPestana: i => paneles.menuPestana(i)
+            onMenuPestana: (i, debajo) => paneles.menuPestana(i, debajo)
             onCerrarPedido: i => paneles.cerrarPedido(i)
             onCarpetaPulsada: c => paneles.carpetaPulsada(c)
             onSeccionPulsada: linea => { if (vista) { vista.irALinea(linea); vista.enfocar() } }
@@ -124,7 +124,7 @@ Item {
             width: Math.max(1, sitio.width)
             height: Math.max(1, sitio.height)
             ajustar: paneles.ajustar
-            numerar: paneles.numerar && paneles.ancha
+            numerar: paneles.numerar
             cabe: paneles.ancha && width > 560
             opciones: paneles.opciones
             comandos: paneles.comandos
