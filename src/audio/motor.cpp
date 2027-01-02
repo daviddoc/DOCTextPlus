@@ -117,6 +117,7 @@ void MotorAudio::abrir(const QString &archivo, bool desdeCero)
     }
     apuntar();
     const qint64 desde = desdeCero ? 0 : guardado(archivo);
+    m_archivo.clear(); // al parar vuelve a apuntar, y sería el cero
     m_medio->stop();
     m_archivo = archivo;
     m_ir = desde;
