@@ -9,7 +9,9 @@ FocusScope {
     required property var boveda
     property string deLaPestana: "" // el documento abierto, entero
     property string delAudio: ""    // lo que hay en el reproductor
-    property bool enPdf: false
+    property bool anotable: false
+    signal compartirPedido(string archivo)
+    signal guardarPedido(string archivo)
     signal anotarPedido(int que)
     signal sitioPedido(string archivo, string ancla, string cita)
     signal pestanaPedida(string archivo, int linea) // linea: -1, su vista; si no, el texto por ahí
@@ -98,11 +100,11 @@ FocusScope {
         Boton {
             id: nueva
             anchors.right: abrir.left
-            visible: raiz.que === 1 || (raiz.que === 0 && raiz.enPdf)
+            visible: raiz.que === 1 || (raiz.que === 0 && raiz.anotable)
             width: visible ? implicitWidth : 0
             soloIcono: true
             icono: "document-edit"
-            text: raiz.que === 1 ? "Anotar este momento" : "Anotar lo seleccionado o la página"
+            text: raiz.que === 1 ? "Anotar este momento" : "Anotar lo seleccionado (o por donde vas)"
             onClicked: raiz.anotarPedido(raiz.que)
         }
         Boton {
@@ -117,9 +119,31 @@ FocusScope {
         }
     }
 
+    Item { // las de un documento de la nube
+        id: aparte
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        visible: cuerpo.active && raiz.boveda.notasAparte(raiz.visto)
+        height: visible ? Math.max(46, dice.implicitHeight + 12) : 0
+        Rectangle { width: parent.width; height: 1; color: tema.borde; opacity: 0.6 }
+        Text {
+            id: dice
+            anchors { left: parent.left; leftMargin: 10; right: llevar.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
+            text: "Guardadas dentro de DOCTextPlus"
+            wrapMode: Text.Wrap
+            font.pixelSize: 12
+            color: tema.tenue
+        }
+        Row {
+            id: llevar
+            anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+            visible: Qt.platform.os === "android"
+            Boton { soloIcono: true; icono: "document-save"; text: "Guardarlas en otro sitio"; onClicked: raiz.guardarPedido(raiz.visto) }
+            Boton { soloIcono: true; icono: "document-share"; text: "Compartirlas"; onClicked: raiz.compartirPedido(raiz.visto) }
+        }
+    }
     Loader {
         id: cuerpo
-        anchors { left: parent.left; right: parent.right; top: cabeza.bottom; bottom: parent.bottom }
+        anchors { left: parent.left; right: parent.right; top: cabeza.bottom; bottom: aparte.top }
         active: anotadas.es && !raiz.eligiendo
         sourceComponent: Anotaciones {
             modelo: anotadas
@@ -139,10 +163,9 @@ FocusScope {
         font.pixelSize: 14
         color: tema.tenue
         text: raiz.visto === "" ? "No hay ningún documento abierto."
-            : raiz.visto.startsWith("content:") ? "Abierto desde otra aplicación no se pueden ver sus anotaciones."
             : panel.documento ? "Su archivo de notas no es del formato común."
             : raiz.que === 1 ? "Todavía no tiene anotaciones. Pulsa el lápiz para hacer la primera."
-            : raiz.que === 0 && raiz.enPdf ? "Todavía no tiene anotaciones. Selecciona un texto del PDF y anótalo, o pulsa el lápiz para anotar la página." : "Todavía no tiene anotaciones."
+            : raiz.que === 0 && raiz.anotable ? "Todavía no tiene anotaciones. Selecciona un texto y anótalo, o pulsa el lápiz para anotar por donde vas." : "Todavía no tiene anotaciones."
     }
 
     Campo {

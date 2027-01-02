@@ -2,6 +2,8 @@
 #include "texto.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QMimeDatabase>
 #include <QDir>
@@ -253,6 +255,47 @@ QString Externos::rutaReal(const QString &direccion)
     return {};
 }
 
+static QString carpetaDeCopias() { return QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/abiertos"); }
+
+bool Externos::esCopia(const QString &ruta) { return ruta.startsWith(carpetaDeCopias() + u'/'); }
+
+void Externos::traer(const QString &direccion)
+{
+    const QString real = rutaReal(direccion);
+    if (!real.isEmpty()) {
+        QFile f(real);
+        if (f.open(QIODevice::ReadOnly)) {
+            emit abierta(real);
+            return;
+        }
+    }
+    const QString n = nombre(direccion);
+    emit esperando(tr("Abriendo «%1»…").arg(n));
+    const QString carpeta = carpetaDeCopias() + u'/' + QString::fromLatin1(QCryptographicHash::hash(direccion.toUtf8(), QCryptographicHash::Sha1).toHex().left(12));
+    encargar([direccion, carpeta, n, yo = QPointer<Externos>(this)]() -> std::function<void()> {
+        // Las de hace más de una semana ya no hacen falta.
+        for (const QFileInfo &f : QDir(carpetaDeCopias()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot))
+            if (f.filePath() != carpeta && f.lastModified().daysTo(QDateTime::currentDateTime()) > 7)
+                QDir(f.filePath()).removeRecursively();
+        const QString nueva = carpeta + QStringLiteral("/nueva.tmp"), suya = carpeta + u'/' + n;
+        QFile::remove(nueva);
+        QString error;
+        bool bien = copiar(direccion, nueva, &error);
+        if (bien) {
+            QFile::remove(suya);
+            bien = QFile::rename(nueva, suya);
+        }
+        return [yo, bien, suya, error, n] {
+            if (!yo)
+                return;
+            if (bien)
+                emit yo->abierta(suya);
+            else
+                emit yo->fallo(tr("No se puede abrir «%1». %2").arg(n, error));
+        };
+    });
+}
+
 QString Externos::titulo(const QString &ruta) const
 {
     return nombreDeNota(esExterna(ruta) ? nombre(ruta) : ruta);
@@ -290,6 +333,8 @@ void Externos::recoger()
             apuntar(ruta, o.value(QStringLiteral("nombre")).toString(), o.value(QStringLiteral("escribe")).toBool());
             if (tipo == QLatin1String("guardada"))
                 emit guardada(ruta);
+            else if (const QString t = tipoDeAdjunto(nombre(ruta)); esDireccion(ruta) && (t == QLatin1String("pdf") || t == QLatin1String("audio")))
+                traer(ruta);
             else
                 emit abierta(ruta);
         }

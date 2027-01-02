@@ -363,7 +363,7 @@ static void anotarUnPdf()
 {
     const QString donde = QStringLiteral("anotar pdf");
     QString error;
-    anotar::Pdf p;
+    anotar::Sitio p;
     p.archivo = QStringLiteral("Guía #1.pdf");
     p.ahora = QDateTime::fromString(QStringLiteral("2027-01-02T01:00:00Z"), Qt::ISODate);
     p.pagina = 16;
@@ -371,34 +371,34 @@ static void anotarUnPdf()
     p.cat = 2;
     p.conIndice = true;
     p.capitulos = {{QStringLiteral("3. Metodología"), 1, 12}, {QStringLiteral("3.2 Muestra"), 2, 15}};
-    const QString uno = anotar::pdf({}, p, &error);
+    const QString uno = anotar::documento({}, p, &error);
     notasdoc::Documento d;
     VER(notasdoc::leer(uno, d) == notasdoc::Bien && notasdoc::escribir(d) == uno);
     VER(d.cab.tipo == QLatin1String("pdf") && d.cab.estructura == QLatin1String("indice") && d.secciones.size() == 2 && d.secciones[1].nivel == 2 && d.secciones[1].ancla == QLatin1String("page=15"));
     VER(d.notas.size() == 1 && d.notas[0].sec == 1 && d.notas[0].ancla == QLatin1String("page=16") && d.notas[0].etiqueta == QLatin1String("p. 16") && d.notas[0].cita == QLatin1String("La muestra es la parte"));
     // El mismo texto, aunque lo corten de otra forma, no se repite.
     p.cita = QStringLiteral("La mues- tra es la parte");
-    VER(anotar::pdf(uno, p, &error).isEmpty() && !error.isEmpty());
+    VER(anotar::documento(uno, p, &error).isEmpty() && !error.isEmpty());
     // Encima en la misma página; en el capítulo de fuera; y antes de todos los capítulos.
     p.cita = QStringLiteral("encima");
     p.debajo = {d.notas[0].id};
-    const QString dos = anotar::pdf(uno, p, &error);
+    const QString dos = anotar::documento(uno, p, &error);
     p.debajo.clear();
     p.cita.clear();
     p.titulo = QStringLiteral("De la página");
     p.pagina = 13;
     p.capitulos = {{QStringLiteral("3. Metodología"), 1, 12}};
-    const QString tres = anotar::pdf(dos, p, &error);
+    const QString tres = anotar::documento(dos, p, &error);
     p.pagina = 2;
     p.capitulos.clear();
-    const QString cuatro = anotar::pdf(tres, p, &error);
+    const QString cuatro = anotar::documento(tres, p, &error);
     // Un capítulo nuevo entre los que hay, y otro al final.
     p.pagina = 14;
     p.capitulos = {{QStringLiteral("3. Metodología"), 1, 12}, {QStringLiteral("3.1 Población"), 2, 14}};
-    const QString cinco = anotar::pdf(cuatro, p, &error);
+    const QString cinco = anotar::documento(cuatro, p, &error);
     p.pagina = 30;
     p.capitulos = {{QStringLiteral("4. Resultados"), 1, 29}};
-    const QString seis = anotar::pdf(cinco, p, &error);
+    const QString seis = anotar::documento(cinco, p, &error);
     VER(notasdoc::leer(seis, d) == notasdoc::Bien && notasdoc::escribir(d) == seis);
     QStringList orden;
     for (const notasdoc::Nota &n : std::as_const(d.notas))
@@ -409,9 +409,9 @@ static void anotarUnPdf()
     p.pagina = 29;
     p.capitulos = {{QStringLiteral("3. Metodología"), 1, 12}, {QStringLiteral("3.2 Muestra"), 2, 15}};
     p.seccionesDebajo = {QStringLiteral("4. Resultados")};
-    VER(notasdoc::leer(anotar::pdf(seis, p, &error), d) == notasdoc::Bien && d.notas[5].ancla == QLatin1String("page=29") && d.notas[5].sec == 2 && d.secciones.size() == 4);
+    VER(notasdoc::leer(anotar::documento(seis, p, &error), d) == notasdoc::Bien && d.notas[5].ancla == QLatin1String("page=29") && d.notas[5].sec == 2 && d.secciones.size() == 4);
     // Los ejemplos del paquete: lo que había sigue letra por letra.
-    QStringList antes = seis.split(u'\n'), luego = anotar::pdf(seis, p, &error).split(u'\n');
+    QStringList antes = seis.split(u'\n'), luego = anotar::documento(seis, p, &error).split(u'\n');
     for (const QString &x : std::as_const(antes))
         if (!x.startsWith(QLatin1String("actualizado:")))
             VER(luego.contains(x));

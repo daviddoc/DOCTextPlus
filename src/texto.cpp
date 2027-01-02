@@ -248,32 +248,127 @@ QString citaDeEnlace(const QString &texto, const QString &destino, int linea)
     return mejor < 0 ? QString() : cita.match(lineas[mejor]).captured(1).replace(barra, QStringLiteral("\\1"));
 }
 
-int lineaDeAncla(const QString &texto, const QString &ancla, const QString &cita, bool *hallada)
+Localizador::Llano Localizador::llano(const QString &t, bool sinMarcas)
+{
+    Llano r;
+    const auto poner = [&](QChar c, int i) {
+        if (c.isSpace()) {
+            if (sinMarcas || r.texto.isEmpty() || r.texto.endsWith(u' '))
+                return;
+            c = u' ';
+        }
+        r.texto += c;
+        r.donde += i;
+    };
+    static const QRegularExpression principio(QStringLiteral("\\G[ \\t]*(?:>[ \\t]*)*(?:#{1,6}[ \\t]+|(?:[-*+]|\\d+[.)])[ \\t]+(?:\\[.\\][ \\t]+)?)?"));
+    bool nueva = true;
+    for (int i = 0; i < t.size(); ++i) {
+        if (sinMarcas) {
+            if (nueva) {
+                nueva = false;
+                if (const auto m = principio.match(t, i); m.hasMatch() && m.capturedLength() > 0) {
+                    i += int(m.capturedLength());
+                    if (i >= t.size())
+                        break;
+                }
+            }
+            const QChar c = t[i];
+            if (c == u'\n') {
+                nueva = true;
+                continue;
+            }
+            if (QStringView(u"*_`~=\\|").contains(c))
+                continue;
+            if (c == u'[') { // de un enlace, lo que se lee
+                if (i + 1 < t.size() && t[i + 1] == u'[') {
+                    const auto fin = t.indexOf(QLatin1String("]]"), i), barra = t.indexOf(u'|', i);
+                    if (fin > 0 && barra > 0 && barra < fin)
+                        i = int(barra);
+                }
+                continue;
+            }
+            if (c == u']') {
+                if (i + 1 < t.size() && t[i + 1] == u'(') {
+                    const auto fin = t.indexOf(u')', i);
+                    if (fin > 0 && fin - i < 2000 && !QStringView(t).mid(i, fin - i).contains(u'\n'))
+                        i = int(fin);
+                }
+                continue;
+            }
+        }
+        poner(t[i], i);
+    }
+    return r;
+}
+
+Localizador::Localizador(const QString &texto) : m_suave(llano(texto, false)), m_fuerte(llano(texto, true)), m_lineas{0}
+{
+    for (int i = 0; i < texto.size(); ++i)
+        if (texto[i] == u'\n')
+            m_lineas += i + 1;
+}
+
+int Localizador::lineaDe(int p) const { return int(std::upper_bound(m_lineas.cbegin(), m_lineas.cend(), p) - m_lineas.cbegin()) - 1; }
+
+std::pair<int, int> Localizador::tramo(const QString &ancla, const QString &cita) const
 {
     static const QRegularExpression re(QStringLiteral("\\AL(\\d+)"), QRegularExpression::CaseInsensitiveOption);
     const int pedida = qMax(0, re.match(ancla).captured(1).toInt() - 1);
-    // Todo seguido, con los espacios y saltos juntos, sabiendo de qué línea es cada letra.
-    QString llano;
-    QList<int> lineas;
-    int linea = 0;
-    for (const QChar c : texto) {
-        if (!c.isSpace()) {
-            llano += c;
-            lineas += linea;
-        } else if (!llano.isEmpty() && !llano.endsWith(u' ')) {
-            llano += u' ';
-            lineas += linea;
+    for (const bool fuerte : {false, true}) {
+        const Llano &l = fuerte ? m_fuerte : m_suave;
+        const QString busca = fuerte ? llano(cita, true).texto : cita.simplified();
+        if (busca.isEmpty())
+            continue;
+        std::pair<int, int> mejor{-1, -1};
+        int lejos = 0;
+        for (auto i = l.texto.indexOf(busca, 0, Qt::CaseInsensitive); i >= 0; i = l.texto.indexOf(busca, i + 1, Qt::CaseInsensitive)) {
+            const int d = qAbs(lineaDe(l.donde[i]) - pedida);
+            if (mejor.first < 0 || d < lejos) {
+                mejor = {l.donde[i], l.donde[i + busca.size() - 1] + 1};
+                lejos = d;
+            }
         }
-        if (c == u'\n')
-            ++linea;
+        if (mejor.first >= 0)
+            return mejor;
     }
-    const QString busca = cita.simplified();
-    int mejor = -1;
-    if (!busca.isEmpty())
-        for (auto i = llano.indexOf(busca, 0, Qt::CaseInsensitive); i >= 0; i = llano.indexOf(busca, i + 1, Qt::CaseInsensitive))
-            if (mejor < 0 || qAbs(lineas[i] - pedida) < qAbs(mejor - pedida))
-                mejor = lineas[i];
+    return {-1, -1};
+}
+
+QString citaDeMarkdown(const QString &markdown)
+{
+    static const QRegularExpression principio(QStringLiteral("^[ \\t]*(?:>[ \\t]*)*(?:#{1,6}[ \\t]+|(?:[-*+]|\\d+[.)])[ \\t]+(?:\\[.\\][ \\t]+)?)?"), QRegularExpression::MultilineOption),
+        alias(QStringLiteral("!?\\[\\[(?:[^\\]|\\n]*\\|)?([^\\]\\n]*)\\]\\]")), enlace(QStringLiteral("!?\\[([^\\]\\n]*)\\]\\([^)\\n]*\\)")),
+        cortado(QStringLiteral("!?\\[+(?=[^\\]]*\\z)|\\](?:\\([^)\\n]*\\)?)?\\z")), // un enlace a medio seleccionar
+        marcas(QStringLiteral("\\*\\*|~~|==|`|(?<![\\p{L}\\p{N}])_+(?=\\S)|(?<=\\S)_+(?![\\p{L}\\p{N}])|(?<!\\s)\\*|\\*(?!\\s)"));
+    QString r = markdown;
+    return r.remove(principio).replace(alias, QStringLiteral("\\1")).replace(enlace, QStringLiteral("\\1")).remove(marcas).remove(cortado).simplified();
+}
+
+std::pair<int, int> Localizador::parte(const QString &cita) const
+{
+    const auto t = tramo({}, cita);
+    if (t.first >= 0 || m_fuerte.texto.isEmpty())
+        return t;
+    // La cita pasa de este trozo: está entero en ella, o es su principio o su final.
+    const QString c = llano(cita, true).texto.toLower(), b = m_fuerte.texto.toLower();
+    if (c.contains(b))
+        return {m_fuerte.donde.first(), m_fuerte.donde.last() + 1};
+    const int n = int(qMin(c.size(), b.size()));
+    for (int k = n; k > 2; --k) {
+        if (QStringView(b).right(k) == QStringView(c).left(k))
+            return {m_fuerte.donde[b.size() - k], m_fuerte.donde.last() + 1};
+        if (QStringView(b).left(k) == QStringView(c).right(k))
+            return {m_fuerte.donde.first(), m_fuerte.donde[k - 1] + 1};
+    }
+    return {-1, -1};
+}
+
+int lineaDeAncla(const QString &texto, const QString &ancla, const QString &cita, bool *hallada)
+{
+    static const QRegularExpression re(QStringLiteral("\\AL(\\d+)"), QRegularExpression::CaseInsensitiveOption);
+    const Localizador l(texto);
+    const auto t = cita.simplified().isEmpty() ? std::pair<int, int>{-1, -1} : l.tramo(ancla, cita);
     if (hallada)
-        *hallada = busca.isEmpty() || mejor >= 0;
-    return mejor >= 0 ? mejor : qMin(pedida, linea);
+        *hallada = cita.simplified().isEmpty() || t.first >= 0;
+    return t.first >= 0 ? l.lineaDe(t.first) : qMin(qMax(0, re.match(ancla).captured(1).toInt() - 1), int(texto.count(u'\n')));
 }

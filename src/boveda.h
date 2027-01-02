@@ -168,9 +168,14 @@ public:
     Q_INVOKABLE QVariantMap anotarAudio(const QString &archivo, qint64 ms, qint64 duracion, const QString &titulo, const QString &texto, int cat);
     // Lo mismo en un PDF. «donde»: { cita, pagina (desde 1), conIndice, capitulos, debajo, seccionesDebajo }.
     Q_INVOKABLE QVariantMap anotarPdf(const QString &archivo, const QVariantMap &donde, const QString &titulo, const QString &texto, int cat);
-    Q_INVOKABLE QString archivoDeNotas(const QString &archivo) const; // su «.notas.md», si lo hay
+    // Lo mismo en un texto. «donde»: { contenido, desde, hasta } del editor, o { contenido, linea, cita } de la lectura.
+    Q_INVOKABLE QVariantMap anotarTexto(const QString &archivo, const QVariantMap &donde, const QString &titulo, const QString &texto, int cat);
+    Q_INVOKABLE QString rutaDeNotas(const QString &archivo) const; // dónde están o estarían
+    Q_INVOKABLE bool notasAparte(const QString &archivo) const;    // no van al lado, sino en los datos del programa
+    Q_INVOKABLE QString originalDe(const QString &notas) const;    // lo anotado; lo mismo, si no es un archivo de notas
+    Q_INVOKABLE void recordarOriginal(const QString &archivo);
     Q_INVOKABLE QStringList nombresDeCategorias() const;
-    QStringList archivosDeNotas() const; // todos los «.notas.md» de la bóveda
+    QStringList archivosDeNotas() const; // todos los «.notas.md»: los de la bóveda y los de aparte, enteros
     Sesion *sesion() const { return m_sesion; }
     Q_INVOKABLE QString crearCarpeta(const QString &escrita);
     Q_INVOKABLE QString prepararMudanza(const QString &ruta, const QString &escrita); // rellena «afectadas»

@@ -168,7 +168,7 @@ ApplicationWindow {
     }
     function anotarPdf(archivo: string, datos: var) {
         const escribir = (titulo, texto, cat) => {
-            const r = boveda.anotarPdf(archivo, datos.donde, titulo, texto, cat)
+            const r = datos.esTexto ? boveda.anotarTexto(archivo, datos.donde, titulo, texto, cat) : boveda.anotarPdf(archivo, datos.donde, titulo, texto, cat)
             if (r.ok)
                 datos.hecho()
             return r
@@ -192,7 +192,7 @@ ApplicationWindow {
     // … o en su pestaña. «linea»: el texto por ahí; -1, para estudiarlas.
     function abrirAnotacionesDe(archivo: string, linea: int) {
         cajonDerecho.close()
-        abrirArchivo(archivo + ".notas.md")
+        abrirArchivo(boveda.rutaDeNotas(archivo))
         Qt.callLater(() => {
             if (!vista || !vista.anotaciones.es)
                 return
@@ -884,8 +884,8 @@ ApplicationWindow {
                 { id: "audio-foco", nombre: "Audio: ir al reproductor (teclado)", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.forceActiveFocus() },
                 { id: "audio-anotar", nombre: "Audio: anotar este momento", atajo: "Ctrl+Alt+G", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.anotar() },
                 { id: "audio-notas", nombre: "Audio: ver sus anotaciones", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.verNotas() },
-                { id: "pdf-anotar", nombre: "PDF: anotar lo seleccionado o la página", cuando: () => ventana.abierta && ventana.nota.pdf && !!ventana.vista && !!ventana.vista.visor, hacer: () => ventana.vista.visor.anotar(0) },
-                { id: "pdf-notas", nombre: "PDF: ver sus anotaciones", cuando: () => ventana.abierta && ventana.nota.pdf, hacer: () => ventana.verAnotacionesDe(ventana.nota.archivo) },
+                { id: "anotar", nombre: "Anotar lo seleccionado (o la línea, o la página)", atajo: "Ctrl+Alt+U", cuando: () => !!ventana.vista && (ventana.vista.anotable || !!ventana.vista.visor), hacer: () => ventana.vista.anotar(0) },
+                { id: "pdf-notas", nombre: "Ver las anotaciones de este documento", cuando: () => ventana.abierta, hacer: () => ventana.verAnotacionesDe(ventana.nota.archivo) },
                 { id: "audio-cerrar", nombre: "Audio: cerrar el reproductor", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.cerrar() },
                 { id: "buscar-en-nota", nombre: "Buscar en la nota", atajo: "Ctrl+F", cuando: abierta, hacer: () => ventana.buscarEnNota(false) },
                 { id: "reemplazar-en-nota", nombre: "Buscar y reemplazar en la nota", atajo: "Ctrl+H", cuando: () => ventana.abierta && !ventana.nota.soloLectura, hacer: () => ventana.buscarEnNota(true) },
@@ -1427,16 +1427,18 @@ ApplicationWindow {
         anchors.fill: parent
         visible: ventana.hayBoveda
         boveda: ventana.boveda
-        deLaPestana: ventana.abierta ? ventana.nota.archivo.replace(/\.notas\.md$/, "") : ""
+        deLaPestana: ventana.abierta ? ventana.boveda.originalDe(ventana.nota.archivo) : ""
         delAudio: ventana.reproductor ? ventana.reproductor.archivo : ""
         onAnotarPedido: que => {
             cajonDerecho.close()
             if (que === 1 && ventana.reproductor)
                 ventana.reproductor.anotar()
-            else if (ventana.vista && ventana.vista.visor)
-                ventana.vista.visor.anotar(0)
+            else if (ventana.vista)
+                ventana.vista.anotar(0)
         }
-        enPdf: ventana.abierta && ventana.nota.pdf
+        anotable: !!ventana.vista && (ventana.vista.anotable || !!ventana.vista.visor)
+        onCompartirPedido: archivo => ventana.externos.compartirArchivo(ventana.boveda.rutaDeNotas(archivo))
+        onGuardarPedido: archivo => { const r = ventana.boveda.rutaDeNotas(archivo); ventana.externos.guardarArchivo(r, r.slice(r.lastIndexOf("/") + 1)) }
         onSitioPedido: (archivo, ancla, cita) => { cajonDerecho.close(); ventana.irASitio(archivo, ancla, cita) }
         onPestanaPedida: (archivo, linea) => ventana.abrirAnotacionesDe(archivo, linea)
         onEnlacePedido: enlace => { cajonDerecho.close(); ventana.seguirLeido(/^[a-z]+:/i.test(enlace) ? enlace : "nota:" + decodeURI(enlace), false, -1) }
@@ -1611,7 +1613,7 @@ ApplicationWindow {
         id: cAnotar
         Anotar {
             boveda: ventana.boveda
-            onGuardado: (destino, letrero) => ventana.anotado(destino.replace(/\.notas\.md$/, ""), letrero)
+            onGuardado: (destino, letrero) => ventana.anotado(archivo, letrero)
         }
     }
     BarraMovil {
@@ -1730,6 +1732,7 @@ ApplicationWindow {
                 if (e === "" && suelta)
                     ventana.boveda.quitarSuelta(de)
             } }
+            Opcion { text: "Anotar…"; atajo: ventana.teclasDe("anotar"); visible: !!ventana.vista && (ventana.vista.anotable || !!ventana.vista.visor); onTriggered: Qt.callLater(ventana.vista.anotar, 0) }
             Opcion { text: "Buscar en la nota…"; atajo: ventana.teclasDe("buscar-en-nota"); enabled: ventana.abierta; onTriggered: ventana.buscarEnNota(false) }
             Opcion { text: "Abrir un archivo…"; atajo: ventana.teclasDe("abrir-archivo"); onTriggered: ventana.pedirArchivo() }
             Opcion { text: "Todas las órdenes…"; atajo: ventana.teclasDe("paleta"); onTriggered: ventana.dlg(cPaleta).open() }
@@ -1765,6 +1768,7 @@ ApplicationWindow {
             }
             Opcion { text: "Pegar"; atajo: "Ctrl+V"; enabled: !!ventana.editor && ventana.editor.canPaste; onTriggered: ventana.vista.ayudas.pegar() }
             Opcion { text: "Seleccionar todo"; atajo: "Ctrl+A"; onTriggered: ventana.editor.selectAll() }
+            Opcion { visible: !!ventana.vista && ventana.vista.anotable; text: "Anotar…"; atajo: ventana.teclasDe("anotar"); onTriggered: Qt.callLater(ventana.vista.anotar, 0) }
             Opcion { visible: !!ventana.editor && ventana.editor.selectedText !== ""; text: "Copiar a otras notas…"; onTriggered: ventana.enviar(false) }
             Opcion { visible: !!ventana.editor && ventana.editor.selectedText !== "" && !ventana.editor.readOnly; text: "Mover a otras notas…"; onTriggered: ventana.enviar(true) }
         }

@@ -19,20 +19,24 @@ struct Audio : Escrito {
 };
 struct Capitulo {
     QString titulo;
-    int nivel = 1, pagina = 1;
+    int nivel = 1, pagina = 1; // en un texto, la línea
+    bool repetido = false;     // hay otro con ese título: también cuenta dónde está
 };
-struct Pdf : Escrito {
-    QString archivo, cita; // sin cita: una nota de la página
-    int pagina = 1;        // desde 1
+struct Sitio : Escrito { // en un PDF o en un texto
+    QString archivo, cita; // sin cita: una nota de la página o de la línea
+    bool esTexto = false;
+    int pagina = 1;        // desde 1; en un texto, la línea
+    int hasta = 0;         // en un texto, la última línea
     bool conIndice = false;
     QList<Capitulo> capitulos; // los del índice en los que está, del de fuera al de dentro
     // De la misma página, lo que va por debajo: las anotaciones (su id) y las secciones (su título).
+    // En un texto, de todo él: las líneas apuntadas pueden ser viejas.
     QSet<QString> debajo, seccionesDebajo;
 };
 
 // «previo»: el .notas.md que ya hay, o vacío. Devuelve el nuevo; si no se puede, vacío y el porqué.
 QString audio(const QString &previo, const Audio &a, QString *error);
-QString pdf(const QString &previo, const Pdf &p, QString *error);
+QString documento(const QString &previo, const Sitio &p, QString *error);
 
 // Los nombres de las categorías: los de «.doctext/categorias.md» sobre los de siempre.
 QStringList nombres(const QString &carpetaDeDatos);

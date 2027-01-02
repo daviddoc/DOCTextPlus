@@ -78,11 +78,11 @@ void PanelAnotaciones::poner(Editor *e)
 
 void PanelAnotaciones::mirar()
 {
-    if (!m_boveda || m_archivo.isEmpty() || m_archivo.startsWith(QLatin1String("content:"))) {
+    if (!m_boveda || m_archivo.isEmpty()) {
         poner(nullptr);
         return;
     }
-    const QString notas = m_archivo + COLA, raiz = m_boveda->ruta();
+    const QString notas = m_boveda->rutaDeNotas(m_archivo), raiz = m_boveda->ruta();
     const QString ruta = !raiz.isEmpty() && notas.startsWith(raiz + u'/') ? notas.mid(raiz.size() + 1) : notas;
     Sesion *s = m_boveda->sesion();
     if (Editor *e = s->documentos()->de(ruta)) {
@@ -136,10 +136,12 @@ void PanelAnotaciones::listar()
         return;
     }
     const QString raiz = m_boveda->ruta();
-    m_encargo = encargar([raiz, rutas = m_boveda->archivosDeNotas(), yo = QPointer<PanelAnotaciones>(this)]() -> std::function<void()> {
+    QList<std::pair<QString, QString>> rutas; // las notas y lo anotado
+    for (const QString &r : m_boveda->archivosDeNotas())
+        rutas.append({r, m_boveda->originalDe(r)});
+    m_encargo = encargar([raiz, rutas, yo = QPointer<PanelAnotaciones>(this)]() -> std::function<void()> {
         QList<std::pair<qint64, QVariantMap>> todos;
-        for (const QString &r : rutas) {
-            const QString entera = raiz + u'/' + r;
+        for (const auto &[entera, original] : rutas) {
             const Contenido c = leerCualquiera(entera);
             notasdoc::Documento d;
             if (!c.legible || notasdoc::leer(c.texto, d) != notasdoc::Bien || d.notas.isEmpty())
@@ -147,10 +149,13 @@ void PanelAnotaciones::listar()
             int repetir = 0;
             for (const notasdoc::Nota &n : std::as_const(d.notas))
                 repetir += n.repaso == QLatin1String("repetir");
-            const QString suyo = r.chopped(COLA.size());
+            const bool dentro = !raiz.isEmpty() && entera.startsWith(raiz + u'/');
+            const QString suyo = dentro ? entera.mid(raiz.size() + 1).chopped(COLA.size()) : QFileInfo(entera).fileName().chopped(COLA.size());
             const qsizetype b = suyo.lastIndexOf(u'/');
+            if (original.isEmpty())
+                continue;
             todos.append({QFileInfo(entera).lastModified().toMSecsSinceEpoch(),
-                          {{QStringLiteral("archivo"), raiz + u'/' + suyo}, {QStringLiteral("nombre"), suyo.mid(b + 1)}, {QStringLiteral("carpeta"), b < 0 ? QString() : suyo.left(b)},
+                          {{QStringLiteral("archivo"), original}, {QStringLiteral("nombre"), suyo.mid(b + 1)}, {QStringLiteral("carpeta"), !dentro ? QStringLiteral("De otra aplicación") : b < 0 ? QString() : suyo.left(b)},
                            {QStringLiteral("tipo"), d.cab.tipo}, {QStringLiteral("cuantas"), int(d.notas.size())}, {QStringLiteral("repetir"), repetir}}});
         }
         std::stable_sort(todos.begin(), todos.end(), [](const auto &a, const auto &b) { return a.first > b.first; });

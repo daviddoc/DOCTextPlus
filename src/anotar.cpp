@@ -62,7 +62,7 @@ namespace {
 QString hora(const QDateTime &d) { return d.toUTC().toString(QStringLiteral("yyyy-MM-dd'T'HH:mm:ss'Z'")); }
 int paginaDe(const QString &ancla)
 {
-    static const QRegularExpression re(QStringLiteral("^page=(\\d+)"));
+    static const QRegularExpression re(QStringLiteral("^(?:page=|L)(\\d+)"));
     const auto m = re.match(ancla);
     return m.hasMatch() ? m.captured(1).toInt() : -1;
 }
@@ -199,9 +199,9 @@ QString audio(const QString &previo, const Audio &a, QString *error)
     return meter(t, n, a, [&](const notasdoc::Nota &x) { return segundoDe(x.ancla) > segundo; }, [&](const notasdoc::Seccion &x) { return segundoDe(x.ancla) > segundo; });
 }
 
-QString pdf(const QString &previo, const Pdf &p, QString *error)
+QString documento(const QString &previo, const Sitio &p, QString *error)
 {
-    notasdoc::Documento vacio = nuevo(QStringLiteral("pdf"), p.archivo, p.ahora);
+    notasdoc::Documento vacio = nuevo(p.esTexto ? QStringLiteral("texto") : QStringLiteral("pdf"), p.archivo, p.ahora);
     if (p.conIndice)
         vacio.cab.estructura = QStringLiteral("indice");
     QString t = base(previo, vacio, error);
@@ -219,6 +219,8 @@ QString pdf(const QString &previo, const Pdf &p, QString *error)
             }
     const auto trasSeccion = [&](const notasdoc::Seccion &x) {
         const int q = paginaDe(x.ancla);
+        if (p.esTexto)
+            return p.seccionesDebajo.contains(x.titulo.simplified());
         return q > p.pagina || (q == p.pagina && p.seccionesDebajo.contains(x.titulo.simplified()));
     };
     // Los capítulos del índice que falten, cada uno en su sitio.
@@ -228,8 +230,8 @@ QString pdf(const QString &previo, const Pdf &p, QString *error)
         bool esta = false;
         for (const notasdoc::Seccion &x : std::as_const(d.secciones)) {
             const int q = paginaDe(x.ancla);
-            esta = esta || (q == c.pagina && x.titulo.simplified() == c.titulo.simplified());
-            if (donde < 0 && (q > c.pagina || trasSeccion(x)))
+            esta = esta || ((q == c.pagina || (p.esTexto && !c.repetido)) && x.titulo.simplified() == c.titulo.simplified());
+            if (donde < 0 && ((!p.esTexto && q > c.pagina) || trasSeccion(x)))
                 donde = x.linea;
         }
         if (esta)
@@ -237,7 +239,7 @@ QString pdf(const QString &previo, const Pdf &p, QString *error)
         notasdoc::Seccion s;
         s.nivel = qBound(1, c.nivel, 3);
         s.titulo = c.titulo.simplified();
-        s.ancla = QStringLiteral("page=%1").arg(c.pagina);
+        s.ancla = (p.esTexto ? QStringLiteral("L%1") : QStringLiteral("page=%1")).arg(c.pagina);
         notasdoc::Documento uno;
         uno.cab.fuente = d.cab.fuente;
         uno.titulo = QStringLiteral("x");
@@ -254,11 +256,15 @@ QString pdf(const QString &previo, const Pdf &p, QString *error)
         t = l.join(u'\n');
     }
     notasdoc::Nota n;
-    n.ancla = QStringLiteral("page=%1").arg(p.pagina);
-    n.etiqueta = QStringLiteral("p. %1").arg(p.pagina);
+    n.ancla = (p.esTexto ? QStringLiteral("L%1") : QStringLiteral("page=%1")).arg(p.pagina);
+    if (p.esTexto && p.hasta > p.pagina)
+        n.ancla += QStringLiteral("-L%1").arg(p.hasta);
+    n.etiqueta = (p.esTexto ? QStringLiteral("l. %1") : QStringLiteral("p. %1")).arg(p.pagina);
     n.cita = cita;
     return meter(t, n, p, [&](const notasdoc::Nota &x) {
         const int q = paginaDe(x.ancla);
+        if (p.esTexto)
+            return p.debajo.contains(x.id);
         return q > p.pagina || (q == p.pagina && p.debajo.contains(x.id));
     }, trasSeccion);
 }

@@ -298,6 +298,60 @@ def pdf_y_audio():
     adb("shell", "am", "force-stop", P)
 
 
+# Lo que llega de otra aplicación, y anotar un texto.
+def desde_otras():
+    for tipo in ("application/pdf", "audio/mpeg", "text/markdown"):
+        r = adb("shell", "cmd", "package", "query-activities", "--brief", "-a", "android.intent.action.VIEW", "-t", tipo, "-d", "content://otra/archivo")
+        ver("sale en «Abrir con» para " + tipo, P in r)
+    def abrir(uri, tipo):
+        adb("shell", "am", "force-stop", P)
+        print(adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", uri, "-t", tipo, "-n", P + "/.Actividad"))
+        time.sleep(9)
+    def subraya():
+        adb("shell", "input", "draganddrop", "200", "600", "700", "600", "1500")
+        time.sleep(1)
+        pulsa("Categoría 3", 2)
+    # Del dispositivo: las notas, al lado.
+    adb("push", "/tmp/prueba.pdf", "/sdcard/Download/local.pdf")
+    adb("shell", "rm", "-f", "/sdcard/Download/local.pdf.notas.md")
+    abrir("content://com.android.externalstorage.documents/document/primary%3ADownload%2Flocal.pdf", "application/pdf")
+    subraya()
+    ver("un PDF del dispositivo: notas al lado", "Prueba de PDF" in adb("shell", "cat", "/sdcard/Download/local.pdf.notas.md"))
+    # De un sitio que no dice dónde está: una copia, y las notas dentro del programa.
+    adb("push", "/tmp/prueba.pdf", "/sdcard/Download/nube.pdf")
+    adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary")
+    time.sleep(3)
+    r = adb("shell", "content query --uri content://media/external/file --projection _id --where \"_display_name='nube.pdf'\"")
+    print(r)
+    n = re.search(r"_id=(\d+)", r)
+    if n:
+        adb("logcat", "-c")
+        abrir("content://media/external/file/" + n[1], "application/pdf")
+        foto("nube")
+        subraya()
+        pulsa("Ver sus anotaciones", 2)
+        foto("nube-panel")
+        dice = [t or d for p, _, t, d, _ in nodos() if p == P]
+        ver("un PDF de la nube: notas dentro del programa", any("Guardarlas en otro sitio" in x for x in dice) and "Prueba" not in adb("shell", "cat", "/sdcard/Download/nube.pdf.notas.md"))
+        abrir("content://media/external/file/" + n[1], "application/pdf")
+        foto("nube-otra-vez")
+        pulsa("Ver sus anotaciones", 2)
+        ver("al volver a abrirlo siguen ahí", any("Prueba de PDF" in (t or d) for p, _, t, d, _ in nodos() if p == P))
+    else:
+        ver("el simulador da una dirección", False)
+    # Un texto.
+    abre("# Prueba\n\nUna línea de texto\n")
+    adb("shell", "rm", "-f", ARCHIVO + ".notas.md")
+    pulsa("Menú de la nota", 1)
+    pulsa("Anotar", 2)
+    foto("texto-anotar")
+    pulsa("Guardar", 2)
+    t = adb("shell", "cat", ARCHIVO + ".notas.md")
+    print(t)
+    ver("anotar un texto", "tipo: texto" in t and "#L" in t)
+    adb("shell", "am", "force-stop", P)
+
+
 def pulsa(nombre, espera, largo=False):
     """Toca de verdad el botón que se llama así."""
     for p, _, t, d, b in nodos():
@@ -317,15 +371,7 @@ def pulsa(nombre, espera, largo=False):
 adb("install", "-r", "app.apk", falla=True)
 arranque()
 pdf_y_audio()
-adb("install", "-r", "teclado.apk", falla=True)
-time.sleep(8)
-lean = [i for i in adb("shell", "ime", "list", "-a", "-s").split() if "leantype" in i]
-print("Leantype:", lean)
-if lean:
-    adb("shell", "ime", "enable", lean[0])
-    adb("shell", "ime", "set", lean[0])
-    adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
-    pdf_y_audio()
+desde_otras()
 if "corta" in sys.argv:
     print("MAL:", mal)
     sys.exit(1 if mal else 0)

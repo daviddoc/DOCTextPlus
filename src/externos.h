@@ -51,6 +51,9 @@ public:
     static bool escribible(const QString &ruta);
     // Si esa dirección es de un archivo del dispositivo, su ruta; vacío si no se sabe.
     static QString rutaReal(const QString &direccion);
+    // Un PDF o un audio de otra aplicación: su ruta, si es del dispositivo; si no, una copia para verlo. Al acabar, «abierta».
+    void traer(const QString &direccion);
+    static bool esCopia(const QString &ruta); // de las que hace «traer»
 
     Q_INVOKABLE QString titulo(const QString &ruta) const; // para enseñarlo
     // Con el programa que tenga el sistema. Falso si no hay ninguno.

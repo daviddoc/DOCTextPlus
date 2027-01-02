@@ -2,6 +2,7 @@
 #include "red.h"
 #include "boveda.h"
 #include "externos.h"
+#include "notasdoc.h"
 #include "panelanotaciones.h"
 #include "vistaanotaciones.h"
 #include "texto.h"
@@ -1452,6 +1453,69 @@ int main(int argc, char *argv[])
         ESPERAR(p.lista().size() == 1);
         const QVariantMap l = p.lista().value(0).toMap();
         VER(l["archivo"].toString() == t.filePath("A/Doc.pdf") && l["cuantas"].toInt() == 2 && l["repetir"].toInt() == 1 && l["carpeta"].toString() == "A");
+    }
+    { // Anotar un texto: la cita sin marcas, su apartado, el orden aunque se muevan las líneas.
+        const QString md = QString::fromUtf8("# Uno\n\nCon **negrita** y [un enlace](https://x.es) y mi_archivo_v2.\n\n## Dos\n\n- primero\n- segundo *dos*\n\n## Tres\n\nfinal\n");
+        VER(citaDeMarkdown("Con **negrita** y [un enlace](https://x.es) y mi_archivo_v2.") == "Con negrita y un enlace y mi_archivo_v2.");
+        VER(citaDeMarkdown("- primero\n- segundo *dos*") == "primero segundo dos" && citaDeMarkdown("## Dos") == "Dos" && citaDeMarkdown("un [enl") == "un enl" && citaDeMarkdown("3 * 4 * 5") == "3 * 4 * 5");
+        const Localizador l(md);
+        const auto a = l.tramo("L1", "Con negrita y un enlace y mi_archivo_v2.");
+        VER(a.first >= 0 && l.lineaDe(a.first) == 2 && md.mid(a.first, a.second - a.first).startsWith("Con **") && md.mid(a.first, a.second - a.first).endsWith("v2."));
+        VER(l.lineaDe(l.tramo("L1", "primero segundo dos").first) == 6 && l.tramo("L1", "no esta esto").first < 0);
+        QTemporaryDir t;
+        poner(t.filePath("Nota.md"), md.toUtf8());
+        Caso s(t.path());
+        const QString archivo = t.filePath("Nota.md"), notas = archivo + ".notas.md";
+        const auto anotar = [&](const QString &texto, const QString &trozo, int cat) {
+            const int d = int(texto.indexOf(trozo));
+            return s.boveda.anotarTexto(archivo, {{"contenido", texto}, {"desde", d}, {"hasta", d + trozo.size()}}, {}, {}, cat);
+        };
+        VER(anotar(md, "segundo *dos*", 2)["ok"].toBool());
+        VER(anotar(md, "**negrita**", 1)["ok"].toBool());
+        notasdoc::Documento d;
+        VER(notasdoc::leer(QString::fromUtf8(ver(notas)), d) == notasdoc::Bien && d.cab.tipo == "texto" && d.secciones.size() == 2 && d.notas.size() == 2);
+        VER(d.notas[0].cita == "negrita" && d.notas[0].ancla == "L3" && d.notas[0].sec == 0 && d.notas[1].cita == "segundo dos" && d.notas[1].ancla == "L8" && d.notas[1].sec == 1 && d.secciones[1].nivel == 2);
+        VER(!anotar(md, "**negrita**", 1)["ok"].toBool());
+        // Con diez líneas más arriba, una nueva entre las dos sigue quedando en orden.
+        const QString movido = QString("x\n").repeated(10) + md;
+        VER(anotar(movido, "primero", 3)["ok"].toBool());
+        VER(s.boveda.anotarTexto(archivo, {{"contenido", movido}, {"linea", 21}, {"cita", "final"}}, "T", "nota", 0)["ok"].toBool());
+        VER(notasdoc::leer(QString::fromUtf8(ver(notas)), d) == notasdoc::Bien && d.notas.size() == 4 && d.secciones.size() == 3);
+        VER(d.notas[1].cita == "primero" && d.notas[1].ancla == "L17" && d.notas[1].sec == 1 && d.notas[2].cita == "segundo dos" && d.notas[3].titulo == "T" && d.notas[3].sec == 2 && d.notas[3].ancla == "L22");
+        VER(notasdoc::escribir(d) == QString::fromUtf8(ver(notas)) && ver(archivo) == md.toUtf8());
+        // Sin nada elegido, la línea; y un texto sin formato, sin apartados.
+        VER(s.boveda.anotarTexto(t.filePath("plano.txt"), {{"contenido", "uno\ndos **x**\n"}, {"desde", 4}, {"hasta", 4}}, "De la linea", {}, 5)["ok"].toBool());
+        VER(s.boveda.anotarTexto(t.filePath("plano.txt"), {{"contenido", "uno\ndos **x**\n"}, {"desde", 4}, {"hasta", 13}}, {}, {}, 5)["ok"].toBool());
+        VER(notasdoc::leer(QString::fromUtf8(ver(t.filePath("plano.txt.notas.md"))), d) == notasdoc::Bien && d.secciones.isEmpty() && d.notas.size() == 2 && d.notas[0].cita.isEmpty() && d.notas[0].ancla == "L2" && d.notas[1].cita == "dos **x**");
+    }
+    { // De otra aplicación: al lado si es del dispositivo; si no, aparte, y se sabe de dónde es.
+        QTemporaryDir t;
+        poner(t.filePath("nota.md"), "hola\n");
+        Caso s(t.path());
+        const QString nube = "content://es.doc.docfilesplus.work/work/12345";
+        Externos::apuntar(nube, "Tema 1.md", false);
+        const QString notas = s.boveda.rutaDeNotas(nube);
+        QFile::remove(notas);
+        VER(notas.endsWith("/anotaciones/Tema 1.md.notas.md") && s.boveda.notasAparte(nube) && !s.boveda.notasAparte(t.filePath("nota.md")));
+        VER(s.boveda.anotarTexto(nube, {{"contenido", "hola mundo\n"}, {"desde", 0}, {"hasta", 4}}, {}, {}, 1)["ok"].toBool() && ver(notas).contains("fuente: \"Tema 1.md\""));
+        VER(s.boveda.originalDe(notas) == nube && s.boveda.originalDe(t.filePath("a.pdf.notas.md")) == t.filePath("a.pdf") && s.boveda.originalDe(t.filePath("a.pdf")) == t.filePath("a.pdf"));
+        PanelAnotaciones p;
+        p.ponerBoveda(&s.boveda);
+        p.ponerArchivo(nube);
+        VER(p.documento() && p.documento()->texto().contains("hola"));
+        p.listar();
+        ESPERAR(!p.lista().isEmpty());
+        VER(p.lista().value(0).toMap()["archivo"].toString() == nube && p.lista().value(0).toMap()["carpeta"].toString() == "De otra aplicación");
+        // Una copia traída de la nube también las guarda aparte.
+        const QString de = t.filePath("nota.md");
+        Externos e;
+        QString abierta;
+        QObject::connect(&e, &Externos::abierta, [&](const QString &r) { abierta = r; });
+        Externos::apuntar(de, {}, true);
+        e.traer(de);
+        ESPERAR(!abierta.isEmpty());
+        VER(Externos::esCopia(abierta) && ver(abierta) == "hola\n" && s.boveda.rutaDeNotas(abierta).contains("/anotaciones/nota.md"));
+        QFile::remove(notas);
     }
     std::printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos ? 1 : 0;

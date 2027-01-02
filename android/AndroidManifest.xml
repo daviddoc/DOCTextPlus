@@ -40,7 +40,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- «Abrir con»: texto de cualquier clase. Muchos gestores dicen «octet-stream» cuando no saben qué es. -->
+            <!-- «Abrir con»: texto de cualquier clase, PDF y audio. Muchos gestores dicen «octet-stream» cuando no saben qué es. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.intent.action.EDIT" />
@@ -48,6 +48,9 @@
                 <data android:scheme="content" />
                 <data android:scheme="file" />
                 <data android:mimeType="text/*" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
                 <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="application/json" />
                 <data android:mimeType="application/ld+json" />
@@ -69,6 +72,9 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/*" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
                 <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="application/json" />
                 <data android:mimeType="application/ld+json" />

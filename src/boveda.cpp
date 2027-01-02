@@ -1611,6 +1611,8 @@ void Boveda::mostrarFicha()
         int previo = -1;
         QStringList lineas;
         for (const Entrante &e : n.entrantes) {
+            if (m_indice->notas[e.origen].ruta == n.ruta + QLatin1String(".notas.md"))
+                continue; // sus propias anotaciones: para eso está su panel
             const QString &ruta = m_indice->notas[e.origen].ruta;
             const int k = deNota(ruta);
             if (k < 0)

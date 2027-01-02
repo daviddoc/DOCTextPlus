@@ -1,5 +1,6 @@
 #pragma once
 
+#include <utility>
 #include <QString>
 #include <QStringList>
 
@@ -35,6 +36,23 @@ Destino partirAncla(const QString &destino);
 QString citaDeEnlace(const QString &texto, const QString &destino, int linea);
 // La línea (desde 0) a la que lleva «L42» o «L42-L44»: si la cita ya no está ahí, la aparición más cercana.
 // «hallada»: falso si hay cita y no aparece.
+// Busca citas en un texto, aunque las líneas se hayan movido y aunque en uno haya marcas de Markdown y en el otro no.
+class Localizador
+{
+public:
+    explicit Localizador(const QString &texto);
+    std::pair<int, int> tramo(const QString &ancla, const QString &cita) const; // la más cercana a esa línea; -1 si no está
+    std::pair<int, int> parte(const QString &cita) const; // lo de la cita que hay en este trozo
+    int lineaDe(int posicion) const;
+    int inicioDe(int linea) const { return m_lineas.value(qBound(0, linea, int(m_lineas.size()) - 1)); }
+
+private:
+    struct Llano { QString texto; QList<int> donde; };
+    static Llano llano(const QString &texto, bool sinMarcas);
+    Llano m_suave, m_fuerte;
+    QList<int> m_lineas; // dónde empieza cada una
+};
+QString citaDeMarkdown(const QString &markdown); // para citar lo seleccionado en el editor: en una línea y sin las marcas
 int lineaDeAncla(const QString &texto, const QString &ancla, const QString &cita, bool *hallada = nullptr);
 
 // En una tabla, el alias de un enlace se escribe «[[nota\|alias]]»: esa barra no es del nombre.

@@ -57,6 +57,37 @@ Item {
     signal anotacionesPedidas(string archivo)
     signal anotacionPulsada(string archivo, string id)
     signal anotarPdfPedido(string archivo, var datos)
+
+    // ---------- Anotar un texto ----------
+
+    // Agenda, procesos y demás tienen su propia vista; las anotaciones no se anotan.
+    readonly property bool anotable: documento.ruta !== "" && !documento.pdf && !anotaciones.es
+    readonly property var coloresNotas: ["#8a9199", "#ffd43b", "#51cf66", "#ff6b6b", "#4dabf7", "#ffa94d", "#b197fc", "#3bc9db", "#a9b665"]
+    FuenteDeAnotaciones { id: fuenteNotas; boveda: raiz.boveda; archivo: raiz.visible && raiz.anotable ? raiz.documento.archivo : "" }
+    VistaAnotaciones { id: notasDelTexto; suelta: true; documento: fuenteNotas.documento; boveda: raiz.boveda; activa: true }
+    // Lo seleccionado; sin selección, la línea en la que se está.
+    function anotar(cat: int) {
+        if (visor) {
+            visor.anotar(cat)
+            return
+        }
+        if (!anotable)
+            return
+        const d = { contenido: documento.texto() }
+        let cita = "", linea = 0
+        if (lectura && (puesto === 2 || lectura.seleccion() !== "")) {
+            const s = lectura.porAnotar()
+            d.linea = linea = s.linea
+            d.cita = cita = s.cita
+        } else {
+            d.desde = editor.selectionStart
+            d.hasta = editor.selectionEnd
+            cita = editor.selectedText.replace(/\s+/g, " ").trim()
+            linea = boveda.lineaEn(d.contenido, d.desde)
+        }
+        anotarPdfPedido(documento.archivo, { letrero: "la línea " + (linea + 1), cita: cita, donde: d, cat: cita === "" ? 0 : cat, esTexto: true,
+                                             hecho: () => { fuenteNotas.mirar(); if (lectura) lectura.deseleccionar() } })
+    }
     readonly property bool enPdf: documento.pdf
     readonly property var visor: cargaPdf.item
     onDocumentoChanged: { // otra nota en la misma pestaña
@@ -746,6 +777,18 @@ Item {
                 Rectangle { required property rect modelData; x: modelData.x; y: editor.y + modelData.y; width: modelData.width; height: modelData.height; color: tema.negativo; opacity: 0.35 }
             }
 
+            MarcasNotas { // lo anotado, detrás del texto
+                id: marcasNotas
+                y: editor.y
+                width: editor.width
+                height: editor.height
+                editor: raiz.texto
+                filas: notasDelTexto.filas
+                colores: raiz.coloresNotas
+                desde: carril.contentY - editor.y
+                alto: carril.height
+            }
+
             Loader { // marca lo que se busca, detrás del texto
                 id: cargaHallador
                 y: editor.y
@@ -965,6 +1008,10 @@ Item {
         sourceComponent: Leer {
             boveda: raiz.boveda
             documento: raiz.documento
+            tramos: marcasNotas.tramos
+            coloresNotas: raiz.coloresNotas
+            onNotaPulsada: id => raiz.anotacionPulsada(raiz.documento.archivo, id)
+            onAnotarPedido: cat => raiz.anotar(cat)
             onMovida: raiz.seguirLectura()
             onCambiada: if (raiz.puesto === 1 && !raiz.mandaLectura) Qt.callLater(raiz.llevarLectura)
             onEnfocada: raiz.enfocada()

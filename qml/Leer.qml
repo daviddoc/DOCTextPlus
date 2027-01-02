@@ -24,6 +24,48 @@ FocusScope {
     signal enlace(string cual, bool nueva, int linea)
     signal editarEn(int linea)
 
+    // ---------- Anotaciones ----------
+
+    property var tramos: [] // { id, cat, cita, linea, hasta }
+    property var coloresNotas: []
+    signal notaPulsada(string id)
+    signal anotarPedido(int cat)
+    property var elTrozo: null // del menú: el párrafo entero, si no hay nada seleccionado
+    function seleccion(): string { return seleccionado ? seleccionado.selectedText.replace(/\s+/g, " ").trim() : "" }
+    function deseleccionar() { if (seleccionado) seleccionado.deselect(); elTrozo = null }
+    function porAnotar(): var {
+        const s = seleccion()
+        if (s !== "")
+            return { cita: s, linea: seleccionado.suLinea() }
+        return elTrozo || { cita: "", linea: primera }
+    }
+    // Las zonas de un letrero que están anotadas.
+    function zonasDe(l: var, de: int, a: int): var {
+        const r = []
+        for (const t of tramos) {
+            if (t.linea > a || t.hasta < de || l.length === 0)
+                continue
+            const s = lasNotas.buscarEn(l.getText(0, l.length), t.cita)
+            if (s.desde === undefined)
+                continue
+            const i = s.desde, j = s.hasta
+            let c = l.positionToRectangle(i), fin = c.x, y = c.y, alto = c.height
+            for (let k = i + 1; k <= j; ++k) {
+                const p = l.positionToRectangle(k)
+                if (Math.abs(p.y - y) > 2) { // otro renglón
+                    r.push({ id: t.id, cat: t.cat, x: c.x, y: y, w: fin - c.x, h: alto })
+                    c = p
+                    y = p.y
+                    alto = p.height
+                }
+                fin = p.x
+            }
+            r.push({ id: t.id, cat: t.cat, x: c.x, y: y, w: fin - c.x, h: alto })
+        }
+        return r
+    }
+    MarcasNotas { id: lasNotas; visible: false }
+
     function enfocar() { lista.forceActiveFocus() }
 
     // La referencia baja por la ventana según se avanza en la nota: así el principio y el final coinciden con los del editor.
@@ -120,6 +162,8 @@ FocusScope {
         Keys.onPressed: e => {
             const h = height - 40
             if (e.matches(StandardKey.Copy)) raiz.copiar()
+            else if (!e.modifiers && e.key === Qt.Key_N) raiz.anotarPedido(0)
+            else if (!e.modifiers && e.key >= Qt.Key_1 && e.key <= Qt.Key_8 && raiz.seleccion() !== "") raiz.anotarPedido(e.key - Qt.Key_0)
             else if (e.modifiers & (Qt.ControlModifier | Qt.AltModifier) && e.key !== Qt.Key_Home && e.key !== Qt.Key_End) return
             else if (e.key === Qt.Key_Down) raiz.paso(50)
             else if (e.key === Qt.Key_Up) raiz.paso(-50)
@@ -168,6 +212,26 @@ FocusScope {
                     raiz.seleccionado.deselect()
                 raiz.seleccionado = letrero
             }
+            // De qué líneas de la nota es.
+            property var suFila: { let p = parent; while (p && p.suIndice === undefined) p = p.parent; return p }
+            function suLinea(): int { return suFila ? Math.floor(modelo.lineaDe(suFila.suIndice, 0)) : 0 }
+            readonly property var zonas: {
+                raiz.tramos; width; contentHeight; length
+                return raiz.tramos.length > 0 && suFila ? raiz.zonasDe(letrero, suLinea(), Math.max(suLinea(), Math.ceil(modelo.lineaDe(suFila.suIndice, 1)) - 1)) : []
+            }
+            Repeater {
+                model: letrero.zonas
+                Rectangle {
+                    required property var modelData
+                    objectName: "anotadoLeido"
+                    x: modelData.x
+                    y: modelData.y
+                    width: modelData.w
+                    height: modelData.h
+                    color: raiz.coloresNotas[modelData.cat] || "gray"
+                    opacity: 0.3
+                }
+            }
             Component.onDestruction: if (raiz.seleccionado === letrero) raiz.seleccionado = null
             HoverHandler { enabled: letrero.hoveredLink !== ""; cursorShape: Qt.PointingHandCursor }
             TapHandler {
@@ -178,6 +242,11 @@ FocusScope {
                     if (a !== "")
                         raiz.pulsado(a, boton === Qt.MiddleButton || (toque.point.modifiers & Qt.ControlModifier) !== 0,
                                      raiz.lineaEnPunto(letrero.mapToItem(lista.contentItem, punto.position.x, punto.position.y)))
+                    else if (boton === Qt.LeftButton && letrero.selectedText === "") {
+                        const z = letrero.zonas.find(z => punto.position.x >= z.x && punto.position.x <= z.x + z.w && punto.position.y >= z.y && punto.position.y <= z.y + z.h)
+                        if (z)
+                            raiz.notaPulsada(z.id)
+                    }
                 }
             }
         }
@@ -185,6 +254,7 @@ FocusScope {
         delegate: Item {
             id: fila
             required property int index
+            readonly property int suIndice: index
             required property int tipo
             required property string html
             required property string plano
@@ -476,6 +546,10 @@ FocusScope {
             property string trozo: ""
             tope: raiz.width
             Opcion { text: "Copiar lo seleccionado"; atajo: "Ctrl+C"; enabled: raiz.seleccionado !== null; onTriggered: raiz.copiar() }
+            Opcion { text: raiz.seleccion() !== "" ? "Anotar lo seleccionado…" : "Anotar este párrafo…"; atajo: "N"; enabled: trozo !== ""; onTriggered: {
+                raiz.elTrozo = { cita: trozo.replace(/\s+/g, " ").trim(), linea: linea }
+                Qt.callLater(raiz.anotarPedido, 0)
+            } }
             Opcion { text: "Copiar este trozo"; enabled: trozo !== ""; onTriggered: modelo.copiar(trozo) }
             Opcion { text: "Copiar la nota entera"; onTriggered: modelo.copiar(raiz.documento.texto()) }
             Opcion { text: "Editar aquí"; onTriggered: raiz.editarEn(linea) }
