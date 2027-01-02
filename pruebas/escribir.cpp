@@ -16,6 +16,7 @@
 #include "tema.h"
 #include "vistaagenda.h"
 #include "vistaprocesos.h"
+#include "vistaanotaciones.h"
 #include "vistatarjetas.h"
 #include "progreso.h"
 #include "visor.h"
@@ -1259,6 +1260,7 @@ int main(int argc, char *argv[])
     qmlRegisterType<Numeros>("DOCText", 1, 0, "Numeros");
     qmlRegisterType<VistaAgenda>("DOCText", 1, 0, "VistaAgenda");
     qmlRegisterType<VistaProcesos>("DOCText", 1, 0, "VistaProcesos");
+    qmlRegisterType<VistaAnotaciones>("DOCText", 1, 0, "VistaAnotaciones");
     qmlRegisterType<VistaTarjetas>("DOCText", 1, 0, "VistaTarjetas");
     qmlRegisterType<FilaDeCasillas>("DOCText", 1, 0, "FilaDeCasillas");
     qmlRegisterType<DiasDelMes>("DOCText", 1, 0, "DiasDelMes");

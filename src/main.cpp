@@ -3,6 +3,7 @@
 #include "progreso.h"
 #include "visor.h"
 #include "viaje.h"
+#include "vistaanotaciones.h"
 #include "vistatarjetas.h"
 #include "boveda.h"
 #include "descanso.h"
@@ -104,6 +105,7 @@ int main(int argc, char *argv[])
     qmlRegisterType<Hallador>("DOCText", 1, 0, "Hallador");
     qmlRegisterType<Lectura>("DOCText", 1, 0, "Lectura");
     qmlRegisterType<Numeros>("DOCText", 1, 0, "Numeros");
+    qmlRegisterType<VistaAnotaciones>("DOCText", 1, 0, "VistaAnotaciones");
     qmlRegisterType<VistaAgenda>("DOCText", 1, 0, "VistaAgenda");
     qmlRegisterType<VistaProcesos>("DOCText", 1, 0, "VistaProcesos");
     qmlRegisterType<VistaTarjetas>("DOCText", 1, 0, "VistaTarjetas");

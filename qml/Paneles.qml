@@ -27,6 +27,7 @@ Item {
     signal enlacePulsado(int posicion)
     signal renombrar(string ruta, string nombre)
     signal enlaceLeido(string enlace, bool nueva, int linea)
+    signal sitioPedido(string archivo, string ancla, string cita)
     signal buscarPedido(string texto)
     signal filtroQuitado()
     signal aAgenda(string etiqueta, string texto)
@@ -135,6 +136,7 @@ Item {
             property var ultimo: null // sin panel, como estaba
             Component.onCompleted: { ultimo = vista.grupo; mirarSiVacia() }
             onEnlaceLeido: (enlace, nueva, linea) => paneles.enlaceLeido(enlace, nueva, linea)
+            onSitioPedido: (archivo, ancla, cita) => paneles.sitioPedido(archivo, ancla, cita)
             onEditarPedido: linea => { paneles.ponerModo(vista.grupo, 0); Qt.callLater(() => { irALinea(linea); enfocar() }) }
             onMenuPedido: paneles.menuTexto()
             onEnlacePulsado: posicion => paneles.enlacePulsado(posicion)

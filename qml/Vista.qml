@@ -27,8 +27,8 @@ Item {
     // La agenda se ve como agenda mientras no se pida el texto.
     readonly property alias agenda: agenda
     // Se ven como las demás notas: 0 el texto, 1 los dos a la par, 2 solo ella (o los procesos).
-    readonly property bool tienePropia: agenda.es || procesos.es || tarjetas.es
-    readonly property string clavePropia: agenda.es ? "agenda-modo" : procesos.es ? "procesos-modo" : "tarjetas-modo"
+    readonly property bool tienePropia: agenda.es || procesos.es || tarjetas.es || anotaciones.es
+    readonly property string clavePropia: agenda.es ? "agenda-modo" : procesos.es ? "procesos-modo" : anotaciones.es ? "anotaciones-modo" : "tarjetas-modo"
     property int pedido: 2
     property bool cabe: true // las dos cosas
     readonly property int modoPropio: !tienePropia ? 0 : pedido === 1 && !cabe ? 2 : pedido
@@ -50,6 +50,10 @@ Item {
     readonly property bool enTarjetas: tarjetas.es && !agenda.es && !procesos.es && modoPropio > 0
     readonly property var tarjetasVista: cargaTarjetas.item
     property var sesionTarjetas: ({ modo: "inicio" }) // por dónde iban
+    readonly property alias anotaciones: anotaciones // y las anotaciones de un documento
+    readonly property bool enAnotaciones: anotaciones.es && !agenda.es && !procesos.es && !tarjetas.es && modoPropio > 0
+    readonly property var anotacionesVista: cargaAnotaciones.item
+    signal sitioPedido(string archivo, string ancla, string cita)
     readonly property bool enPdf: documento.pdf
     readonly property var visor: cargaPdf.item
     onDocumentoChanged: { // otra nota en la misma pestaña
@@ -182,6 +186,8 @@ Item {
             procesosVista.enfocar()
         else if (enTarjetas && tarjetasVista && !(juntas && enElTexto))
             tarjetasVista.enfocar()
+        else if (enAnotaciones && anotacionesVista && !(juntas && enElTexto))
+            anotacionesVista.enfocar()
         else if (enPdf && visor)
             visor.enfocar()
         else if (puesto === 2 && lectura)
@@ -294,6 +300,10 @@ Item {
     function seguirTexto() {
         if (!juntas || !editor.activeFocus)
             return
+        if (enAnotaciones && anotacionesVista) {
+            anotacionesVista.seguir(numeros.linea)
+            return
+        }
         if (enAgenda && agendaVista) {
             const ln = agenda.duena(numeros.linea)
             if (ln >= 0)
@@ -312,6 +322,11 @@ Item {
     function seguirPropia() {
         if (!juntas || editor.activeFocus)
             return
+        if (enAnotaciones && anotacionesVista) {
+            if (anotacionesVista.lineaMarcada >= 0)
+                verZona(numeros.posicionDe(anotacionesVista.lineaMarcada), 0, false)
+            return
+        }
         if (enAgenda && agendaVista && agendaVista.marcada >= 0) {
             const p = numeros.posicionDe(agendaVista.marcada)
             verZona(p, 0, false)
@@ -370,6 +385,11 @@ Item {
         enabled: raiz.juntas
         function onFilaChanged() { siguePropia.restart() }
         function onColChanged() { siguePropia.restart() }
+    }
+    Connections {
+        target: raiz.anotacionesVista
+        enabled: raiz.juntas
+        function onLineaMarcadaChanged() { siguePropia.restart() }
     }
     Connections {
         target: raiz.tarjetasVista
@@ -464,6 +484,29 @@ Item {
             acompana: raiz.juntas
             onEnfocada: { raiz.enElTexto = false; raiz.enfocada() }
             onAviso: (texto, conDeshacer, grave) => raiz.aviso(texto, conDeshacer, grave)
+        }
+    }
+
+    VistaAnotaciones {
+        id: anotaciones
+        editor: raiz.texto
+        documento: raiz.documento
+        boveda: raiz.boveda
+        activa: raiz.visible && raiz.modoPropio > 0
+    }
+    Loader {
+        id: cargaAnotaciones
+        x: raiz.juntas ? raiz.corte + 1 : 0
+        y: raiz.arriba
+        width: raiz.width - x
+        height: raiz.height - y
+        active: raiz.enAnotaciones && raiz.visible
+        sourceComponent: Anotaciones {
+            modelo: anotaciones
+            onEnfocada: { raiz.enElTexto = false; raiz.enfocada() }
+            onAbrirPedido: (archivo, ancla, cita) => raiz.sitioPedido(archivo, ancla, cita)
+            onEnlacePedido: enlace => raiz.enlaceLeido(/^[a-z]+:/i.test(enlace) ? enlace : "nota:" + decodeURI(enlace), false, -1)
+            onTextoPedido: linea => { raiz.mostrarTexto(); Qt.callLater(() => { raiz.irALinea(linea); raiz.enfocar() }) }
         }
     }
 

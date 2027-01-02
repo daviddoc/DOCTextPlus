@@ -1200,6 +1200,18 @@ ApplicationWindow {
         else if (/^L\d/i.test(ancla))
             Qt.callLater(() => irALineaDe(ancla, cita))
     }
+    // Desde la vista de las anotaciones: el documento anotado, por ese punto.
+    function abrirAnotado(fuente: string, ancla: string, cita: string) {
+        const d = boveda.destinoDe(fuente + "#" + ancla, nota.ruta)
+        if (d.archivo !== undefined)
+            irASitio(d.archivo, ancla, cita)
+        else if (d.nota !== undefined && d.nota >= 0) {
+            abrirNota(d.nota, d.linea, false)
+            if (d.ancla)
+                Qt.callLater(() => irALineaDe(d.ancla, cita))
+        } else
+            avisar("«" + fuente + "» no existe.")
+    }
     // Un enlace de la vista de lectura o del editor. «linea»: en cuál está, para saber qué cita lleva.
     function seguirLeido(enlace: string, nueva: bool, linea: int) {
         const dos = enlace.indexOf(":"), clase = enlace.slice(0, dos), resto = enlace.slice(dos + 1)
@@ -1491,6 +1503,7 @@ ApplicationWindow {
         onEnlacePulsado: posicion => ventana.seguirEnlace(posicion, true)
         onRenombrar: (ruta, nombre) => ventana.renombrarA(ruta, nombre)
         onEnlaceLeido: (enlace, nueva, linea) => ventana.seguirLeido(enlace, nueva, linea)
+        onSitioPedido: (archivo, ancla, cita) => ventana.abrirAnotado(archivo, ancla, cita)
     }
     property int cuandoBarra: prefs.valor("barra", 0) // 0: en pantallas táctiles, 1: siempre, 2: nunca
     property string botonesBarra: prefs.valor("barra-botones", "")
@@ -1638,7 +1651,7 @@ ApplicationWindow {
             Opcion { text: "Cerrar este panel"; visible: paneles.varios; enabled: paneles.varios; onTriggered: ventana.cerrarPestanas(ventana.todasMenos(-1)) }
             Opcion { text: "Juntar todos los paneles"; visible: paneles.varios; enabled: paneles.varios; onTriggered: ventana.sesion.juntar() }
             Opcion { visible: ventana.ancha; text: ventana.modoVisto === 1 ? "Solo editar" : "Editar y leer a la vez"; onTriggered: ventana.ponerModo(ventana.modoVisto === 1 ? 0 : 1) }
-            Opcion { text: ventana.vista && ventana.vista.tienePropia ? (ventana.vista.enPropia ? "Ver el texto" : ventana.vista.agenda.es ? "Ver la agenda" : ventana.vista.procesos.es ? "Ver los procesos" : "Ver las tarjetas") : ventana.leyendo ? "Editar" : "Leer"; atajo: ventana.teclasDe("leer"); onTriggered: ventana.ponerModo(ventana.leyendo ? 0 : 2) }
+            Opcion { text: ventana.vista && ventana.vista.tienePropia ? (ventana.vista.enPropia ? "Ver el texto" : ventana.vista.agenda.es ? "Ver la agenda" : ventana.vista.procesos.es ? "Ver los procesos" : ventana.vista.anotaciones.es ? "Ver las anotaciones" : "Ver las tarjetas") : ventana.leyendo ? "Editar" : "Leer"; atajo: ventana.teclasDe("leer"); onTriggered: ventana.ponerModo(ventana.leyendo ? 0 : 2) }
             Opcion { text: ventana.ajustar ? "No partir las líneas largas" : "Partir las líneas largas"; atajo: ventana.teclasDe("ajuste-linea"); onTriggered: ventana.ponerAjuste(!ventana.ajustar) }
             Opcion { visible: ventana.ancha; text: ventana.numerar ? "Ocultar los números de línea" : "Mostrar los números de línea"; onTriggered: ventana.ponerNumeros(!ventana.numerar) }
             Opcion { text: "Ajustes…"; atajo: ventana.teclasDe("ajustes"); onTriggered: ventana.dlg(cAjustes).open() }
