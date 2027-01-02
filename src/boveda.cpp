@@ -1748,7 +1748,7 @@ QStringList Boveda::notasDentro(const QString &carpeta) const
         for (const Nota &n : m_indice->notas)
             if (carpeta.isEmpty() || n.ruta.startsWith(carpeta + QLatin1Char('/')))
                 r += n.ruta;
-    QCollator c(QLocale(QLocale::Spanish));
+    QCollator c{QLocale(QLocale::Spanish)};
     c.setNumericMode(true);
     c.setCaseSensitivity(Qt::CaseInsensitive);
     std::sort(r.begin(), r.end(), [&](const QString &a, const QString &b) {

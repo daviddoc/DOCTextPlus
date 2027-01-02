@@ -125,7 +125,8 @@ jobs:
           "$S" "platforms;android-36" "build-tools;36.0.0" "ndk;$NDK_VERSION" > /dev/null
       - name: Qt para Linux (herramientas) y para Android
         run: |
-          pipx install "aqtinstall==3.3.0"
+          # La 3.3.0 no encuentra los módulos de Qt 6.12; esta revisión, la misma que en Windows, sí.
+          pipx install "git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4"
           aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O "$RUNNER_TEMP/Qt" --archives qtbase qtdeclarative qtsvg icu -m qtpdf qtmultimedia
           aqt install-qt linux android "$QT_VERSION" android_arm64_v8a -O "$RUNNER_TEMP/Qt" -m qtpdf qtmultimedia
       - name: Compilar

@@ -24,7 +24,7 @@ QStringList hermanos(const QString &archivo)
     QStringList nombres = f.dir().entryList({QStringLiteral("*.mp3"), QStringLiteral("*.wav"), QStringLiteral("*.m4a"), QStringLiteral("*.ogg"),
                                              QStringLiteral("*.oga"), QStringLiteral("*.flac"), QStringLiteral("*.aac"), QStringLiteral("*.opus")},
                                             QDir::Files);
-    QCollator orden(QLocale(QLocale::Spanish));
+    QCollator orden{QLocale(QLocale::Spanish)};
     orden.setNumericMode(true);
     orden.setCaseSensitivity(Qt::CaseInsensitive);
     std::sort(nombres.begin(), nombres.end(), orden);
