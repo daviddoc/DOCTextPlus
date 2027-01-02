@@ -149,6 +149,10 @@ public:
     // Mira si algo ha cambiado en la carpeta (al volver a la ventana y cuando avisa el sistema).
     // A dónde lleva un enlace de la vista de lectura: { nota, linea }, { archivo } o nada.
     Q_INVOKABLE QVariantMap destinoDe(const QString &enlace, const QString &desde) const;
+    // Para saltar al sitio de un enlace (ver texto.h).
+    Q_INVOKABLE QString citaDe(const QString &texto, const QString &destino, int linea) const;
+    Q_INVOKABLE QVariantMap lineaDe(const QString &texto, const QString &ancla, const QString &cita) const; // { linea, hallada }
+    Q_INVOKABLE int lineaEn(const QString &texto, int posicion) const;
     Leyente leyente() const; // para la vista de lectura
     Leyente leyenteAparte() const; // para otro hilo: con lo que hay escrito ahora
     QStringList notasDentro(const QString &carpeta) const; // en el orden del árbol; vacía, todas
@@ -231,6 +235,7 @@ private:
     bool esOtro(const QString &ruta) const { return m_indice && m_indice->otros.contains(ruta); } // de la bóveda, pero no una nota
     QList<Editor *> abiertosEn(const QString &ruta) const; // archivos de texto de la bóveda abiertos: él mismo, o los de la carpeta
     Mudanza mudanzaDe(const QString &ruta, const QString &destino) const;
+    QString anotacionesDe(const QString &ruta) const; // su «.notas.md», si lo tiene
     QVariantMap adjuntarCon(const QString &nota, const QStringList &nombres, const std::function<bool(int, const QString &, QString *)> &copiar);
     void ponerArbol();
     void cargar(const QString &raiz);

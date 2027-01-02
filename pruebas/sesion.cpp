@@ -1355,6 +1355,51 @@ int main(int argc, char *argv[])
         VER(!s.boveda.escribirEn(t.filePath("a.md"), "otro").isEmpty() && ver(t.filePath("a.md")) == "a");
         s.sesion.ponerAutomatico(true); // se recuerda de una vez para otra
     }
+    { // Anotaciones: enlaces con ancla y espacios; las notas acompañan a su documento.
+        const auto partido = [](const char *d) { const Destino x = partirAncla(QString::fromUtf8(d)); return x.archivo + "|" + x.ancla; };
+        VER(partido("Mi doc.pdf#page=2&rect=1,2,3,4") == "Mi doc.pdf|page=2&rect=1,2,3,4" && partido("a.mp3#t=252,264") == "a.mp3|t=252,264" && partido("x.txt#L42-L44") == "x.txt|L42-L44");
+        VER(partido("Informe #1.pdf#page=3") == "Informe #1.pdf|page=3" && partido("b.epub#xp=/body/p[2]/text().0,/body/p[2]/text().9") == "b.epub|xp=/body/p[2]/text().0,/body/p[2]/text().9" && partido("Nota#Lunes") == "Nota#Lunes|");
+        const QString arch = QStringLiteral("- [p. 1](<Mi doc.pdf#page=1>) 🟡 “uno\\_dos” <!-- id:aa -->\n- [p. 1](<Mi doc.pdf#page=1>) 🟡 “otra” <!-- id:bb -->\n");
+        VER(citaDeEnlace(arch, "Mi doc.pdf#page=1", 0) == "uno_dos" && citaDeEnlace(arch, "Mi doc.pdf#page=1", 1) == "otra" && citaDeEnlace(arch, "Mi doc.pdf#page=9", 0).isEmpty());
+        bool hallada = false;
+        const QString texto = "a\nel mismo  texto\nb\nc\nd\nel mismo\ntexto\n";
+        VER(lineaDeAncla(texto, "L2", "el mismo texto", &hallada) == 1 && hallada && lineaDeAncla(texto, "L5", "El mismo texto", &hallada) == 5);
+        VER(lineaDeAncla(texto, "L4", "no está", &hallada) == 3 && !hallada && lineaDeAncla(texto, "L900", "", &hallada) == 7 && hallada);
+
+        QTemporaryDir t;
+        const QByteArray notas = "---\ndocnotas: 1\ntipo: pdf\nfuente: \"Mi doc.pdf\"\n---\n\n# Mi doc\n\n- [p. 2](<Mi doc.pdf#page=2>) \xF0\x9F\x9F\xA1 \xE2\x80\x9C" "cita\xE2\x80\x9D <!-- id:aa -->\n    ver [otro](<Otra cosa.md#L2>)\n";
+        poner(t.filePath("A/Mi doc.pdf"), "%PDF");
+        poner(t.filePath("A/Mi doc.pdf.notas.md"), notas);
+        poner(t.filePath("A/Otra cosa.md"), "uno\ndos\ntres\n");
+        poner(t.filePath("resumen.md"), "[p](<A/Mi doc.pdf#page=2> \"t\") [n](<A/Otra cosa.md>) [e](A/Mi%20doc.pdf#page=3)\n");
+        poner(t.filePath("A/Ya.pdf.notas.md"), "x");
+        Caso s(t.path());
+        const QString desde = "A/Mi doc.pdf.notas.md";
+        const QVariantMap d = s.boveda.destinoDe("Mi doc.pdf#page=2", desde);
+        VER(d["archivo"].toString() == t.filePath("A/Mi doc.pdf") && d["ancla"].toString() == "page=2");
+        const QVariantMap l = s.boveda.destinoDe("Otra cosa.md#L2", desde);
+        VER(l["nota"].toInt() >= 0 && l["ancla"].toString() == "L2");
+        const QString linea = "x [p. 2](<Mi doc.pdf#page=2>) y";
+        VER(s.boveda.enlaceEscrito(linea, int(linea.indexOf("p. 2"))) == "nota:Mi doc.pdf#page=2");
+        VER(s.boveda.enlaceEscrito("[a\\] b](<x y (1).pdf#page=1>)", 2) == "nota:x y (1).pdf#page=1");
+        // Una nota enlazada entre «<» y «>» y con espacios cuenta como enlace.
+        VER(s.boveda.resumenDe("A/Otra cosa.md")["enlazan"].toInt() == 2);
+
+        VER(s.boveda.mudar("A/Mi doc.pdf", "A/Nuevo (final) #2.pdf").isEmpty());
+        const QByteArray n = ver(t.filePath("A/Nuevo (final) #2.pdf.notas.md"));
+        VER(!QFile::exists(t.filePath("A/Mi doc.pdf.notas.md")) && n.contains("fuente: \"Nuevo (final) #2.pdf\"") && n.contains("(<Nuevo (final) %232.pdf#page=2>)"));
+        VER(ver(t.filePath("resumen.md")) == "[p](<A/Nuevo (final) %232.pdf#page=2> \"t\") [n](<A/Otra cosa.md>) [e](A/Nuevo%20(final)%20%232.pdf#page=3)\n");
+        VER(s.boveda.destinoDe("Nuevo (final) #2.pdf#page=2", "A/Nuevo (final) #2.pdf.notas.md")["archivo"].toString() == t.filePath("A/Nuevo (final) #2.pdf"));
+        VER(s.boveda.deshacerMudanza().isEmpty() && ver(t.filePath("A/Mi doc.pdf.notas.md")) == notas && QFile::exists(t.filePath("A/Mi doc.pdf")));
+
+        // A otra carpeta: van las dos cosas, y los enlaces de las notas siguen llegando.
+        VER(s.boveda.mudar("A/Mi doc.pdf", "B/Mi doc.pdf").isEmpty());
+        const QByteArray m = ver(t.filePath("B/Mi doc.pdf.notas.md"));
+        VER(m.contains("(<Mi doc.pdf#page=2>)") && m.contains("fuente: \"Mi doc.pdf\"") && m.contains("(<../A/Otra cosa.md#L2>)"));
+        VER(s.boveda.deshacerMudanza().isEmpty() && ver(t.filePath("A/Mi doc.pdf.notas.md")) == notas);
+        // Si ya hay otras anotaciones con ese nombre, no se mueve nada.
+        VER(!s.boveda.mudar("A/Mi doc.pdf", "A/Ya.pdf").isEmpty() && QFile::exists(t.filePath("A/Mi doc.pdf")) && ver(t.filePath("A/Mi doc.pdf.notas.md")) == notas);
+    }
     std::printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos ? 1 : 0;
 }

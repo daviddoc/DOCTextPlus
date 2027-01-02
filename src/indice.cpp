@@ -26,7 +26,7 @@ struct Reglas {
     RE bloque{QStringLiteral(R"(^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$)"), RE::MultilineOption};
     RE codigo{QStringLiteral(R"(`[^`\n]*`)")};
     RE wiki{QStringLiteral(R"(!?\[\[([^\]\n]+?)\]\])")};
-    RE enlaceMd{QStringLiteral(R"(\[[^\]\n]*\]\(([^)\s]+?\.(?:md|markdown))(?:#[^)]*)?\))"), RE::CaseInsensitiveOption};
+    RE enlaceMd{QStringLiteral(R"(\[(?:\\.|[^\]\\\n])*\]\((?:<([^<>#\n]+\.(?:md|markdown))(?:#[^<>\n]*)?>|([^)\s<]+?\.(?:md|markdown))(?:#[^)\s]*)?)(?:\s+"[^"\n]*")?\))"), RE::CaseInsensitiveOption};
     RE esquema{QStringLiteral(R"(\A[a-z]+:)"), RE::CaseInsensitiveOption};
     RE encabezado{QStringLiteral(R"(^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$)"), RE::MultilineOption};
     // Como en Obsidian: «#» y cualquier carácter salvo espacios y puntuación (valen «-», «_», «/» y «·»).
@@ -154,9 +154,10 @@ void analizar(const QString &texto, Nota &nota, QStringList &etiquetas)
         Lineas lineas(limpio);
         for (auto it = r.enlaceMd.globalMatch(limpio); it.hasNext();) {
             const auto m = it.next();
-            if (r.esquema.match(m.captured(1)).hasMatch())
+            const QString escrito = m.captured(1).isEmpty() ? m.captured(2) : m.captured(1);
+            if (r.esquema.match(escrito).hasMatch())
                 continue;
-            QString destino = QUrl::fromPercentEncoding(m.captured(1).toUtf8());
+            QString destino = QUrl::fromPercentEncoding(escrito.toUtf8());
             if (destino.startsWith(QLatin1String("./")))
                 destino.remove(0, 2);
             destino = destino.section(QLatin1Char('#'), 0, 0);
@@ -428,7 +429,18 @@ Indice::Lugar Indice::lugarDe(const QString &destino, const QString &desde) cons
 
 QString Indice::adjunto(const QString &destino, const QString &carpeta, bool pedido) const
 {
-    const QString d = destino.trimmed().section(QLatin1Char('#'), 0, 0);
+    // Sin el ancla; si aun así no está, como siempre: hasta la primera «#».
+    const Destino partido = partirAncla(destino.trimmed());
+    if (partido.ancla.isEmpty() && partido.archivo.contains(QLatin1Char('#'))) {
+        if (const QString a = archivoDe(partido.archivo, carpeta, pedido); !a.isEmpty())
+            return a;
+        return archivoDe(partido.archivo.section(QLatin1Char('#'), 0, 0), carpeta, pedido);
+    }
+    return archivoDe(partido.archivo, carpeta, pedido);
+}
+
+QString Indice::archivoDe(const QString &d, const QString &carpeta, bool pedido) const
+{
     if (d.isEmpty())
         return {};
     // Al dibujar una nota, Windows preguntaría a ese servidor sin que nadie lo haya pedido.

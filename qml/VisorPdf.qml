@@ -54,6 +54,7 @@ FocusScope {
     }
     function volver() { // a donde se iba
         const l = doc.lugar()
+        senalado = { pagina: -1, cajas: [] }
         alAncho = !(l.zoom > 0)
         if (l.zoom > 0)
             zoom = l.zoom
@@ -61,10 +62,30 @@ FocusScope {
         Qt.callLater(irALaPedida)
     }
     function irALaPedida() {
-        const n = visorPdf.recoger(archivo)
-        if (n > 0)
-            ir(n - 1, 0)
+        if (doc.paginas === 0) // aún no está abierto: al abrirse se vuelve a mirar
+            return
+        const s = visorPdf.recoger(archivo)
+        if (!(s.pagina > 0))
+            return
+        let p = s.pagina - 1, cajas = []
+        const r = (s.rect || "").split(",").map(Number)
+        if (r.length === 4 && r.every(isFinite)) {
+            cajas = [{ x: Math.min(r[0], r[2]), y: Math.min(r[1], r[3]), w: Math.abs(r[2] - r[0]), h: Math.abs(r[3] - r[1]) }]
+        } else if (s.cita) {
+            const l = doc.localizar(p, s.cita)
+            if (l.cajas) {
+                p = l.pagina
+                cajas = l.cajas
+            } else {
+                aviso("No se encuentra la cita en el PDF.", false, false)
+            }
+        }
+        senalado = { pagina: p, cajas: cajas }
+        ir(p, 0)
+        if (cajas.length > 0)
+            desplazar(cajas[0].y * escala - paginas.height / 3)
     }
+    property var senalado: ({ pagina: -1, cajas: [] }) // el sitio al que ha traído un enlace
     Connections { target: visorPdf; function onPedida() { Qt.callLater(raiz.irALaPedida) } }
     function enfocar() { (doc.pideClave ? clave : paginas).forceActiveFocus() }
     onActiveFocusChanged: if (activeFocus) enfocada()
@@ -281,6 +302,19 @@ FocusScope {
                             width: modelData.w * raiz.escala
                             height: modelData.h * raiz.escala
                             color: modelData.n === raiz.cual ? "#ff8c00" : "#ffd400"
+                            opacity: 0.4
+                        }
+                    }
+                    Repeater { // a donde ha traído un enlace
+                        model: raiz.senalado.pagina === hoja.index ? raiz.senalado.cajas : []
+                        Rectangle {
+                            required property var modelData
+                            objectName: "senalado"
+                            x: modelData.x * raiz.escala
+                            y: modelData.y * raiz.escala
+                            width: modelData.w * raiz.escala
+                            height: modelData.h * raiz.escala
+                            color: "#a0e060"
                             opacity: 0.4
                         }
                     }

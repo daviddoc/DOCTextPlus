@@ -1178,8 +1178,30 @@ ApplicationWindow {
             poner()
         }
     }
-    // Un enlace de la vista de lectura.
-    function seguirLeido(enlace: string, nueva: bool) {
+    // El sitio dentro de un texto: «L42», o donde haya ido a parar la cita.
+    function irALineaDe(ancla: string, cita: string) {
+        const r = boveda.lineaDe(editor.text, ancla, cita)
+        vista.irALinea(r.linea)
+        if (!r.hallada)
+            avisar("La cita ya no aparece en el texto.")
+    }
+    // Un enlace con ancla a un archivo: página, minuto o línea.
+    function irASitio(archivo: string, ancla: string, cita: string) {
+        const pagina = /^page=(\d+)/i.exec(ancla), tiempo = /^t=(\d+)/i.exec(ancla)
+        if (pagina && visorPdf.hay()) {
+            const rect = /&rect=([\d.,-]+)/i.exec(ancla)
+            visorPdf.pedir(archivo, parseInt(pagina[1]), rect ? rect[1] : "", cita)
+        }
+        if (/^xp=/i.test(ancla))
+            avisar("Dentro de un EPUB no se puede ir al punto: se abre el libro.")
+        abrirArchivo(archivo)
+        if (tiempo && reproductor)
+            reproductor.irA(parseInt(tiempo[1]))
+        else if (/^L\d/i.test(ancla))
+            Qt.callLater(() => irALineaDe(ancla, cita))
+    }
+    // Un enlace de la vista de lectura o del editor. «linea»: en cuál está, para saber qué cita lleva.
+    function seguirLeido(enlace: string, nueva: bool, linea: int) {
         const dos = enlace.indexOf(":"), clase = enlace.slice(0, dos), resto = enlace.slice(dos + 1)
         const fuera = archivo => abrirArchivo(archivo)
         if (clase === "etiqueta") {
@@ -1190,17 +1212,17 @@ ApplicationWindow {
         } else if (clase === "archivo") {
             fuera(resto)
         } else if (clase === "nota") {
-            const d = boveda.destinoDe(resto, nota.ruta)
-            if (d.archivo !== undefined) {
-                const pagina = /#page=(\d+)/i.exec(resto)
-                if (pagina)
-                    visorPdf.pedir(d.archivo, parseInt(pagina[1]))
-                fuera(d.archivo)
-            }
+            const d = boveda.destinoDe(resto, nota.ruta), cita = boveda.citaDe(editor.text, resto, linea)
+            if (d.archivo !== undefined)
+                irASitio(d.archivo, d.ancla, cita)
             else if (d.nota === undefined)
                 avisar("«" + resto + "» no existe.")
-            else if (d.nota >= 0)
+            else if (d.nota >= 0) {
                 abrirNota(d.nota, d.linea, nueva)
+                if (d.ancla)
+                    Qt.callLater(() => irALineaDe(d.ancla, cita))
+            } else if (d.ancla)
+                irALineaDe(d.ancla, cita)
             else if (d.linea >= 0)
                 vista.irALinea(d.linea)
         } else if (/^(https?|mailto|tel)$/i.test(clase)) {
@@ -1220,7 +1242,7 @@ ApplicationWindow {
     function seguirEnlace(posicion: int, callado: bool) {
         const enlace = boveda.enlaceEscrito(editor.text, posicion)
         if (enlace !== "")
-            seguirLeido(enlace, false)
+            seguirLeido(enlace, false, boveda.lineaEn(editor.text, posicion))
         else if (!callado)
             avisar("Aquí no hay ningún enlace.")
     }
@@ -1468,7 +1490,7 @@ ApplicationWindow {
         }
         onEnlacePulsado: posicion => ventana.seguirEnlace(posicion, true)
         onRenombrar: (ruta, nombre) => ventana.renombrarA(ruta, nombre)
-        onEnlaceLeido: (enlace, nueva) => ventana.seguirLeido(enlace, nueva)
+        onEnlaceLeido: (enlace, nueva, linea) => ventana.seguirLeido(enlace, nueva, linea)
     }
     property int cuandoBarra: prefs.valor("barra", 0) // 0: en pantallas táctiles, 1: siempre, 2: nunca
     property string botonesBarra: prefs.valor("barra-botones", "")

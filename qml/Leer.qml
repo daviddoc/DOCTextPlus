@@ -21,7 +21,7 @@ FocusScope {
     signal cambiada()                 // el texto
     signal movida()                   // la ha movido la persona
     signal enfocada()
-    signal enlace(string cual, bool nueva)
+    signal enlace(string cual, bool nueva, int linea)
     signal editarEn(int linea)
 
     function enfocar() { lista.forceActiveFocus() }
@@ -80,7 +80,11 @@ FocusScope {
         movidaAhora()
     }
     function movidaAhora() { mirarArriba(); movida() }
-    function pulsado(destino: string, nueva: bool) { enfocada(); enlace(destino, nueva) }
+    function pulsado(destino: string, nueva: bool, linea: int) { enfocada(); enlace(destino, nueva, linea) }
+    function lineaEnPunto(punto: point): int { // en coordenadas de lo que se desplaza
+        const i = lista.indexAt(lista.width / 2, punto.y), f = i >= 0 ? lista.itemAtIndex(i) : null
+        return f ? Math.floor(modelo.lineaDe(i, (punto.y - f.y) / Math.max(1, f.height))) : 0
+    }
     function copiar() {
         if (seleccionado && seleccionado.selectedText !== "")
             seleccionado.copy()
@@ -172,7 +176,8 @@ FocusScope {
                 onTapped: (punto, boton) => {
                     const a = letrero.linkAt(punto.position.x, punto.position.y)
                     if (a !== "")
-                        raiz.pulsado(a, boton === Qt.MiddleButton || (toque.point.modifiers & Qt.ControlModifier) !== 0)
+                        raiz.pulsado(a, boton === Qt.MiddleButton || (toque.point.modifiers & Qt.ControlModifier) !== 0,
+                                     raiz.lineaEnPunto(letrero.mapToItem(lista.contentItem, punto.position.x, punto.position.y)))
                 }
             }
         }
@@ -423,7 +428,7 @@ FocusScope {
                         font.pixelSize: 14
                         color: tema.tenue
                     }
-                    TapHandler { onTapped: raiz.pulsado("archivo:" + fila.html, false) }
+                    TapHandler { onTapped: raiz.pulsado("archivo:" + fila.html, false, 0) }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                 }
             }

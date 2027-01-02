@@ -825,6 +825,12 @@ QString Boveda::mudar(const QString &ruta, const QString &escrita)
         return e;
     if (const QString e = guardado(ruta); !e.isEmpty())
         return e;
+    if (const QString a = anotacionesDe(ruta); !a.isEmpty()) {
+        if (const QString e = guardado(a); !e.isEmpty())
+            return e;
+        if (const QString e = choque(a, destino + QStringLiteral(".notas.md")); !e.isEmpty())
+            return tr("No se puede: ya hay otras anotaciones con ese nombre.");
+    }
     QStringList fallos;
     if (const QString e = mudarA(ruta, destino, &fallos); !e.isEmpty())
         return e;
@@ -848,6 +854,9 @@ QString Boveda::deshacerMudanza()
         return e;
     if (const QString e = guardado(u.hasta); !e.isEmpty())
         return e;
+    if (const QString a = anotacionesDe(u.hasta); !a.isEmpty())
+        if (const QString e = guardado(a); !e.isEmpty())
+            return e;
     // Las notas que nadie ha tocado desde entonces vuelven a su texto exacto.
     QList<Hecha::Nota> intactas;
     for (const Hecha::Nota &n : u.notas)
@@ -858,7 +867,7 @@ QString Boveda::deshacerMudanza()
         return e;
     for (const Hecha::Nota &n : std::as_const(intactas)) {
         const bool dentro = n.ruta == u.hasta || n.ruta.startsWith(u.hasta + QLatin1Char('/'));
-        const QString r = dentro ? u.desde + n.ruta.mid(u.hasta.size()) : n.ruta;
+        const QString r = dentro ? u.desde + n.ruta.mid(u.hasta.size()) : n.ruta == u.hasta + QStringLiteral(".notas.md") ? u.desde + QStringLiteral(".notas.md") : n.ruta;
         QString error;
         if (escribirSeguro(m_raiz + QLatin1Char('/') + r, codificar(n.antes.texto, n.antes.formato), &error))
             fallos.removeAll(r);
@@ -885,6 +894,11 @@ QString Boveda::mudarA(const QString &ruta, const QString &destino, QStringList 
     QHash<QString, QString> cambiadas;
     for (const Editor *e : abiertosEn(ruta))
         cambiadas.insert(e->ruta(), hasta + e->ruta().mid(desde.size()));
+    const bool acompanan = m.anotaciones >= 0;
+    const QString notas = QStringLiteral(".notas.md");
+    if (acompanan)
+        for (const Editor *e : abiertosEn(ruta + notas))
+            cambiadas.insert(e->ruta(), hasta + notas);
     if (!QDir().mkpath(QFileInfo(hasta).absolutePath()))
         return tr("No se puede crear la carpeta.");
     // En Windows no se puede mover una carpeta que se está vigilando.
@@ -906,6 +920,11 @@ QString Boveda::mudarA(const QString &ruta, const QString &destino, QStringList 
     if (!bien) {
         vigilar();
         return carpeta ? tr("No se puede mover la carpeta. ¿La está usando otro programa?") : nota ? tr("No se puede renombrar la nota.") : tr("No se puede mover el archivo.");
+    }
+    if (acompanan && !QFile::rename(desde + notas, hasta + notas)) {
+        renombrar(hasta, desde); // las dos cosas o ninguna
+        vigilar();
+        return tr("No se pueden mover sus anotaciones. ¿Las está usando otro programa?");
     }
 
     for (int i = 0; i < m.antes.size(); ++i)
@@ -1661,17 +1680,18 @@ QVariantMap Boveda::destinoDe(const QString &enlace, const QString &desde) const
 {
     if (!m_indice)
         return {};
-    if (!tipoDeAdjunto(enlace.section(QLatin1Char('#'), 0, 0)).isEmpty()) {
+    const Destino partido = partirAncla(enlace);
+    const auto archivo = [&]() -> QVariantMap {
         const QString a = m_indice->adjunto(enlace, carpetaDe(esExterna(desde) ? desde : m_raiz + QLatin1Char('/') + desde), true);
-        return a.isEmpty() ? QVariantMap{} : QVariantMap{{QStringLiteral("archivo"), a}};
-    }
+        return a.isEmpty() ? QVariantMap{} : QVariantMap{{QStringLiteral("archivo"), a}, {QStringLiteral("ancla"), partido.ancla}};
+    };
+    if (!tipoDeAdjunto(partido.archivo).isEmpty() || !tipoDeAdjunto(enlace.section(QLatin1Char('#'), 0, 0)).isEmpty())
+        return archivo();
     // «#Encabezado» de un archivo de fuera: está en él mismo.
     const bool aqui = enlace.startsWith(QLatin1Char('#')) && esExterna(desde);
     const Indice::Lugar l = aqui ? Indice::Lugar{-1, enlace.mid(1)} : m_indice->lugarDe(enlace, desde);
     if (l.nota < 0 && !aqui) {
-        // Otro archivo cualquiera: un .csv, un .docx…
-        const QString a = m_indice->adjunto(enlace, carpetaDe(esExterna(desde) ? desde : m_raiz + QLatin1Char('/') + desde), true);
-        return a.isEmpty() ? QVariantMap{} : QVariantMap{{QStringLiteral("archivo"), a}};
+        return archivo(); // otro cualquiera: un .txt, un .epub…
     }
     int linea = -1;
     if (!l.encabezado.isEmpty())
@@ -1683,7 +1703,8 @@ QVariantMap Boveda::destinoDe(const QString &enlace, const QString &desde) const
                     break;
                 }
         }
-    return {{QStringLiteral("nota"), l.nota}, {QStringLiteral("linea"), linea}};
+    // «#L42» en una nota es una línea, si no hay un encabezado que se llame así.
+    return {{QStringLiteral("nota"), l.nota}, {QStringLiteral("linea"), linea}, {QStringLiteral("ancla"), linea < 0 && partido.ancla.startsWith(QLatin1Char('L'), Qt::CaseInsensitive) ? partido.ancla : QString()}};
 }
 
 Leyente Boveda::leyente() const
@@ -1753,7 +1774,7 @@ QString Boveda::enlaceEscrito(const QString &texto, int posicion) const
     const QString l = texto.mid(a, (f < 0 ? texto.size() : f) - a);
     const int c = posicion - int(a);
     using RE = QRegularExpression;
-    static const RE wiki(QStringLiteral("!?\\[\\[([^\\]\\n]+?)\\]\\]")), md(QStringLiteral("!?\\[[^\\]\\n]*\\]\\(<?([^)\\s>]+)[^)\\n]*\\)")), web(QStringLiteral("(?:https?://|www\\.|mailto:)[^\\s<>\"'`|\\])]+"), RE::CaseInsensitiveOption),
+    static const RE wiki(QStringLiteral("!?\\[\\[([^\\]\\n]+?)\\]\\]")), md(QStringLiteral("!?\\[(?:\\\\.|[^\\]\\\\\\n])*\\]\\((?:<([^<>\\n]+)>|([^)\\s<]+))(?:\\s+(?:\"[^\"\\n]*\"|'[^'\\n]*'))?\\)")), web(QStringLiteral("(?:https?://|www\\.|mailto:)[^\\s<>\"'`|\\])]+"), RE::CaseInsensitiveOption),
         correo(QStringLiteral("[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+")), etiqueta(QStringLiteral("(?<![\\p{L}\\p{N}_#/&\\\\])#[^\\s'!\"#$%&()*+,.:;<=>?@^`{|}~\\[\\]\\\\]+")), fuera(QStringLiteral("^[A-Za-z][A-Za-z0-9+.-]+:"));
     const auto en = [&](const RE &re, int grupo) {
         for (auto it = re.globalMatch(l); it.hasNext();)
@@ -1763,7 +1784,10 @@ QString Boveda::enlaceEscrito(const QString &texto, int posicion) const
     };
     if (const QString s = en(wiki, 1); !s.isEmpty())
         return QStringLiteral("nota:") + sinBarra(s.section(QLatin1Char('|'), 0, 0)).trimmed();
-    if (const QString s = en(md, 1); !s.isEmpty())
+    QString s2 = en(md, 1); // entre «<» y «>», con sus espacios
+    if (s2.isEmpty())
+        s2 = en(md, 2);
+    if (const QString &s = s2; !s.isEmpty())
         return fuera.match(s).hasMatch() ? s : QStringLiteral("nota:") + QUrl::fromPercentEncoding(s.toUtf8());
     if (QString s = en(web, 0); !s.isEmpty()) {
         while (!s.isEmpty() && QStringLiteral(".,;:!?").contains(s.back()))
@@ -1776,3 +1800,14 @@ QString Boveda::enlaceEscrito(const QString &texto, int posicion) const
         return QStringLiteral("etiqueta:") + s;
     return {};
 }
+
+QString Boveda::citaDe(const QString &texto, const QString &destino, int linea) const { return citaDeEnlace(texto, destino, linea); }
+
+QVariantMap Boveda::lineaDe(const QString &texto, const QString &ancla, const QString &cita) const
+{
+    bool hallada = true;
+    const int l = lineaDeAncla(texto, ancla, cita, &hallada);
+    return {{QStringLiteral("linea"), l}, {QStringLiteral("hallada"), hallada}};
+}
+
+int Boveda::lineaEn(const QString &texto, int posicion) const { return int(QStringView(texto).left(qMax(0, posicion)).count(u'\n')); }

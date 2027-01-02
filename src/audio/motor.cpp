@@ -142,6 +142,10 @@ void MotorAudio::pausar() { m_medio->pause(); }
 
 void MotorAudio::irA(qint64 ms)
 {
+    if (duracion() <= 0) { // aún no está cargado: se salta al saberlo
+        m_ir = qMax(qint64(0), ms);
+        return;
+    }
     m_ir = 0;
     m_medio->setPosition(qBound(qint64(0), ms, qMax(qint64(0), duracion() - 200)));
 }

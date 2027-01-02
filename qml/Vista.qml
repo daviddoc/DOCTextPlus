@@ -70,7 +70,7 @@ Item {
     property var busqueda: null
     property bool hallando: false
     readonly property var hallador: cargaHallador.item
-    signal enlaceLeido(string enlace, bool nueva)
+    signal enlaceLeido(string enlace, bool nueva, int linea)
     signal editarPedido(int linea)
     signal menuPedido()
     signal enlacePulsado(int posicion)
@@ -918,7 +918,7 @@ Item {
             onMovida: raiz.seguirLectura()
             onCambiada: if (raiz.puesto === 1 && !raiz.mandaLectura) Qt.callLater(raiz.llevarLectura)
             onEnfocada: raiz.enfocada()
-            onEnlace: (cual, nueva) => raiz.enlaceLeido(cual, nueva)
+            onEnlace: (cual, nueva, linea) => raiz.enlaceLeido(cual, nueva, linea)
             onEditarEn: linea => raiz.editarPedido(linea)
         }
         onLoaded: { raiz.llevarLectura(); Qt.callLater(() => { if (!raiz.mandaLectura) raiz.llevarLectura() }) }

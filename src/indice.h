@@ -102,6 +102,7 @@ public:
     Lugar lugarDe(const QString &destino, const QString &desde) const;
     // El archivo; vacío si no está. «pedido»: lo ha tocado la persona; si no, no se busca en otros equipos de la red.
     QString adjunto(const QString &destino, const QString &carpeta, bool pedido = false) const;
+    QString archivoDe(const QString &d, const QString &carpeta, bool pedido) const; // lo mismo, ya sin ancla
     QString archivo(int nota) const { return raiz + QLatin1Char('/') + notas[nota].ruta; }
 
     // Etiquetas para el panel: también los padres de las anidadas, con su cuenta.

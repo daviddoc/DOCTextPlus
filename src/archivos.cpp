@@ -45,12 +45,29 @@ QList<Editor *> Boveda::abiertosEn(const QString &ruta) const
     return r;
 }
 
+QString Boveda::anotacionesDe(const QString &ruta) const
+{
+    const QString a = ruta + QStringLiteral(".notas.md");
+    return m_indice && !esCarpeta(ruta) && m_indice->numeroDe(a) >= 0 ? a : QString();
+}
+
 Mudanza Boveda::mudanzaDe(const QString &ruta, const QString &destino) const
 {
-    if (!esOtro(ruta))
-        return Mudanza(m_indice->rutas(), ruta, destino, m_raiz);
-    const QString otro = m_indice->adjuntos.value(sinTildes(nombreEn(destino)));
-    return Mudanza::deArchivo(m_indice->rutas(), ruta, destino, m_raiz, m_indice->adjuntos.value(sinTildes(nombreEn(ruta))) == ruta, otro.isEmpty() || otro == ruta);
+    Mudanza m = [&] {
+        if (!esOtro(ruta))
+            return Mudanza(m_indice->rutas(), ruta, destino, m_raiz);
+        const QString otro = m_indice->adjuntos.value(sinTildes(nombreEn(destino)));
+        return Mudanza::deArchivo(m_indice->rutas(), ruta, destino, m_raiz, m_indice->adjuntos.value(sinTildes(nombreEn(ruta))) == ruta, otro.isEmpty() || otro == ruta);
+    }();
+    // Sus anotaciones van con él.
+    if (const QString a = anotacionesDe(ruta); !a.isEmpty()) {
+        m.anotaciones = int(m.antes.indexOf(a));
+        m.despues[m.anotaciones] = destino + QStringLiteral(".notas.md");
+        m.nombresDespues = Nombres(m.despues);
+        m.fuenteAntes = nombreEn(ruta);
+        m.fuenteDespues = nombreEn(destino);
+    }
+    return m;
 }
 
 // ---------- Adjuntar ----------

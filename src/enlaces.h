@@ -23,6 +23,8 @@ struct Mudanza {
     QString archivoAntes, archivoDespues; // o un archivo que no es una nota
     bool porNombre = false;    // «archivoAntes» es el que se encuentra solo por su nombre
     bool nombreLibre = true;   // el nombre nuevo no lo tiene ningún otro
+    int anotaciones = -1;      // la nota «documento.ext.notas.md» que acompaña a lo que se muda
+    QString fuenteAntes, fuenteDespues; // el nombre del documento, que ella guarda en «fuente»
 
     // «desde» y «hasta»: una nota (con extensión) o una carpeta.
     Mudanza(const QStringList &rutas, const QString &desde, const QString &hasta, const QString &raizBoveda);

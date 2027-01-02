@@ -26,7 +26,7 @@ Item {
     signal carpetaPulsada(string carpeta)
     signal enlacePulsado(int posicion)
     signal renombrar(string ruta, string nombre)
-    signal enlaceLeido(string enlace, bool nueva)
+    signal enlaceLeido(string enlace, bool nueva, int linea)
     signal buscarPedido(string texto)
     signal filtroQuitado()
     signal aAgenda(string etiqueta, string texto)
@@ -134,7 +134,7 @@ Item {
             modo: ayudas.prosa && !tienePropia && !enBlanco ? paneles.modoDe(vista.grupo || ultimo) : 0
             property var ultimo: null // sin panel, como estaba
             Component.onCompleted: { ultimo = vista.grupo; mirarSiVacia() }
-            onEnlaceLeido: (enlace, nueva) => paneles.enlaceLeido(enlace, nueva)
+            onEnlaceLeido: (enlace, nueva, linea) => paneles.enlaceLeido(enlace, nueva, linea)
             onEditarPedido: linea => { paneles.ponerModo(vista.grupo, 0); Qt.callLater(() => { irALinea(linea); enfocar() }) }
             onMenuPedido: paneles.menuTexto()
             onEnlacePulsado: posicion => paneles.enlacePulsado(posicion)

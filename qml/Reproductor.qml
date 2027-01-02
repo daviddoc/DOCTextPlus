@@ -24,6 +24,7 @@ FocusScope {
 
     function reproducir(archivo: string, desdeCero: bool) { motor.abrir(archivo, desdeCero) }
     function alternar() { motor.alternar() }
+    function irA(segundos: int) { motor.irA(segundos * 1000) }
     function saltar(segundos: int) { motor.saltar(segundos * 1000) }
     function cambiarVelocidad(paso: int) {
         let i = velocidades.findIndex(v => v >= motor.velocidad - 0.001)

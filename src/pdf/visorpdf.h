@@ -42,6 +42,8 @@ public:
     Q_INVOKABLE void buscar(const QString &texto);
     Q_INVOKABLE int paginaDe(int hallado) const { return hallado >= 0 && hallado < m_hallados.size() ? m_hallados[hallado].pagina : -1; }
     Q_INVOKABLE QVariantList marcasDe(int pagina) const; // { n, x, y, w, h }, en puntos
+    // Dónde está una cita: en esa página o en la más cercana. { pagina, cajas }; vacío si no aparece.
+    Q_INVOKABLE QVariantMap localizar(int pagina, const QString &cita);
     // Lo que hay entre dos puntos de una página (en puntos): sus cajas. El texto queda para copiarlo.
     Q_INVOKABLE QVariantList elegir(int pagina, const QPointF &desde, const QPointF &hasta);
     Q_INVOKABLE bool copiar() const;

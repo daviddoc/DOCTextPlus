@@ -3,6 +3,7 @@
 
 #include <QHash>
 #include <QRegularExpression>
+#include <QUrl>
 #include <QFile>
 
 #include <array>
@@ -227,4 +228,52 @@ bool esTextoPlano(const QString &nombre)
     static const QStringList l = QStringLiteral("txt text csv tsv json jsonc json5 xml yaml yml toml ini cfg conf log html htm css js mjs cjs ts py sh bat cmd ps1 sql tex bib srt vtt").split(QLatin1Char(' '));
     const auto p = nombre.lastIndexOf(QLatin1Char('.'));
     return p >= 0 && l.contains(nombre.mid(p + 1), Qt::CaseInsensitive);
+}
+
+Destino partirAncla(const QString &destino)
+{
+    static const QRegularExpression re(QStringLiteral("#(page=\\d+(?:&[^#]*)?|t=\\d+(?:,\\d+)?|xp=[^#]*|L\\d+(?:-L?\\d+)?)\\z"), QRegularExpression::CaseInsensitiveOption);
+    const auto m = re.match(destino);
+    return m.hasMatch() ? Destino{destino.left(m.capturedStart()), m.captured(1)} : Destino{destino, {}};
+}
+
+QString citaDeEnlace(const QString &texto, const QString &destino, int linea)
+{
+    static const QRegularExpression cita(QStringLiteral("“(.*)”")), barra(QStringLiteral("\\\\([\\\\`*_\\[\\]<>])"));
+    const QStringList lineas = texto.split(u'\n');
+    int mejor = -1;
+    for (int i = 0; i < lineas.size(); ++i)
+        if ((mejor < 0 || qAbs(i - linea) < qAbs(mejor - linea)) && lineas[i].contains(u'#') && QUrl::fromPercentEncoding(lineas[i].toUtf8()).contains(destino))
+            mejor = i;
+    return mejor < 0 ? QString() : cita.match(lineas[mejor]).captured(1).replace(barra, QStringLiteral("\\1"));
+}
+
+int lineaDeAncla(const QString &texto, const QString &ancla, const QString &cita, bool *hallada)
+{
+    static const QRegularExpression re(QStringLiteral("\\AL(\\d+)"), QRegularExpression::CaseInsensitiveOption);
+    const int pedida = qMax(0, re.match(ancla).captured(1).toInt() - 1);
+    // Todo seguido, con los espacios y saltos juntos, sabiendo de qué línea es cada letra.
+    QString llano;
+    QList<int> lineas;
+    int linea = 0;
+    for (const QChar c : texto) {
+        if (!c.isSpace()) {
+            llano += c;
+            lineas += linea;
+        } else if (!llano.isEmpty() && !llano.endsWith(u' ')) {
+            llano += u' ';
+            lineas += linea;
+        }
+        if (c == u'\n')
+            ++linea;
+    }
+    const QString busca = cita.simplified();
+    int mejor = -1;
+    if (!busca.isEmpty())
+        for (auto i = llano.indexOf(busca, 0, Qt::CaseInsensitive); i >= 0; i = llano.indexOf(busca, i + 1, Qt::CaseInsensitive))
+            if (mejor < 0 || qAbs(lineas[i] - pedida) < qAbs(mejor - pedida))
+                mejor = lineas[i];
+    if (hallada)
+        *hallada = busca.isEmpty() || mejor >= 0;
+    return mejor >= 0 ? mejor : qMin(pedida, linea);
 }

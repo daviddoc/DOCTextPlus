@@ -37,7 +37,7 @@ QString relativa(const QString &carpeta, const QString &hasta)
 
 QString paraMd(QString ruta)
 {
-    return ruta.replace(QLatin1Char(' '), QLatin1String("%20"));
+    return ruta.replace(QLatin1Char('%'), QLatin1String("%25")).replace(QLatin1Char('#'), QLatin1String("%23")).replace(QLatin1Char(' '), QLatin1String("%20"));
 }
 
 } // namespace
@@ -97,7 +97,7 @@ bool Mudanza::existe(const QString &ruta) const
 QList<Cambio> cambiosDeEnlaces(const QString &texto, int nota, const Mudanza &m)
 {
     static const QRegularExpression wiki(QStringLiteral(R"(!?\[\[([^\]\n]+?)\]\])"));
-    static const QRegularExpression md(QStringLiteral(R"(!?\[[^\]\n]*\]\(([^)\s#]+)(?:#[^)]*)?\))"));
+    static const QRegularExpression md(QStringLiteral(R"(!?\[(?:\\.|[^\]\\\n])*\]\((?:<([^<>#\n]+)(?:#[^<>\n]*)?>|([^)\s#<]+)(?:#[^)\s]*)?)(?:\s+"[^"\n]*")?\))"));
     static const QRegularExpression esquema(QStringLiteral(R"(\A([a-z][a-z0-9+.-]*:|/|#))"), QRegularExpression::CaseInsensitiveOption);
 
     const QString limpio = sinCodigo(texto);
@@ -149,7 +149,13 @@ QList<Cambio> cambiosDeEnlaces(const QString &texto, int nota, const Mudanza &m)
 
     for (auto it = md.globalMatch(limpio); it.hasNext();) {
         const auto c = it.next();
-        const QString previo = c.captured(1);
+        const int grupo = c.capturedStart(1) >= 0 ? 1 : 2; // el 1: entre «<» y «>»
+        const QString previo = c.captured(grupo);
+        const auto paraEscribir = [grupo](QString r) { // entre «<» y «>» los espacios se quedan
+            if (grupo == 2)
+                return paraMd(r);
+            return r.replace(QLatin1Char('%'), QLatin1String("%25")).replace(QLatin1Char('#'), QLatin1String("%23")).replace(QLatin1Char('<'), QLatin1String("%3C")).replace(QLatin1Char('>'), QLatin1String("%3E"));
+        };
         if (esquema.match(previo).hasMatch())
             continue;
         const QString destino = QUrl::fromPercentEncoding(previo.toUtf8());
@@ -170,22 +176,27 @@ QList<Cambio> cambiosDeEnlaces(const QString &texto, int nota, const Mudanza &m)
                 continue;
             if (QUrl::fromPercentEncoding(despues.toUtf8()) == limpioDestino)
                 continue;
-            escrito = paraMd(despues);
+            escrito = paraEscribir(despues);
         } else {
             // Un adjunto: con ruta desde la nota o, si no, desde la bóveda.
             const QString relativo = unir(carpetaAntes, destino);
             if (m.existe(relativo)) {
                 if (m.nueva(relativo) == relativo && carpetaAntes == carpetaDespues)
                     continue;
-                escrito = paraMd(relativa(carpetaDespues, m.nueva(relativo)));
+                escrito = paraEscribir(relativa(carpetaDespues, m.nueva(relativo)));
             } else if (m.nueva(destino) != destino && m.existe(destino)) {
-                escrito = paraMd(m.nueva(destino));
+                escrito = paraEscribir(m.nueva(destino));
             } else {
                 continue;
             }
         }
         if (escrito != previo && QUrl::fromPercentEncoding(escrito.toUtf8()) != QDir::cleanPath(destino))
-            cambios.append({c.capturedStart(1), c.capturedEnd(1), escrito});
+            cambios.append({c.capturedStart(grupo), c.capturedEnd(grupo), escrito});
+    }
+    if (nota == m.anotaciones) { // «fuente» dice de qué documento son
+        static const QRegularExpression fuente(QStringLiteral(R"x(\A---\n(?:(?!---\n)[^\n]*\n)*?fuente: "?([^\n"]*)"?\n)x"));
+        if (const auto f = fuente.match(texto); f.hasMatch() && f.captured(1) == m.fuenteAntes)
+            cambios.append({f.capturedStart(1), f.capturedEnd(1), m.fuenteDespues});
     }
     std::sort(cambios.begin(), cambios.end(), [](const Cambio &a, const Cambio &b) { return a.desde < b.desde; });
     return cambios;

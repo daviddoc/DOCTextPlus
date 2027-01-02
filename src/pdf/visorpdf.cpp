@@ -161,6 +161,37 @@ QVariantList DocumentoPdf::marcasDe(int pagina) const
     return l;
 }
 
+QVariantMap DocumentoPdf::localizar(int pagina, const QString &cita)
+{
+    const QString busca = llano(cita).simplified();
+    if (busca.isEmpty())
+        return {};
+    // La pedida y, si no está, las de alrededor, cada vez más lejos (hasta 30: más tardaría demasiado).
+    for (int d = 0; d <= 60; ++d) {
+        const int p = pagina + (d % 2 ? (d + 1) / 2 : -d / 2);
+        if (p < 0 || p >= paginas())
+            continue;
+        const QString t = llano(m_doc.getAllText(p).text());
+        // Los saltos de línea y los espacios repetidos cuentan como uno.
+        QString junto;
+        QList<int> donde;
+        for (int i = 0; i < t.size(); ++i)
+            if (t[i] != u' ' || (!junto.isEmpty() && !junto.endsWith(u' '))) {
+                junto += t[i];
+                donde += i;
+            }
+        const auto en = junto.indexOf(busca);
+        if (en < 0)
+            continue;
+        const int desde = donde[en], hasta = donde[en + busca.size() - 1];
+        QVariantList cajas;
+        for (const QPolygonF &b : m_doc.getSelectionAtIndex(p, desde, hasta - desde + 1).bounds())
+            cajas += caja(0, b.boundingRect());
+        return {{QStringLiteral("pagina"), p}, {QStringLiteral("cajas"), cajas}};
+    }
+    return {};
+}
+
 QVariantList DocumentoPdf::elegir(int pagina, const QPointF &desde, const QPointF &hasta)
 {
     QVariantList l;
