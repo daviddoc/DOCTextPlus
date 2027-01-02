@@ -22,6 +22,7 @@ def foto(n):
 
 def nodos():
     for _ in range(3):
+        adb("shell", "rm", "-f", "/sdcard/v.xml") # que no valga la de antes
         adb("shell", "uiautomator", "dump", "--windows", "/sdcard/v.xml")
         t = adb("shell", "cat", "/sdcard/v.xml")
         if "<node" in t:
@@ -261,6 +262,7 @@ def pdf_y_audio():
             foto("paginas")
         else:
             adb("shell", "rm", "-f", "/sdcard/Download/prueba.wav.notas.md")
+            toca(416, 2265, 1) # en pausa: mientras avanza no se pueden leer los botones
             pulsa("Velocidad", 1)
             foto("velocidad") # 1,1×
             pulsa("Velocidad", 1, largo=True)
@@ -299,6 +301,9 @@ def pulsa(nombre, espera, largo=False):
 adb("install", "-r", "app.apk", falla=True)
 arranque()
 pdf_y_audio()
+if "corta" in sys.argv:
+    print("MAL:", mal)
+    sys.exit(1 if mal else 0)
 adb("install", "-r", "teclado.apk", falla=True)
 # El simulador dice tener teclado físico, y Leantype entonces esconde el suyo: fuera ese aparato.
 adb("root")

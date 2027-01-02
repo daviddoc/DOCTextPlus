@@ -3,6 +3,11 @@
 name: Probar en Android
 on:
   workflow_dispatch:
+    inputs:
+      corta:
+        description: Solo abrir, PDF y audio (sin los teclados)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -64,4 +69,4 @@ jobs:
           enable-hw-keyboard: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: python3 pruebas/android.py
+          script: python3 pruebas/android.py ${{ inputs.corta && 'corta' || '' }}
