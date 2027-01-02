@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Usa la app en un Android simulado, tocando la pantalla y las teclas de un teclado de verdad (ver probar-android.yml)."""
-import base64, re, subprocess, sys, time
+import base64, re, subprocess, sys, time, wave
 
 P = "es.doc.doctextplus"
 mal = 0
@@ -224,8 +224,42 @@ def arranque():
     adb("shell", "am", "force-stop", P)
 
 
+# Un PDF y un audio inventados, abiertos desde fuera: sus bibliotecas solo se cargan entonces.
+def pdf_y_audio():
+    objetos = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+               "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+               None, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    t = "BT /F1 24 Tf 40 340 Td (Prueba de PDF) Tj ET"
+    objetos[3] = f"<< /Length {len(t)} >>\nstream\n{t}\nendstream"
+    d, sitios = b"%PDF-1.4\n", []
+    for i, o in enumerate(objetos, 1):
+        sitios.append(len(d))
+        d += f"{i} 0 obj\n{o}\nendobj\n".encode()
+    x = len(d)
+    d += f"xref\n0 6\n0000000000 65535 f \n{''.join(f'{n:010d} 00000 n ' + chr(10) for n in sitios)}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n".encode()
+    open("/tmp/prueba.pdf", "wb").write(d)
+    with wave.open("/tmp/prueba.wav", "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(bytes(2 * 8000 * 60))
+    adb("shell", "appops", "set", P, "MANAGE_EXTERNAL_STORAGE", "allow")
+    for nombre, tipo in (("prueba.pdf", "application/pdf"), ("prueba.wav", "audio/wav")):
+        adb("shell", "am", "force-stop", P)
+        adb("push", "/tmp/" + nombre, "/sdcard/Download/" + nombre)
+        adb("logcat", "-c")
+        print(adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "file:///sdcard/Download/" + nombre, "-t", tipo, "-n", P + "/.Actividad"))
+        time.sleep(10)
+        registro = adb("logcat", "-d")
+        print("\n".join([l for l in registro.split("\n") if re.search(r"UnsatisfiedLink|dlopen failed|Can't load|qml|FATAL|Fatal signal", l)][-20:]))
+        ver(nombre + ": la app sigue viva", bool(adb("shell", "pidof", P).strip()) and "UnsatisfiedLink" not in registro)
+        foto(nombre)
+    adb("shell", "am", "force-stop", P)
+
+
 adb("install", "-r", "app.apk", falla=True)
 arranque()
+pdf_y_audio()
 adb("install", "-r", "teclado.apk", falla=True)
 # El simulador dice tener teclado físico, y Leantype entonces esconde el suyo: fuera ese aparato.
 adb("root")
