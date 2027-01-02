@@ -203,7 +203,26 @@ def prueba(nombre, ime):
     print(repr(t))
 
 
+# Lo primero: que abra. Si no, lo que ha dicho el sistema, y no se sigue.
+def arranque():
+    adb("logcat", "-c")
+    print(adb("shell", "am", "start", "-W", "-n", P + "/.Actividad"))
+    time.sleep(15)
+    vivo = bool(adb("shell", "pidof", P).strip())
+    dice = [t for p, _, t, _, _ in nodos() if t]
+    registro = adb("logcat", "-d").split("\n")
+    graves = [l for l in registro if re.search(r"FATAL|UnsatisfiedLink|dlopen|cannot locate|not found|libdoctext|Qt |qt\.|AndroidRuntime", l)]
+    print("\n".join(graves[-60:]))
+    print("EN PANTALLA", dice[:12])
+    ver("la app abre y sigue viva", vivo and not any("fatal" in t.lower() or "grave" in t.lower() for t in dice))
+    foto("arranque")
+    if mal:
+        sys.exit(1)
+    adb("shell", "am", "force-stop", P)
+
+
 adb("install", "-r", "app.apk", falla=True)
+arranque()
 adb("install", "-r", "teclado.apk", falla=True)
 # El simulador dice tener teclado físico, y Leantype entonces esconde el suyo: fuera ese aparato.
 adb("root")
