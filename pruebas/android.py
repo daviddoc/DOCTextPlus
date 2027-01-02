@@ -210,9 +210,12 @@ def arranque():
     time.sleep(15)
     vivo = bool(adb("shell", "pidof", P).strip())
     dice = [t for p, _, t, _, _ in nodos() if t]
+    print(adb("logcat", "-d", "-b", "crash")[-5000:])
     registro = adb("logcat", "-d").split("\n")
-    graves = [l for l in registro if re.search(r"FATAL|UnsatisfiedLink|dlopen|cannot locate|not found|libdoctext|Qt |qt\.|AndroidRuntime", l)]
-    print("\n".join(graves[-60:]))
+    suyos = {m[1] for l in registro for m in [re.search(r"Start proc (\d+):" + re.escape(P), l)] if m}
+    print("PROCESOS", suyos)
+    graves = [l for l in registro if len(l.split()) > 4 and (l.split()[2] in suyos or re.search(r"UnsatisfiedLink|dlopen failed|libdoctext|" + re.escape(P), l))]
+    print("\n".join(graves[:150]))
     print("EN PANTALLA", dice[:12])
     ver("la app abre y sigue viva", vivo and not any("fatal" in t.lower() or "grave" in t.lower() for t in dice))
     foto("arranque")
