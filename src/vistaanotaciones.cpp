@@ -48,19 +48,17 @@ void VistaAnotaciones::ponerDocumento(Editor *d)
     m_documento = d;
     m_sucio = true;
     m_plegadas.clear();
+    if (m_suelta)
+        seguir(d ? d->documento() : nullptr);
     emit cambioEditor();
     mirar();
 }
 
-void VistaAnotaciones::ponerEditor(QObject *e)
+void VistaAnotaciones::seguir(QTextDocument *texto)
 {
-    if (e == m_editor)
-        return;
     if (m_texto)
         m_texto->disconnect(this);
-    m_editor = e;
-    auto *d = e ? e->property("textDocument").value<QQuickTextDocument *>() : nullptr;
-    m_texto = d ? d->textDocument() : nullptr;
+    m_texto = texto;
     if (m_texto)
         connect(m_texto, &QTextDocument::contentsChanged, this, [this] {
             m_sucio = true;
@@ -69,6 +67,15 @@ void VistaAnotaciones::ponerEditor(QObject *e)
             else
                 m_espera.start();
         });
+}
+
+void VistaAnotaciones::ponerEditor(QObject *e)
+{
+    if (e == m_editor)
+        return;
+    m_editor = e;
+    auto *d = e ? e->property("textDocument").value<QQuickTextDocument *>() : nullptr;
+    seguir(d ? d->textDocument() : nullptr);
     m_sucio = true;
     emit cambioEditor();
     mirar();

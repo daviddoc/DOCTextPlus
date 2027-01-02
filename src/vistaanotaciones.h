@@ -18,6 +18,7 @@ class VistaAnotaciones : public QObject
     Q_PROPERTY(QObject *editor READ editor WRITE ponerEditor NOTIFY cambioEditor) // el TextEdit
     Q_PROPERTY(Editor *documento MEMBER m_documento WRITE ponerDocumento NOTIFY cambioEditor)
     Q_PROPERTY(Boveda *boveda MEMBER m_boveda NOTIFY cambioEditor)
+    Q_PROPERTY(bool suelta MEMBER m_suelta) // sin TextEdit: el texto, el del documento (ver panelanotaciones.h)
     Q_PROPERTY(bool es READ es NOTIFY cambioEs)
     Q_PROPERTY(bool activa READ activa WRITE ponerActiva NOTIFY cambioActiva)
     Q_PROPERTY(QString titulo READ titulo NOTIFY cambio)
@@ -74,6 +75,7 @@ signals:
 
 private:
     QString nombreDe(int cat) const;
+    void seguir(QTextDocument *texto);
     void rellenar();
     int de(const QString &id) const;
     int nivelDe(int i) const;
@@ -86,7 +88,7 @@ private:
     QPointer<QTextDocument> m_texto;
     QPointer<Editor> m_documento;
     Boveda *m_boveda = nullptr;
-    bool m_es = false, m_activa = false, m_sucio = true, m_soloRepetir = false;
+    bool m_suelta = false, m_es = false, m_activa = false, m_sucio = true, m_soloRepetir = false;
     notasdoc::Documento m_doc;
     QStringList m_lineas;
     QHash<int, QString> m_nombres; // de .doctext/categorias.md

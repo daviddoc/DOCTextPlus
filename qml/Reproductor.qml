@@ -13,6 +13,7 @@ FocusScope {
     signal anotacionesPedidas(string archivo)
     signal anotarPedido(var datos) // { archivo, ms, duracion, momento, seguir }
 
+    readonly property string archivo: motor.archivo
     readonly property bool estrecho: width < 720
     property bool conLista: false
     property bool siguienteSolo: prefs.valor("audio-siguiente", true)

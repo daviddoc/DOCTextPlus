@@ -11,7 +11,9 @@ FocusScope {
     required property var modelo // VistaAnotaciones
     property var cats: []        // las categorías elegidas: ninguna, todas
     property bool repetir: false
+    property bool enPanel: false // al lado del documento: pulsar una lleva a su sitio
     signal enfocada()
+    signal salir()
     signal abrirPedido(string archivo, string ancla, string cita)
     signal textoPedido(int linea)
     signal enlacePedido(string enlace)
@@ -79,8 +81,8 @@ FocusScope {
     readonly property var oscuros: ["#8a9199", "#ffd43b", "#51cf66", "#ff6b6b", "#4dabf7", "#ffa94d", "#b197fc", "#3bc9db", "#a9b665"]
     readonly property var claros: ["#6b737c", "#c99700", "#2b8a3e", "#d6336c", "#1971c2", "#e8590c", "#7048e8", "#0c8599", "#66800b"]
     function color(cat: int): color { return (tema.claro ? claros : oscuros)[cat] || tema.tenue }
-    readonly property int normal: tema.tactil ? 16 : 15
-    readonly property real margen: Math.max(12, (width - 760) / 2)
+    readonly property int normal: tema.tactil ? 16 : enPanel ? 14 : 15
+    readonly property real margen: enPanel ? 8 : Math.max(12, (width - 760) / 2)
 
     function enfocar() {
         if (editando !== "")
@@ -116,7 +118,7 @@ FocusScope {
     }
     Component.onCompleted: modelo.filtrar("", [], false)
 
-    Rectangle { anchors.fill: parent; color: tema.vista }
+    Rectangle { anchors.fill: parent; color: raiz.enPanel ? tema.ventana : tema.vista }
 
     Column {
         id: arriba
@@ -127,6 +129,7 @@ FocusScope {
         spacing: 8
         Text {
             width: parent.width
+            visible: !raiz.enPanel // ahí ya está el nombre del documento
             text: raiz.modelo.titulo
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
@@ -144,6 +147,7 @@ FocusScope {
             placeholderText: raiz.modelo.total === 1 ? "Buscar en 1 anotación" : "Buscar en " + raiz.modelo.total + " anotaciones"
             onDisplayTextChanged: raiz.filtrar()
             onLimpiado: raiz.filtrar()
+            onSalir: raiz.salir()
             onActiveFocusChanged: if (activeFocus) raiz.enfocada()
         }
         Flow {
@@ -303,7 +307,7 @@ FocusScope {
                 width: lista.width - fila.hueco - raiz.margen
                 height: visible ? texto.height + 20 : 0
                 radius: 8
-                color: tema.ventana
+                color: raiz.enPanel ? tema.vista : tema.ventana
                 border.width: fila.senalada ? 2 : 0
                 border.color: tema.acento
                 Rectangle { // la categoría
@@ -314,8 +318,8 @@ FocusScope {
                 }
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: { lista.marcada = fila.index; lista.forceActiveFocus() }
-                    onDoubleClicked: raiz.abrir(fila.modelData)
+                    onClicked: { lista.marcada = fila.index; lista.forceActiveFocus(); if (raiz.enPanel) raiz.abrir(fila.modelData) }
+                    onDoubleClicked: if (!raiz.enPanel) raiz.abrir(fila.modelData)
                 }
                 Column {
                     id: texto

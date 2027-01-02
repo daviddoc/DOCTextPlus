@@ -403,7 +403,7 @@ FocusScope {
                         }
                         onClicked: if (raiz.entidad === raiz.modelo.duena(index)) raiz.entidad = -1; else raiz.abrir(index)
                         onPressAndHold: menuEntidad.abrir(raiz.modelo.duena(index))
-                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: menuEntidad.abrir(raiz.modelo.duena(letrero.index)) }
+                        TapHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; acceptedButtons: Qt.RightButton; onTapped: menuEntidad.abrir(raiz.modelo.duena(letrero.index)) }
                     }
                 }
             }
@@ -559,7 +559,7 @@ FocusScope {
                         ToolTip.delay: 800
                         ToolTip.text: renglon.nombre + (renglon.dep ? " · depende de otros" : "") + (renglon.conDatos ? " · con valor: al pulsar una celda se escribe" : "") + "\nPulsa para verlo en todos"
                         onClicked: { raiz.enfocar(); if (renglon.esProceso) raiz.modelo.plegar(renglon.clave); else deUnPaso.abrir(renglon.fila) }
-                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: raiz.organizar("fila", renglon.fila) }
+                        TapHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; acceptedButtons: Qt.RightButton; onTapped: raiz.organizar("fila", renglon.fila) }
                     }
                     Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: tema.borde; opacity: 0.6 }
                 }
@@ -654,7 +654,7 @@ FocusScope {
                     }
                     onClicked: raiz.abrir(uno.modelData.col)
                     onPressAndHold: menuEntidad.abrir(uno.modelData.col)
-                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: menuEntidad.abrir(uno.modelData.col) }
+                    TapHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; acceptedButtons: Qt.RightButton; onTapped: menuEntidad.abrir(uno.modelData.col) }
                 }
             }
         }

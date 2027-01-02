@@ -158,15 +158,29 @@ ApplicationWindow {
         if (cargaAudio.item)
             cargaAudio.item.reproducir(archivo, desdeCero)
     }
-    // Las anotaciones de un audio o un PDF, ya ordenadas.
+    // Las anotaciones de un documento: en el panel, al lado…
     function verAnotacionesDe(archivo: string) {
-        const notas = boveda.archivoDeNotas(archivo)
-        if (notas === "") {
-            avisar(archivo.startsWith("content:") ? "Abierto desde otra aplicación no se pueden ver sus anotaciones." : "Todavía no tiene anotaciones.")
-            return
-        }
-        abrirArchivo(notas)
-        Qt.callLater(() => { if (vista && vista.anotaciones.es) { vista.mostrarPropia(); vista.enfocar() } })
+        if (!cabeDerecha)
+            cajonDerecho.open()
+        else if (!derechaVista)
+            alternarDerecha()
+        derecha.verAnotaciones(archivo)
+    }
+    // … o en su pestaña. «linea»: el texto por ahí; -1, para estudiarlas.
+    function abrirAnotacionesDe(archivo: string, linea: int) {
+        cajonDerecho.close()
+        abrirArchivo(archivo + ".notas.md")
+        Qt.callLater(() => {
+            if (!vista || !vista.anotaciones.es)
+                return
+            if (linea < 0) {
+                vista.mostrarPropia()
+            } else {
+                vista.mostrarTexto()
+                vista.irALinea(linea)
+            }
+            vista.enfocar()
+        })
     }
     function abrirPdf(archivo: string) {
         const dentro = enBoveda(archivo)
@@ -941,6 +955,7 @@ ApplicationWindow {
                 { id: "ocultar-teclado", nombre: "Ocultar el teclado de la pantalla", cuando: () => tema.tactil, hacer: () => Qt.inputMethod.hide() },
                 { id: "ver-snippets", nombre: "Ver los snippets", cuando: hay, hacer: () => ventana.verDerecha(3) },
                 { id: "ver-personas", nombre: "Ver las personas", cuando: hay, hacer: () => ventana.verDerecha(4) },
+                { id: "ver-anotaciones", nombre: "Ver las anotaciones en el panel", cuando: hay, hacer: () => ventana.verDerecha(5) },
                 { id: "nuevo-snippet", nombre: "Nuevo snippet (con el texto seleccionado)", cuando: hay, hacer: () => ventana.dlg(cFicha).pedir(0, -1) },
                 { id: "nueva-persona", nombre: "Nueva persona", cuando: hay, hacer: () => ventana.dlg(cFicha).pedir(1, -1) },
                 { id: "datos-carpeta", nombre: "Datos: elegir la carpeta de snippets, etiquetas y personas", hacer: () => ventana.dlg(cDatos).open() },
@@ -1388,6 +1403,12 @@ ApplicationWindow {
         anchors.fill: parent
         visible: ventana.hayBoveda
         boveda: ventana.boveda
+        deLaPestana: ventana.abierta ? ventana.nota.archivo.replace(/\.notas\.md$/, "") : ""
+        delAudio: ventana.reproductor ? ventana.reproductor.archivo : ""
+        onSitioPedido: (archivo, ancla, cita) => { cajonDerecho.close(); ventana.irASitio(archivo, ancla, cita) }
+        onPestanaPedida: (archivo, linea) => ventana.abrirAnotacionesDe(archivo, linea)
+        onEnlacePedido: enlace => { cajonDerecho.close(); ventana.seguirLeido(/^[a-z]+:/i.test(enlace) ? enlace : "nota:" + decodeURI(enlace), false, -1) }
+        onAviso: (texto, deshacer, grave) => ventana.mostrarAviso(texto, deshacer, grave, "")
         onAbrirNota: (n, linea, nueva) => { cajonDerecho.close(); ventana.abrirNota(n, linea, nueva) }
         onInsertarSnippet: i => { const x = ventana.boveda.snippet(i); ventana.insertar(x.texto, x.atras) }
         onInsertarPersona: i => ventana.insertar(ventana.boveda.persona(i), 0)
@@ -1551,7 +1572,7 @@ ApplicationWindow {
         id: cAnotarAudio
         AnotarAudio {
             boveda: ventana.boveda
-            onGuardado: (destino, momento) => ventana.mostrarAviso("Anotado en " + momento, () => ventana.verAnotacionesDe(destino.replace(/\.notas\.md$/, "")), false, "Ver")
+            onGuardado: (destino, momento) => { derecha.mirarAnotaciones(); ventana.mostrarAviso("Anotado en " + momento, () => ventana.verAnotacionesDe(destino.replace(/\.notas\.md$/, "")), false, "Ver") }
         }
     }
     BarraMovil {

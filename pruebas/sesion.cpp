@@ -2,6 +2,8 @@
 #include "red.h"
 #include "boveda.h"
 #include "externos.h"
+#include "panelanotaciones.h"
+#include "vistaanotaciones.h"
 #include "texto.h"
 
 #include <QClipboard>
@@ -1399,6 +1401,57 @@ int main(int argc, char *argv[])
         VER(s.boveda.deshacerMudanza().isEmpty() && ver(t.filePath("A/Mi doc.pdf.notas.md")) == notas);
         // Si ya hay otras anotaciones con ese nombre, no se mueve nada.
         VER(!s.boveda.mudar("A/Mi doc.pdf", "A/Ya.pdf").isEmpty() && QFile::exists(t.filePath("A/Mi doc.pdf")) && ver(t.filePath("A/Mi doc.pdf.notas.md")) == notas);
+    }
+    { // El panel de anotaciones: sin pestaña, con ella, y cambios desde fuera.
+        QTemporaryDir t;
+        const QString ruta = t.filePath("A/Doc.pdf.notas.md");
+        const QByteArray notas = "---\ndocnotas: 1\ntipo: pdf\nfuente: \"Doc.pdf\"\n---\n\n# Doc\n\n- [p. 2](<Doc.pdf#page=2>) \xF0\x9F\x9F\xA1 **Uno** <!-- id:aa -->\n- [p. 3](<Doc.pdf#page=3>) \xE2\x9A\xAA **Dos** <!-- id:bb repaso:repetir -->\n";
+        poner(t.filePath("A/Doc.pdf"), "%PDF");
+        poner(ruta, notas);
+        poner(t.filePath("nota.md"), "hola\n");
+        Caso s(t.path());
+        PanelAnotaciones p;
+        VistaAnotaciones v;
+        v.setProperty("suelta", true);
+        v.setProperty("boveda", QVariant::fromValue(&s.boveda));
+        v.ponerActiva(true);
+        QObject::connect(&p, &PanelAnotaciones::cambio, &v, [&] { v.ponerDocumento(p.documento()); });
+        p.ponerBoveda(&s.boveda);
+        p.ponerArchivo(t.filePath("nota.md"));
+        VER(!p.documento() && !v.es());
+        p.ponerArchivo(t.filePath("A/Doc.pdf"));
+        VER(p.documento() && v.es() && v.total() == 2 && !s.sesion.abierta("A/Doc.pdf.notas.md"));
+        // Sin pestaña se escribe enseguida, y deshacer lo deja igual.
+        VER(v.ponerNota("aa", "Otro", "texto").isEmpty());
+        ESPERAR(ver(ruta).contains("**Otro**") && ver(ruta).contains("\n    texto\n"));
+        v.deshacer();
+        ESPERAR(ver(ruta) == notas);
+        // Al abrirla en una pestaña, los dos son el mismo texto.
+        const Editor *suyo = p.documento();
+        s.sesion.abrir("A/Doc.pdf.notas.md", true);
+        QTest::qWait(50);
+        VER(p.documento() == s.sesion.actual() && p.documento() != suyo && v.es() && v.total() == 2);
+        VER(v.ponerCategoria("bb", 3).isEmpty() && s.sesion.actual()->texto().contains("\xF0\x9F\x94\xB4"));
+        VER(s.sesion.cerrar(s.sesion.activa()));
+        QTest::qWait(50);
+        VER(p.documento() && !s.sesion.abierta("A/Doc.pdf.notas.md") && v.total() == 2 && p.documento()->texto().contains("\xF0\x9F\x94\xB4"));
+        // Cambiado por otro programa: se ve. Y si los dos a la vez, no se pisa lo de fuera.
+        QByteArray otra = ver(ruta);
+        otra.replace("**Dos**", "**Tres**");
+        poner(ruta, otra);
+        ESPERAR(p.documento() && p.documento()->texto().contains("**Tres**"));
+        QTest::qWait(300);
+        QString aviso;
+        QObject::connect(&p, &PanelAnotaciones::fallo, [&](const QString &x) { aviso = x; });
+        otra.replace("**Tres**", "**Cuatro**");
+        poner(ruta, otra);
+        VER(v.ponerNota("aa", "Pisa", "").isEmpty());
+        ESPERAR(!aviso.isEmpty());
+        VER(ver(ruta) == otra && p.documento() && p.documento()->texto().contains("**Cuatro**") && !p.documento()->texto().contains("Pisa"));
+        p.listar();
+        ESPERAR(p.lista().size() == 1);
+        const QVariantMap l = p.lista().value(0).toMap();
+        VER(l["archivo"].toString() == t.filePath("A/Doc.pdf") && l["cuantas"].toInt() == 2 && l["repetir"].toInt() == 1 && l["carpeta"].toString() == "A");
     }
     std::printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos ? 1 : 0;

@@ -258,6 +258,8 @@ void Editor::ponerTexto(const QString &texto)
     m_cargando = true;
     if (m_textEdit)
         m_textEdit->setProperty("text", texto);
+    else // el del panel de anotaciones no se ve
+        m_documento->setPlainText(texto);
     m_documento->setModified(false);
     m_cargando = false;
 }

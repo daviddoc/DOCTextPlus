@@ -8,6 +8,16 @@
 
 QStringList Boveda::nombresDeCategorias() const { return anotar::nombres(m_datos.carpeta()); }
 
+QStringList Boveda::archivosDeNotas() const
+{
+    QStringList r;
+    if (m_indice)
+        for (const Nota &n : m_indice->notas)
+            if (n.ruta.endsWith(QLatin1String(".notas.md")))
+                r += n.ruta;
+    return r;
+}
+
 QString Boveda::archivoDeNotas(const QString &archivo) const
 {
     const QString n = archivo + QStringLiteral(".notas.md");

@@ -168,6 +168,8 @@ public:
     Q_INVOKABLE QVariantMap anotarAudio(const QString &archivo, qint64 ms, qint64 duracion, const QString &titulo, const QString &texto, int cat);
     Q_INVOKABLE QString archivoDeNotas(const QString &archivo) const; // su «.notas.md», si lo hay
     Q_INVOKABLE QStringList nombresDeCategorias() const;
+    QStringList archivosDeNotas() const; // todos los «.notas.md» de la bóveda
+    Sesion *sesion() const { return m_sesion; }
     Q_INVOKABLE QString crearCarpeta(const QString &escrita);
     Q_INVOKABLE QString prepararMudanza(const QString &ruta, const QString &escrita); // rellena «afectadas»
     Q_INVOKABLE QString mudar(const QString &ruta, const QString &escrita);
