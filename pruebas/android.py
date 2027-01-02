@@ -352,6 +352,57 @@ def desde_otras():
     adb("shell", "am", "force-stop", P)
 
 
+# Importar las notas de otro archivo con el selector de Android, y repasarlas con el dedo.
+def importar_y_repasar():
+    notas = "/sdcard/Download/repaso.pdf.notas.md"
+    open("/tmp/trae.notas.md", "w").write("---\ndocnotas: 1\ntipo: pdf\nfuente: \"repaso.pdf\"\n---\n\n- [p. 1](<repaso.pdf#page=1>) \U0001F534 **Pregunta uno** “Una cita.” <!-- id:zz11 repaso:repetir -->\n    La respuesta.\n")
+    adb("shell", "am", "force-stop", P)
+    adb("shell", "rm", "-f", notas)
+    adb("push", "/tmp/prueba.pdf", "/sdcard/Download/repaso.pdf")
+    adb("push", "/tmp/trae.notas.md", "/sdcard/Download/trae.notas.md")
+    adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary")
+    adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "file:///sdcard/Download/repaso.pdf", "-t", "application/pdf", "-n", P + "/.Actividad")
+    time.sleep(9)
+    pulsa("Ver sus anotaciones", 2)
+    pulsa("Repasar e importar", 1)
+    foto("menu-importar")
+    pulsa("Importar notas", 4)
+    foto("selector")
+    def elige():
+        for p, _, t, d, b in nodos():
+            if p != P and t.startswith("trae.notas") and len(b) == 4:
+                toca((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 3)
+                return True
+        return False
+    hecho = elige()
+    if not hecho: # «Recientes» no lo enseña: por la carpeta de descargas
+        for que in ("Show roots", "Downloads"):
+            for p, _, t, d, b in nodos():
+                if p != P and que in (t, d) and len(b) == 4:
+                    toca((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 2)
+                    break
+        foto("selector-descargas")
+        hecho = elige()
+    ver("el selector enseña el archivo", hecho)
+    foto("importar")
+    pulsa("Importar", 3)
+    t = adb("shell", "cat", notas)
+    print(t)
+    ver("importar notas", "Pregunta uno" in t and "La respuesta." in t and "repaso:repetir" in t)
+    foto("importadas")
+    pulsa("Repasar e importar", 1)
+    pulsa("Repasar las de repetir", 2)
+    foto("repaso")
+    pulsa("Ver la respuesta", 1)
+    foto("repaso-vista")
+    pulsa("Aprendida", 2)
+    foto("repaso-fin")
+    t = adb("shell", "cat", notas)
+    print(t)
+    ver("repasar", "repaso:aprendida" in t)
+    adb("shell", "am", "force-stop", P)
+
+
 def pulsa(nombre, espera, largo=False):
     """Toca de verdad el botón que se llama así."""
     for p, _, t, d, b in nodos():
@@ -372,6 +423,7 @@ adb("install", "-r", "app.apk", falla=True)
 arranque()
 pdf_y_audio()
 desde_otras()
+importar_y_repasar()
 if "corta" in sys.argv:
     print("MAL:", mal)
     sys.exit(1 if mal else 0)
