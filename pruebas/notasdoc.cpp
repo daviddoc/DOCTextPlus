@@ -1,4 +1,5 @@
 // Pruebas del formato común de anotaciones: los casos de DOCPDF (casos-notas.json), byte a byte, y los de importar de aquí.
+#include "anotar.h"
 #include "notasdoc.h"
 
 #include <QCoreApplication>
@@ -314,12 +315,37 @@ static void retoques()
         == QStringLiteral("    - [p. 3](<b (2).pdf#page=3>) ⚪ “d” <!-- id:bb m:20270101T000000Z -->"));
 }
 
+// Lo que se escribe al anotar un audio.
+static void anotarUnAudio()
+{
+    const QString donde = QStringLiteral("anotar audio");
+    const auto en = [](qint64 s, const char *texto, int cat) {
+        return anotar::Audio{QStringLiteral("La clase (1).mp3"), s * 1000 + 700, 3600000, QString::fromUtf8(texto), cat, QDateTime::fromString(QStringLiteral("2027-01-02T01:00:00Z"), Qt::ISODate)};
+    };
+    QString error;
+    const QString uno = anotar::audio({}, en(252, "Primera\nsegunda línea", 3), &error);
+    notasdoc::Documento d;
+    VER(notasdoc::leer(uno, d) == notasdoc::Bien && d.cab.tipo == QLatin1String("audio") && d.cab.duracion == QLatin1String("3600") && d.cab.fuente == QLatin1String("La clase (1).mp3"));
+    VER(d.notas.size() == 1 && d.notas[0].ancla == QLatin1String("t=252") && d.notas[0].etiqueta == QLatin1String("04:12") && d.notas[0].cat == 3 && d.notas[0].nota == QStringLiteral("Primera\nsegunda línea"));
+    VER(notasdoc::escribir(d) == uno);
+    // Una antes, otra después y otra en el mismo segundo: en orden, sin tocar lo que había.
+    const QString conSuelto = uno + QStringLiteral("\nEscrito a mano.\n");
+    const QString dos = anotar::audio(conSuelto, en(60, "antes", 0), &error);
+    const QString tres = anotar::audio(dos, en(900, "", 1), &error);
+    const QString cuatro = anotar::audio(tres, en(252, "otra", 0), &error);
+    VER(notasdoc::leer(cuatro, d) == notasdoc::Bien && d.notas.size() == 4);
+    VER(d.notas[0].ancla == QLatin1String("t=60") && d.notas[1].ancla == QLatin1String("t=252") && d.notas[2].ancla == QLatin1String("t=252") && d.notas[3].ancla == QLatin1String("t=900"));
+    VER(d.notas[1].id != d.notas[2].id && cuatro.contains(QStringLiteral("Escrito a mano.")));
+    VER(anotar::audio(QStringLiteral("# Otra cosa\n"), en(1, "x", 0), &error).isEmpty() && !error.isEmpty());
+}
+
 int main(int argc, char *argv[])
 {
     QCoreApplication app(argc, argv);
     casos(argc > 1 ? QString::fromLocal8Bit(argv[1]) : QStringLiteral(CASOS));
     importando();
     retoques();
+    anotarUnAudio();
     std::printf("%d comprobaciones, %d fallos\n", hechas, fallos);
     return fallos ? 1 : 0;
 }

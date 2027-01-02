@@ -3,13 +3,14 @@ import QtQuick.Controls.Basic
 import DOCTextAudio
 
 // El reproductor: una barra fija abajo que sigue sonando al cambiar de nota.
-// Con el foco en ella: Espacio o K, ← → (5 s), J y L (saltos), < y > (velocidad), Esc (volver a la nota).
+// Con el foco en ella: Espacio o K, ← → (5 s), J y L (saltos), < y > (velocidad), N (anotar), Esc (volver a la nota).
 FocusScope {
     id: raiz
 
     signal salir()
     signal cerrado()
     signal aviso(string texto)
+    signal anotarPedido(var datos) // { archivo, ms, duracion, momento, seguir }
 
     readonly property bool estrecho: width < 720
     property bool conLista: false
@@ -52,6 +53,15 @@ FocusScope {
     function siguiente() { if (!otro(1)) aviso("Es el último audio de la carpeta.") }
     function anterior() { if (motor.posicion > 4000 || !otro(-1)) motor.irA(0) }
     function cerrar() { motor.cerrar(); cerrado() }
+    // Se para mientras se escribe; «seguir» lo reanuda si sonaba y sigue siendo el mismo.
+    function anotar() {
+        if (motor.archivo === "")
+            return
+        const suyo = motor.archivo, sonaba = motor.sonando
+        motor.pausar()
+        anotarPedido({ archivo: suyo, ms: motor.posicion, duracion: motor.duracion, momento: motor.reloj(motor.posicion),
+                       seguir: () => { if (sonaba && motor.archivo === suyo && !motor.sonando) motor.alternar() } })
+    }
 
     MotorAudio {
         id: motor
@@ -86,6 +96,7 @@ FocusScope {
         else if (k === Qt.Key_L) saltar(adelante)
         else if (k === Qt.Key_Less || k === Qt.Key_Comma) cambiarVelocidad(-1)
         else if (k === Qt.Key_Greater || k === Qt.Key_Period) cambiarVelocidad(1)
+        else if (k === Qt.Key_N) anotar()
         else if (k === Qt.Key_Escape) salir()
         else return
         e.accepted = true
@@ -141,6 +152,7 @@ FocusScope {
                     onClicked: raiz.cambiarVelocidad(motor.velocidad >= 3 ? -99 : 1)
                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: raiz.cambiarVelocidad(-1) }
                 }
+                Boton { objectName: "audioAnotar"; soloIcono: true; icono: "document-edit"; text: "Anotar este momento"; atajo: "N"; onClicked: raiz.anotar() }
                 Boton { soloIcono: true; icono: "view-media-playlist"; text: "Lista y ajustes"; elegido: raiz.conLista; onClicked: raiz.conLista = !raiz.conLista }
                 Boton { soloIcono: true; icono: "window-close"; text: "Cerrar el reproductor"; onClicked: raiz.cerrar() }
             }

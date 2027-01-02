@@ -826,6 +826,7 @@ ApplicationWindow {
                 { id: "audio-siguiente", nombre: "Audio: siguiente de la carpeta", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.siguiente() },
                 { id: "audio-anterior", nombre: "Audio: anterior", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.anterior() },
                 { id: "audio-foco", nombre: "Audio: ir al reproductor (teclado)", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.forceActiveFocus() },
+                { id: "audio-anotar", nombre: "Audio: anotar este momento", atajo: "Ctrl+Alt+G", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.anotar() },
                 { id: "audio-cerrar", nombre: "Audio: cerrar el reproductor", cuando: () => !!ventana.reproductor, hacer: () => ventana.reproductor.cerrar() },
                 { id: "buscar-en-nota", nombre: "Buscar en la nota", atajo: "Ctrl+F", cuando: abierta, hacer: () => ventana.buscarEnNota(false) },
                 { id: "reemplazar-en-nota", nombre: "Buscar y reemplazar en la nota", atajo: "Ctrl+H", cuando: () => ventana.abierta && !ventana.nota.soloLectura, hacer: () => ventana.buscarEnNota(true) },
@@ -1520,6 +1521,14 @@ ApplicationWindow {
             function onSalir() { ventana.enfocar() }
             function onCerrado() { cargaAudio.active = false; ventana.enfocar() }
             function onAviso(texto) { ventana.avisar(texto) }
+            function onAnotarPedido(datos) { const d = ventana.dlg(cAnotarAudio); d.preparar(datos); d.open() }
+        }
+    }
+    Component {
+        id: cAnotarAudio
+        AnotarAudio {
+            boveda: ventana.boveda
+            onGuardado: (destino, momento) => ventana.mostrarAviso("Anotado en " + momento, () => ventana.abrirArchivo(destino), false, "Ver")
         }
     }
     BarraMovil {

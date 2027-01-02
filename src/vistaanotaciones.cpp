@@ -1,10 +1,10 @@
 #include "vistaanotaciones.h"
 
+#include "anotar.h"
 #include "boveda.h"
 #include "datos.h"
 #include "texto.h"
 
-#include <QFile>
 #include <QQuickTextDocument>
 #include <QRegularExpression>
 #include <QTextBlock>
@@ -99,14 +99,11 @@ void VistaAnotaciones::mirar()
     m_doc = es ? d : notasdoc::Documento();
     m_lineas = es ? t.split(u'\n') : QStringList();
     m_nombres.clear();
-    if (es && m_boveda && !m_boveda->datos()->carpeta().isEmpty()) {
-        QFile f(m_boveda->datos()->carpeta() + QStringLiteral("/categorias.md"));
-        if (f.open(QIODevice::ReadOnly)) {
-            static const QRegularExpression re(QStringLiteral("^\\s*\\|\\s*([0-8])\\s*\\|\\s*([^|]*?)\\s*\\|"));
-            for (const QString &l : QString::fromUtf8(f.readAll()).split(u'\n'))
-                if (const auto m = re.match(l); m.hasMatch() && !m.captured(2).isEmpty())
-                    m_nombres.insert(m.captured(1).toInt(), m.captured(2));
-        }
+    if (es && m_boveda) {
+        const QStringList n = m_boveda->nombresDeCategorias(), normales = anotar::nombres({});
+        for (int k = 0; k < 9; ++k)
+            if (n[k] != normales[k])
+                m_nombres.insert(k, n[k]);
     }
     if (es != m_es) {
         m_es = es;
@@ -119,11 +116,10 @@ QString VistaAnotaciones::titulo() const { return m_doc.titulo.isEmpty() ? m_doc
 
 QString VistaAnotaciones::nombreDe(int cat) const
 {
-    static const char *const porDefecto[] = {"Sin categoría", "Idea clave", "Definición", "Duda", "Ejemplo", "Acción", "Cita", "Libre 7", "Libre 8"};
     if (m_nombres.contains(cat))
         return m_nombres.value(cat);
     const QString n = m_doc.cab.categorias.value(QString::number(cat));
-    return n.isEmpty() ? QString::fromUtf8(porDefecto[qBound(0, cat, 8)]) : n;
+    return n.isEmpty() ? anotar::nombres({}).value(qBound(0, cat, 8)) : n;
 }
 
 QVariantList VistaAnotaciones::categorias() const
